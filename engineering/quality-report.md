@@ -1,40 +1,41 @@
 # Quality report
 
-Cycle: 1.3.1, 2026-12-22 (UTC)
-Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, local production build of the web app (Chromium), GitHub release v1.3.1, GitHub Pages landing site.
+Cycle: after 1.3.1, 2026-12-22 (UTC)
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main` (at PR #4 `f5ac185` plus this cycle's changes), local production build of the web app (Chromium).
 
-## Fixed in 1.3.1
-
-1. **Studio → Presets tab crash (React error #310).** Owner fix PR #1 kept: `useApp()` runs once at the top of `LeftPanel`. Regression test added.
-2. **Utilities → Weather settings did nothing.** Owner fix PR #2 kept: `src/services/navigate.ts`, app shell listener, Settings opens the requested section. Regression test added.
-3. **Marketplace page did not scroll.** Content now sits in `.page` (`overflow-y: auto`), the same container as Library, Studio and Settings. Verified with real wheel input at 1440×900, 1366×700 and 390×844.
-4. **Marketplace downloads failed in the installed Windows app.** CSP `connect-src` now allows the GitHub raw host, the GitHub API host and `https:`. Documented in `docs/WINDOWS.md` and `docs/MARKETPLACE.md`; CSP checked by a test.
-
-## Verified on a local production build (Chromium)
+## Marketplace themed designs (53 items)
 
 | Area | Result |
 | --- | --- |
-| Presets tab | Opens without console or page error; 12 preset rows render; applying one shows "Preset applied". |
-| Weather settings button | From Utilities, the button opens Settings with the Weather section active; live weather controls show. |
-| Marketplace scroll | Wheel input scrolls; Installed section fully reachable at 1440×900, 1366×700 and 390×844. |
-| Marketplace catalog | Official catalog synced (5 items). |
-| Backup recovery | Manual backup created; after corrupting saved state and reloading, the newest backup restored with a visible toast and valid state was rewritten. |
-| House rule | Repo-wide search for internal host names returns no matches; README top badge and the only referenced site are the GitHub Pages address. |
+| Catalog sync on local build | Official catalog synced, 53 items. |
+| Installed spread | 12 designs installed: Minimal Fern, Midnight Lagoon, Studio Indigo, Luxury Rose, Retro Fern, Flip Studio Lagoon, Analog Classic Indigo, Ambient Rose, Terminal Fern, Futuristic Lagoon, OLED Indigo, Minimalist White Indigo. |
+| Clock Mode 1600×900 | Clock and date inside the canvas; text legible; glow and shadow read well on every viewed design. No family was removed. |
+| Palettes | **Failed** in five families: studio, oled, retro, ambient, minimalist-white had the same colours in all four palettes (fern, lagoon, indigo, rose). **Fixed** in 20 submission JSONs; contact sheets for each family confirm four distinct palettes now. Screenshots `docs/screenshots/mkt-fc-*.jpg` (17 designs, including fixed variants). |
+| Contrast and glow tweaks | Retro bottom line changed to dark ink for contrast over the orange glow; Ambient halo opacity 0.2 → 0.34. Re-viewed. |
+| Grammar | "in a indigo" → "in an indigo" in 12 descriptions. |
+| Catalog and validator | Catalog rebuilt, 53 items; validator 53 valid; self-test pass. |
 
-Checks: `tsc --noEmit` pass, `vitest run` 25 files / 267 tests pass, `npm run build` pass, marketplace validator pass (5 submissions), validator self-test pass.
+## Studio stacked-element click cycling
 
-## Windows status
+| Area | Result |
+| --- | --- |
+| Alt+click | Cycles through overlapping elements under the pointer, topmost first, wraps. Verified in Chromium: Main clock → Shape → Main clock on a shape placed over the Minimal Fern clock. |
+| Repeat click | Second click on the same spot without movement steps down the stack and wraps (Shape → Main clock → Shape; then Main clock → Shape again with 2 elements). |
+| Drag | Press and drag on the selected element moves it and does not cycle (clock left 510 → 750 logical px). An early pointer-down cycle variant moved the wrong element; found in the browser check and fixed by cycling on pointer-up. |
+| Plain click on a single element | Unchanged: selects the element and starts drag as before; toggling selected state is identical to the previous logic. |
+| Selection reset | Click on empty canvas clears selection; next click selects the topmost element. |
+| Tests | `tests/stack-pick.test.ts`, 7 tests: order, hidden elements, rotation, single element, wrap, start from non-member, Canvas wiring. |
+| Screenshot | `docs/screenshots/studio-stack-altclick.jpg`. |
 
-- The Release workflow (Windows runner) compiled the Rust shell, built the NSIS installer and MSI, signed them, wrote `latest.json` and published release v1.3.1. That run completed with success.
-- No Windows PC was available here, so the installed app was not opened. The desktop Marketplace sync and third-party catalog (the CSP fix), tray, shortcuts, native clock windows, restore at launch, sleep/resume, updater UI and installed-app screensaver are **not verified** on Windows. The next Windows PC check should start with Marketplace sync, an item install and a third-party catalog.
+Checks: `tsc --noEmit` pass, `vitest run` 27 files / 278 tests pass, `npm run build` pass, marketplace validator pass (53 submissions), catalog build 53 items, validator self-test pass, repo-wide search for internal host names clean, README website badge present.
 
 ## Not verified
 
-- Windows-only behaviour listed above.
+- Nothing was run on a Windows PC. The installed 1.3.1 app was not opened: Marketplace sync in the desktop webview (CSP fix), tray, shortcuts, native clock windows, restore at launch, sleep/resume, updater UI and installed-app screensaver remain unverified on Windows.
+- Palette fixes were verified with the corrected designs injected into local state; the pushed catalog still needs one sync on a host (or the installed app) to confirm the same result end to end.
 - Real microphone input for audio visualizers.
+- Studio → History restore in a browser (unit-tested only).
 
-## Release 1.3.1 status
+## Release status
 
-- **Published.** Tag `v1.3.1`, marked latest, not draft, not pre-release.
-- `latest.json` HTTP 200 with version `1.3.1`; installer URL HTTP 206 on a range request; MSI HTTP 200; release page HTTP 200.
-- Pages landing site updated and live: version 1.3.1, "New in 1.3" section, 22 element types, changelog link.
+- Latest published release remains v1.3.1 (no release in this cycle). The marketplace palette fixes, the canvas cycling change and the remote PR #4 hour-cycle change are on `main` and wait for the next release.

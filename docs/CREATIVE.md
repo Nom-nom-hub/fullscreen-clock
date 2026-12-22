@@ -36,6 +36,15 @@ interface TimelineKeyframe {
   A negative value turns timeline playback off. Reduced-motion settings disable auto-play.
 - Values before the first keyframe and after the last keyframe clamp to that keyframe.
 
+## Selecting stacked elements on the Studio canvas
+
+- A plain click selects the topmost element under the pointer, as before.
+- Alt+click cycles through every visible element under the pointer, topmost first, and wraps.
+- A second click on the same spot (no pointer movement, no Alt) also steps down the stack and
+  wraps. A drag that starts on an already selected element moves that element and does not cycle.
+- The pick order and cycle helper live in `src/editor/stackPick.ts` and are covered by
+  `tests/stack-pick.test.ts`.
+
 ## Design variants and transitions
 
 - `design.variants` holds up to 12 `DesignVariant` objects. Variant 0 is the base design itself;

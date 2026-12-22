@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "Fullscreen Clock Official Marketplace",
   "description": "Designs, widgets, components and shader plugins for Fullscreen Clock. Every item is validated by GitHub Actions before it appears here.",
-  "generatedAt": "2026-12-22T18:43:21.357Z",
+  "generatedAt": "2026-12-22T18:54:33.666Z",
   "items": [
     {
       "id": "aurora-grid",
@@ -42,7 +42,7 @@
       "name": "Ambient Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Ambient in a indigo palette. Slow aurora light behind a soft, floating word clock and one warm highlight.",
+      "description": "Ambient in an indigo palette. Slow aurora light behind a soft, floating word clock and one warm highlight.",
       "tags": [
         "ambient",
         "theme",
@@ -106,7 +106,7 @@
       "name": "Analog Classic Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Analog Classic in a indigo palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "description": "Analog Classic in an indigo palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
       "tags": [
         "analog-classic",
         "theme",
@@ -170,7 +170,7 @@
       "name": "Flip Studio Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Flip Studio in a indigo palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "description": "Flip Studio in an indigo palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
       "tags": [
         "flip-studio",
         "theme",
@@ -234,7 +234,7 @@
       "name": "Futuristic Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Futuristic in a indigo palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "description": "Futuristic in an indigo palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
       "tags": [
         "futuristic",
         "theme",
@@ -298,7 +298,7 @@
       "name": "Luxury Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Luxury in a indigo palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "description": "Luxury in an indigo palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
       "tags": [
         "luxury",
         "theme",
@@ -362,7 +362,7 @@
       "name": "Midnight Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Midnight in a indigo palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "description": "Midnight in an indigo palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
       "tags": [
         "midnight",
         "theme",
@@ -426,7 +426,7 @@
       "name": "Minimal Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Minimal in a indigo palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "description": "Minimal in an indigo palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
       "tags": [
         "minimal",
         "theme",
@@ -490,7 +490,7 @@
       "name": "Minimalist White Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Minimalist White in a indigo palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
+      "description": "Minimalist White in an indigo palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
       "tags": [
         "minimalist-white",
         "theme",
@@ -554,7 +554,7 @@
       "name": "OLED Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "OLED in a indigo palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
+      "description": "OLED in an indigo palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
       "tags": [
         "oled",
         "theme",
@@ -618,7 +618,7 @@
       "name": "Retro Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Retro in a indigo palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
+      "description": "Retro in an indigo palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
       "tags": [
         "retro",
         "theme",
@@ -682,7 +682,7 @@
       "name": "Studio Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Studio in a indigo palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
+      "description": "Studio in an indigo palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
       "tags": [
         "studio",
         "theme",
@@ -746,7 +746,7 @@
       "name": "Terminal Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Terminal in a indigo palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "description": "Terminal in an indigo palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
       "tags": [
         "terminal",
         "theme",

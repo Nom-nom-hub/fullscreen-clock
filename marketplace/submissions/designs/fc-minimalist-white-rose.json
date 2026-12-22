@@ -374,7 +374,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#0d0d0d",
+          "color": "#b83a78",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -410,7 +410,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#0d0d0d",
+          "fill": "#b83a78",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -460,7 +460,7 @@
           "lineHeight": 1,
           "textAlign": "left",
           "textTransform": "none",
-          "color": "#111111",
+          "color": "#b83a78",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -787,7 +787,7 @@
           "secondHand": "needle",
           "hourColor": "#111111",
           "minuteColor": "#111111",
-          "secondColor": "#e0342b",
+          "secondColor": "#b83a78",
           "pivotColor": "#111111",
           "secondMode": "smooth",
           "direction": "cw",
@@ -1061,7 +1061,7 @@
       }
     ],
     "theme": {
-      "accent": "#111111"
+      "accent": "#b83a78"
     }
   }
 }

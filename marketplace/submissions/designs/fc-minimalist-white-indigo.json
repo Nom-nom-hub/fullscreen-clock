@@ -4,7 +4,7 @@
   "name": "Minimalist White Indigo",
   "version": "1.0.0",
   "author": "Fullscreen Clock Team",
-  "description": "Minimalist White in a indigo palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
+  "description": "Minimalist White in an indigo palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
   "license": "MIT",
   "tags": [
     "minimalist-white",
@@ -374,7 +374,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#0d0d0d",
+          "color": "#5146c4",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -410,7 +410,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#0d0d0d",
+          "fill": "#5146c4",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -460,7 +460,7 @@
           "lineHeight": 1,
           "textAlign": "left",
           "textTransform": "none",
-          "color": "#111111",
+          "color": "#5146c4",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -787,7 +787,7 @@
           "secondHand": "needle",
           "hourColor": "#111111",
           "minuteColor": "#111111",
-          "secondColor": "#e0342b",
+          "secondColor": "#5146c4",
           "pivotColor": "#111111",
           "secondMode": "smooth",
           "direction": "cw",
@@ -1061,7 +1061,7 @@
       }
     ],
     "theme": {
-      "accent": "#111111"
+      "accent": "#5146c4"
     }
   }
 }

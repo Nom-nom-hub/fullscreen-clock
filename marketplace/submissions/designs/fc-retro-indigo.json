@@ -4,7 +4,7 @@
   "name": "Retro Indigo",
   "version": "1.0.0",
   "author": "Fullscreen Clock Team",
-  "description": "Retro in a indigo palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
+  "description": "Retro in an indigo palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
   "license": "MIT",
   "tags": [
     "retro",
@@ -125,7 +125,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#ff9a3c",
+          "color": "#b06bff",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -161,7 +161,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#ff9a3c",
+          "fill": "#b06bff",
           "fillGradient": {
             "type": "linear",
             "angle": 180,
@@ -232,7 +232,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#6ff3ff",
+          "color": "#b39bff",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -268,7 +268,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#6ff3ff",
+          "fill": "#b39bff",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -318,7 +318,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "uppercase",
-          "color": "#6ff3ff",
+          "color": "#b39bff",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -345,7 +345,7 @@
           "glow": {
             "enabled": true,
             "blur": 18,
-            "color": "#6ff3ff",
+            "color": "#b39bff",
             "intensity": 0.55
           },
           "outline": {
@@ -430,7 +430,7 @@
           "glow": {
             "enabled": true,
             "blur": 30,
-            "color": "#ff2e88",
+            "color": "#7c5cff",
             "intensity": 0.7
           },
           "outline": {
@@ -461,9 +461,9 @@
           "ampm": true,
           "digitSpacing": 0.02,
           "timezone": "local",
-          "hourColor": "#ff7ad9",
-          "minuteColor": "#6ff3ff",
-          "secondColor": "#ffe66d"
+          "hourColor": "#7c5cff",
+          "minuteColor": "#b39bff",
+          "secondColor": "#d9c8ff"
         },
         "animation": {
           "type": "scale",
@@ -502,7 +502,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "uppercase",
-          "color": "#ffe66d",
+          "color": "#d9c8ff",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -529,7 +529,7 @@
           "glow": {
             "enabled": true,
             "blur": 16,
-            "color": "#ff8a3c",
+            "color": "#b39bff",
             "intensity": 0.4
           },
           "outline": {
@@ -590,7 +590,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#6ff3ff",
+          "color": "#b39bff",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -626,7 +626,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#6ff3ff",
+          "fill": "#b39bff",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -676,7 +676,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "uppercase",
-          "color": "#6ff3ff",
+          "color": "#b39bff",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -762,7 +762,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "uppercase",
-          "color": "rgba(247,254,255,0.45)",
+          "color": "rgba(22,10,54,0.82)",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -822,7 +822,7 @@
       }
     ],
     "theme": {
-      "accent": "#ff2e88"
+      "accent": "#7c5cff"
     }
   }
 }

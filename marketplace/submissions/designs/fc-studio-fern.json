@@ -286,7 +286,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#e2332b",
+          "color": "#2f8f55",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -322,7 +322,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#e2332b",
+          "fill": "#2f8f55",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -468,7 +468,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#111111",
+          "color": "#2f8f55",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -504,7 +504,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#111111",
+          "fill": "#2f8f55",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -730,7 +730,7 @@
           "lineHeight": 1,
           "textAlign": "left",
           "textTransform": "uppercase",
-          "color": "rgba(17,17,17,0.55)",
+          "color": "rgba(47,143,85,0.62)",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -904,7 +904,7 @@
           "lineHeight": 1,
           "textAlign": "right",
           "textTransform": "none",
-          "color": "#e2332b",
+          "color": "#2f8f55",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -970,7 +970,7 @@
       }
     ],
     "theme": {
-      "accent": "#e2332b"
+      "accent": "#2f8f55"
     }
   }
 }

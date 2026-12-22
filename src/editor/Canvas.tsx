@@ -8,19 +8,11 @@ import type { Design, DesignElement } from '../schema/types';
 import { ELEMENT_REGISTRY } from '../elements/registry';
 import { newId } from '../schema/defaults';
 import { useTimelinePreview } from './TimelinePanel';
+import { elementsAtPoint, nextStackElement } from './stackPick';
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const MIN_SIZE = 16;
-
-function pointInElement(el: DesignElement, px: number, py: number): boolean {
-  const dx = px - el.position.x;
-  const dy = py - el.position.y;
-  const r = (-(el.rotation || 0) * Math.PI) / 180;
-  const rx = dx * Math.cos(r) - dy * Math.sin(r);
-  const ry = dx * Math.sin(r) + dy * Math.cos(r);
-  return Math.abs(rx) <= el.size.width / 2 && Math.abs(ry) <= el.size.height / 2;
-}
 
 export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
   const state = useEditor();
@@ -31,6 +23,8 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.5);
   const [dragging, setDragging] = useState(false);
+  // Last click used for repeat-click cycling through overlapping elements.
+  const lastClick = useRef<{ key: string; x: number; y: number; id: string } | null>(null);
 
   const W = design?.canvas.width ?? 1920;
   const H = design?.canvas.height ?? 1080;
@@ -72,20 +66,15 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
     return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
   }, [scale]);
 
-  const hitTest = useCallback((px: number, py: number): DesignElement | null => {
+  const hitTests = useCallback((px: number, py: number): DesignElement[] => {
     const d = editorStore.state.design;
-    if (!d) return null;
-    const sorted = [...d.elements].sort((a, b) => b.z - a.z);
-    for (const el of sorted) {
-      if (!el.visible) continue;
-      if (pointInElement(el, px, py)) return el;
-    }
-    return null;
+    if (!d) return [];
+    return elementsAtPoint(d.elements, px, py);
   }, []);
 
   /* -------------------- Drag & resize interaction -------------------- */
 
-  const beginDrag = (e: React.PointerEvent, primary: DesignElement) => {
+  const beginDrag = (e: React.PointerEvent, primary: DesignElement, onClickNoMove?: () => void) => {
     const d = editorStore.state.design;
     if (!d) return;
     const snapshot = d;
@@ -162,13 +151,14 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
       }
     };
 
-    const onUp = () => {
+    const onUp = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       setDragging(false);
       editorStore.setGuides({ v: [], h: [] });
       if (moved) editorStore.pushSnapshot(snapshot);
+      else if (ev.type === 'pointerup') onClickNoMove?.();
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -256,20 +246,60 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
       return;
     }
     const p = toLogical(e.clientX, e.clientY);
-    const hit = hitTest(p.x, p.y);
+    const hits = hitTests(p.x, p.y);
+    const hit = hits[0];
     if (!hit) {
+      lastClick.current = null;
       editorStore.select(null);
       return;
     }
     e.preventDefault();
     if (e.shiftKey) {
+      lastClick.current = null;
       editorStore.select(hit.id, true);
       return;
     }
     const selected = editorStore.state.selectedIds;
-    if (!selected.includes(hit.id)) editorStore.select(hit.id);
-    if (hit.locked) return;
-    beginDrag(e, hit);
+    const stackKey = hits.map((h) => h.id).join('|');
+    const prev = lastClick.current;
+    const sameSpot = !!prev && prev.key === stackKey && Math.abs(prev.x - p.x) < 6 && Math.abs(prev.y - p.y) < 6;
+
+    if (e.altKey) {
+      // Alt+click cycles through every element under the pointer, topmost first, and can drag the picked one.
+      const current = selected.length === 1 && hits.some((h) => h.id === selected[0]) ? selected[0] : null;
+      const pick = hits.length > 1 ? (nextStackElement(hits, current) ?? hit) : hit;
+      lastClick.current = { key: stackKey, x: p.x, y: p.y, id: pick.id };
+      if (!selected.includes(pick.id) || selected.length !== 1) editorStore.select(pick.id);
+      if (!pick.locked) beginDrag(e, pick);
+      return;
+    }
+
+    // Plain press drags the element under the pointer. If a deeper element of the same stack is
+    // already selected (from a cycle), keep dragging that one; it only advances on a real click.
+    const inStack = selected.length === 1 ? hits.findIndex((h) => h.id === selected[0]) : -1;
+    const primary = inStack >= 0 && hits.length > 1 ? hits[inStack] : hit;
+    if (!selected.includes(primary.id)) editorStore.select(primary.id);
+
+    // A press and release on the same spot with no movement walks down the stack (and wraps).
+    const canCycle = hits.length > 1 && sameSpot && selected.length === 1 && selected[0] === prev?.id;
+    if (!canCycle) {
+      lastClick.current = { key: stackKey, x: p.x, y: p.y, id: primary.id };
+      if (primary.locked) return;
+      beginDrag(e, primary);
+      return;
+    }
+    if (primary.locked) {
+      const next = nextStackElement(hits, primary.id) ?? primary;
+      if (next.id !== primary.id) editorStore.select(next.id);
+      lastClick.current = { key: stackKey, x: p.x, y: p.y, id: next.id };
+      return;
+    }
+    lastClick.current = { key: stackKey, x: p.x, y: p.y, id: primary.id };
+    beginDrag(e, primary, () => {
+      const next = nextStackElement(hits, primary.id) ?? primary;
+      if (next.id !== primary.id) editorStore.select(next.id);
+      lastClick.current = { key: stackKey, x: p.x, y: p.y, id: next.id };
+    });
   };
 
   if (!design) return null;

@@ -4,7 +4,7 @@
   "name": "Studio Indigo",
   "version": "1.0.0",
   "author": "Fullscreen Clock Team",
-  "description": "Studio in a indigo palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
+  "description": "Studio in an indigo palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
   "license": "MIT",
   "tags": [
     "studio",
@@ -286,7 +286,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#e2332b",
+          "color": "#5146c4",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -322,7 +322,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#e2332b",
+          "fill": "#5146c4",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -468,7 +468,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#111111",
+          "color": "#5146c4",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -504,7 +504,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "#111111",
+          "fill": "#5146c4",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -730,7 +730,7 @@
           "lineHeight": 1,
           "textAlign": "left",
           "textTransform": "uppercase",
-          "color": "rgba(17,17,17,0.55)",
+          "color": "rgba(81,70,196,0.62)",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -904,7 +904,7 @@
           "lineHeight": 1,
           "textAlign": "right",
           "textTransform": "none",
-          "color": "#e2332b",
+          "color": "#5146c4",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -970,7 +970,7 @@
       }
     ],
     "theme": {
-      "accent": "#e2332b"
+      "accent": "#5146c4"
     }
   }
 }

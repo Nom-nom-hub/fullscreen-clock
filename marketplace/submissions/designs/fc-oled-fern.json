@@ -225,7 +225,7 @@
           "glow": {
             "enabled": true,
             "blur": 14,
-            "color": "#e8c79a",
+            "color": "#8fe6a3",
             "intensity": 0.35
           },
           "outline": {
@@ -247,7 +247,7 @@
           "display": "grid",
           "timezone": "local",
           "showPeriod": true,
-          "highlightColor": "#e8c79a",
+          "highlightColor": "#8fe6a3",
           "inactiveColor": "#1d1d1d",
           "mode": "12h",
           "uppercase": true
@@ -289,7 +289,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "uppercase",
-          "color": "#5c5c5c",
+          "color": "rgba(143,230,163,0.72)",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -377,7 +377,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#8a6d46",
+          "color": "#2f8f55",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -443,7 +443,7 @@
       }
     ],
     "theme": {
-      "accent": "#e8c79a"
+      "accent": "#8fe6a3"
     }
   }
 }

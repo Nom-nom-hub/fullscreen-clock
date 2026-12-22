@@ -4,7 +4,7 @@
   "name": "Terminal Indigo",
   "version": "1.0.0",
   "author": "Fullscreen Clock Team",
-  "description": "Terminal in a indigo palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+  "description": "Terminal in an indigo palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
   "license": "MIT",
   "tags": [
     "terminal",

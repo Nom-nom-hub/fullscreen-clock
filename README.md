@@ -11,7 +11,7 @@
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/tests-267%20passing-3FA66B?style=flat-square)](#verification-status)
+[![Tests](https://img.shields.io/badge/tests-278%20passing-3FA66B?style=flat-square)](#verification-status)
 
 <img src="docs/screenshots/clock-dark.jpg" alt="Fullscreen Clock in Clock Mode, dark tone" width="100%" />
 
@@ -20,7 +20,7 @@
 Fullscreen Clock is a local-first clock design app. It turns a screen into a fully customizable clock display. Three environments share one design system and one clock engine:
 
 - **Clock Mode**: borderless fullscreen display, with optional cursor hiding, dimming and always-on-top (desktop).
-- **Design Studio**: a real visual editor. Drag, resize, snap, align, distribute, layers, undo/redo, inspector, live preview on the same stage that Clock Mode uses.
+- **Design Studio**: a real visual editor. Drag, resize, snap, align, distribute, layers, undo/redo, inspector, live preview on the same stage that Clock Mode uses. Alt+click, or a second click on the same spot, cycles through overlapping elements under the pointer.
 - **Design Library**: 12 built-in art-directed presets, plus your own designs, search, favorites, collections, import/export and per-display assignment.
 
 ## Download
@@ -108,7 +108,7 @@ Styling uses CSS variables with dark-first tokens and a light theme; every contr
 
 - `npm run dev`: Vite dev server.
 - `npm run build`: typecheck and production build into `dist/`.
-- `npm test`: Vitest suite (267 tests, plus the marketplace validator self-test through `node marketplace/scripts/selftest.mjs`).
+- `npm test`: Vitest suite (278 tests, plus the marketplace validator self-test through `node marketplace/scripts/selftest.mjs`).
 - `npm run tauri build`: Windows installer (MSI + NSIS) from `src-tauri/` on a Windows machine with Rust and the Tauri CLI. The Release workflow runs the same build on every new version.
 
 See `docs/WINDOWS.md` for the Windows shell, installer configuration and native behaviours. See `docs/UPDATES.md` for releases and in-app updates. See [CHANGELOG.md](CHANGELOG.md) for release notes.
@@ -132,7 +132,9 @@ Verified on this Linux cloud machine, in a real browser (Chromium), on a local p
 - Marketplace anti-bloat: the validator rejects duplicate display names (normalised, so case and punctuation do not hide a copy) and design names that reuse a built-in preset name. `npm test` now runs the validator over the real submissions and the validator self-test.
 - Release 1.3.1 fixes, viewed in Chromium on the local production build: Studio → Presets opens with 12 preset rows and no console or page error, and applying a preset shows "Preset applied" (`docs/screenshots/rel131-presets.jpg`). Utilities → "Weather settings" opens Settings with the Weather section active and the live weather controls shown (`rel131-weather.jpg`). Marketplace scrolls with real mouse wheel input at 1440×900 (scroll range 218 px), 1366×700 (380 px) and 390×844 (1272 px), and the Installed section is fully visible at the bottom in all three viewports (`rel131-marketplace-*.jpg`). The official catalog synced (5 items) on the same build. The Windows webview CSP change cannot be checked in a browser tab; it is covered by `tests/regressions.test.ts` and documented in `docs/WINDOWS.md`.
 - Backup recovery, viewed in Chromium on the local production build: Settings → Storage → "Back up now" showed "Backup created · 1 design saved" and stored a manual backup. After the saved state was replaced with broken JSON and the page reloaded, the app opened with the toast "Recovered from backup · The saved state was unreadable. The newest backup was restored.", the designs (including the new "Recovery Probe Custom") were back, and the stored state was rewritten as valid JSON (`docs/screenshots/rel131-backup-recovery.jpg`).
-- `tsc --noEmit` passes; `npm run build` passes; 267 automated tests pass; the production build serves the app, a direct clock URL and SPA fallback paths.
+- Marketplace themed designs (53 items), viewed in Chromium on the local production build at 1600×900 in Clock Mode: the official catalog synced (53 items) and 12 themed designs were installed across families (Minimal Fern, Midnight Lagoon, Studio Indigo, Luxury Rose, Retro Fern, Flip Studio Lagoon, Analog Classic Indigo, Ambient Rose, Terminal Fern, Futuristic Lagoon, OLED Indigo, Minimalist White Indigo). Clock and date sat inside the canvas and text was legible on all viewed designs. Defect found: in five families (studio, oled, retro, ambient, minimalist-white) the four palettes fern, lagoon, indigo and rose produced the same colours. The palettes were corrected in the 20 submission JSONs; Retro's bottom line got dark ink for contrast and Ambient's halo got a higher opacity. The redesigned variants were re-viewed in Contact sheets and Clock Mode. Screenshots: `docs/screenshots/mkt-fc-*.jpg` (17 designs, including fixed variants Studio Rose, OLED Fern, Retro Indigo, Ambient Fern, Minimalist White Rose).
+- Studio stacked elements, viewed in Chromium on the local production build: a Shape element was added over the Minimal Fern clock at the same centre. Plain clicks at that point selected Shape → Main clock → Shape; Alt+click cycled Main clock → Shape → Main clock; a click followed by a drag from the same spot moved the selected clock (left 510 → 750 logical px) and did not cycle. A plain click away from the stack cleared the selection, and the next click selected the topmost element again. Screenshot: `docs/screenshots/studio-stack-altclick.jpg`.
+- `tsc --noEmit` passes; `npm run build` passes; 278 automated tests pass; the production build serves the app, a direct clock URL and SPA fallback paths.
 
 Checked by the GitHub Release workflow on a Windows runner:
 

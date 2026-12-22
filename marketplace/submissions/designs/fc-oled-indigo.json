@@ -4,7 +4,7 @@
   "name": "OLED Indigo",
   "version": "1.0.0",
   "author": "Fullscreen Clock Team",
-  "description": "OLED in a indigo palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
+  "description": "OLED in an indigo palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
   "license": "MIT",
   "tags": [
     "oled",
@@ -225,7 +225,7 @@
           "glow": {
             "enabled": true,
             "blur": 14,
-            "color": "#e8c79a",
+            "color": "#b3a8ff",
             "intensity": 0.35
           },
           "outline": {
@@ -247,7 +247,7 @@
           "display": "grid",
           "timezone": "local",
           "showPeriod": true,
-          "highlightColor": "#e8c79a",
+          "highlightColor": "#b3a8ff",
           "inactiveColor": "#1d1d1d",
           "mode": "12h",
           "uppercase": true
@@ -289,7 +289,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "uppercase",
-          "color": "#5c5c5c",
+          "color": "rgba(179,168,255,0.72)",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -377,7 +377,7 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#8a6d46",
+          "color": "#5146c4",
           "colorGradient": null,
           "background": {
             "enabled": false,
@@ -443,7 +443,7 @@
       }
     ],
     "theme": {
-      "accent": "#e8c79a"
+      "accent": "#b3a8ff"
     }
   }
 }

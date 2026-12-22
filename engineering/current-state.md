@@ -1,14 +1,13 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.1
+Updated: 2026-12-22 (UTC), cycle after 1.3.1 (marketplace design review + stacked canvas clicks)
 
 ## Release and repository
 
-- Latest published version: **v1.3.1**, built and signed by the Release workflow on a `windows-latest` runner (run on `main` commit `b0090ff`, completed successfully at 18:42 UTC).
+- Latest published version: **v1.3.1** (Release workflow on `windows-latest`, run on `main` commit `b0090ff`, completed at 18:42 UTC). No release was made in this cycle.
 - Release assets: `Fullscreen.Clock_1.3.1_x64-setup.exe`, its `.sig`, `Fullscreen.Clock_1.3.1_x64_en-US.msi`, its `.sig`, and `latest.json`.
-- Checked after publish: `releases/latest/download/latest.json` → HTTP 200, version `1.3.1`; installer URL from `latest.json` → HTTP 206 to a range request; MSI URL → HTTP 200; release page → HTTP 200; `releases/latest` reports tag `v1.3.1`, not draft, not pre-release.
-- Previous version: v1.3.0. The v1.3.0 installer did not contain the variant duration fixes; the v1.3.1 installer does.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (GitHub Pages, `gh-pages` branch), updated to version 1.3.1 with a "New in 1.3" section, 22 element types and marketplace copy. Pages build on `gh-pages` commit `86227fe` completed successfully.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (GitHub Pages, `gh-pages` branch), version 1.3.1.
+- `main` moved during this cycle: PR #4 (`f5ac185`, hour cycle follows the app setting: `src/presets/index.ts`, `tests/hour-cycle.test.ts`, design JSONs use `"hourCycle": "inherit"`) and `041ca7f` (house-rule test builds the scanned host pattern from fragments). Both were merged into this cycle's work; all 51 design JSONs here keep `hourCycle: "inherit"`.
 - Browser checks ran in Chromium on a local production build (`npm run build`, `dist` served locally by `vite preview`), not on a hosted copy.
 
 ## Quality gates (last run this cycle)
@@ -16,31 +15,34 @@ Updated: 2026-12-22 (UTC), cycle 1.3.1
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit` | pass |
-| `npx vitest run` | 25 files, 267 tests pass |
+| `npx vitest run` | 27 files, 278 tests pass |
 | `npm run build` | pass |
-| `node marketplace/scripts/validate.mjs --all` | 5 submissions valid |
+| `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
+| `node marketplace/scripts/build-catalog.mjs` | 53 items |
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
-| README top badge | GitHub Pages website badge |
+| README top badge | GitHub Pages website badge kept; tests badge 278 |
 
-## Changes in 1.3.1
+## Changes in this cycle
 
-- Presets tab crash fixed (PR #1 `462f9fe`, kept) — covered by `tests/regressions.test.ts`.
-- Utilities → Weather settings navigation fixed (PR #2 `d80a7f3`, kept) — covered by `tests/regressions.test.ts`.
-- Marketplace page wrapped in `.page`, the same scroll container as Library, Studio and Settings.
-- Windows CSP `connect-src` now allows `https://raw.githubusercontent.com`, `https://api.github.com` and `https:` so catalog sync, install and third-party HTTPS sources work in the installed app. Documented in `docs/WINDOWS.md` and `docs/MARKETPLACE.md`; covered by `tests/regressions.test.ts`.
-- Carried from the previous cycle: variant "Show for" fields, `design.baseDurationSec` and "Base duration", custom shader GLSL validation on save, marketplace duplicate-name and built-in-name rejection.
-- `CHANGELOG.md` added; README and Pages landing site updated.
+- Marketplace themed designs, palette defect fixed in 20 submission JSONs (5 families × 4 palettes: studio, oled, retro, ambient, minimalist-white). Each family had identical colour signatures in all four palettes (studio and oled fully identical; retro, ambient and minimalist-white different only on one near-invisible element). The palettes now use distinct, legible colours per palette.
+- Retro (all 4): bottom line "OUTRUN · MMXXVI" changed to dark ink `rgba(22,10,54,0.82)` for contrast on the orange glow.
+- Ambient (all 4): halo element opacity raised from 0.2 to 0.34 so the light reads.
+- Grammar: "in a indigo …" corrected to "in an indigo …" in 12 submission descriptions (7 of them indigo-only files).
+- `marketplace/catalog.json` rebuilt (53 items) to carry the corrected descriptions.
+- Studio canvas: Alt+click and repeat click (second click on the same spot without movement) cycle through overlapping elements under the pointer, topmost first with wrap. New `src/editor/stackPick.ts` (`pointInElement`, `elementsAtPoint`, `nextStackElement`), wired in `src/editor/Canvas.tsx`. A press-and-drag on an already selected element moves it and does not cycle. Plain click on a single element is unchanged. New `tests/stack-pick.test.ts` (7 tests). Documented in `docs/CREATIVE.md`.
+- README: Studio feature line, verification bullets for the marketplace review and stacked clicks, test count 278.
+- No family was removed. No version bump, no release this cycle.
 
 ## Verified in a real browser this cycle (local production build, Chromium)
 
-- Studio → Presets: 12 preset rows, no console or page error, applying a preset shows "Preset applied".
-- Utilities → Weather settings: opens Settings with the Weather section active and the live weather controls visible.
-- Marketplace: official catalog synced (5 items). Real mouse wheel input scrolled the `.page` container to its end at 1440×900 (range 218 px), 1366×700 (range 380 px) and 390×844 (range 1272 px); the Installed section was fully visible at the bottom in all three viewports.
-- Backup recovery (next objective, done): Settings → Storage → "Back up now" created a backup ("Backup created · 1 design saved"). After replacing `fsc.state.v1` with broken JSON and reloading, the app opened with "Recovered from backup · The saved state was unreadable. The newest backup was restored.", restored the designs, and rewrote valid state. Screenshots `docs/screenshots/rel131-backup-*.jpg`.
+- Marketplace → Sync official catalog: 53 items loaded. Installed 12 themed designs across families: Minimal Fern, Midnight Lagoon, Studio Indigo, Luxury Rose, Retro Fern, Flip Studio Lagoon, Analog Classic Indigo, Ambient Rose, Terminal Fern, Futuristic Lagoon, OLED Indigo, Minimalist White Indigo.
+- Clock Mode at 1600×900 for 17 designs: clock and date inside the canvas, text legible on all viewed designs; contact sheets for the five fixed families confirmed the four palettes now look distinct. Screenshots `docs/screenshots/mkt-fc-*.jpg` (12 installed plus fixed variants Studio Rose, OLED Fern, Retro Indigo, Ambient Fern, Minimalist White Rose). The verification build had the corrected designs injected into local `fsc.state.v1` because catalog sync on the local build points at the GitHub raw catalog, which is not updated until this change is pushed.
+- Studio stacked elements (Minimal Fern + a Shape added at the same centre): plain clicks selected Shape → Main clock → Shape; Alt+click cycled Main clock → Shape → Main clock; a click then drag from the same spot moved the selected clock (left 510 → 750 logical px) without cycling; click on empty canvas cleared the selection and the next click picked the topmost element again. Screenshot `docs/screenshots/studio-stack-altclick.jpg`.
 
 ## Open gaps
 
-- Nothing was run on a Windows PC. The installed app was not opened here: Marketplace sync inside the desktop webview (the CSP fix), tray, shortcuts, native clock windows, restore at launch, sleep/resume, updater UI and installed-app screensaver remain unverified on Windows.
+- Nothing was run on a Windows PC. The installed app was not opened here: Marketplace sync inside the desktop webview (CSP fix), tray, shortcuts, native clock windows, restore at launch, sleep/resume, updater UI and installed-app screensaver remain unverified on Windows.
+- The palette fixes were viewed with designs injected into local state, not by syncing the updated catalog from the live host (the catalog change is pushed with this cycle).
 - Real microphone input for audio visualizers.
-- The in-app updater flow as a user sees it on Windows.
+- Studio → History restore is still unit-tested only.
