@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CITIES, searchCities } from '../clock/cities';
 import { formatUtcOffset, getZonedParts } from '../clock/time';
 import type { Gradient, GradientStop } from '../schema/types';
@@ -288,26 +289,60 @@ export function ColorField({ value, onChange, allowNull, label }: { value: strin
   const safe = value ?? '#ffffff';
   const hex = normalizeHex(safe) ?? '#ffffff';
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  // The popover is portalled to <body> and clamped to the viewport, so it never
+  // runs off the right or bottom edge of a narrow Inspector panel.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const update = () => {
+      const b = btnRef.current?.getBoundingClientRect();
+      if (!b) return;
+      const pw = popRef.current?.offsetWidth ?? 240;
+      const ph = popRef.current?.offsetHeight ?? 230;
+      const left = Math.max(8, Math.min(b.right - pw, window.innerWidth - pw - 8));
+      let top = b.bottom + 6;
+      if (top + ph > window.innerHeight - 8) top = Math.max(8, b.top - ph - 6);
+      setPos({ left, top });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || popRef.current?.contains(t)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open]);
-  return (
-    <div className={`colorfield ${value == null ? 'is-auto' : ''}`} ref={ref}>
-      <button type="button" className="colorfield-swatch" aria-label={label ? `${label} color` : 'Color'} onClick={() => setOpen((o) => !o)}>
-        <span className="colorfield-chip" style={{ background: value == null ? 'repeating-conic-gradient(#555 0% 25%, #333 0% 50%) 50% / 8px 8px' : safe }} />
-        <span className="colorfield-hex">{value == null ? 'Inherit' : hex.toUpperCase()}</span>
-        <Icon name="chevronDown" size={12} />
-      </button>
-      {allowNull && value != null ? (
-        <button type="button" className="colorfield-auto" title="Use base color" onClick={() => onChange(null)}>Auto</button>
-      ) : null}
-      {open ? (
-        <div className="colorfield-pop" role="dialog" aria-label="Choose color">
+  const pop = open
+    ? createPortal(
+        <div
+          className="colorfield-pop"
+          role="dialog"
+          aria-label="Choose color"
+          ref={popRef}
+          style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, visibility: pos ? 'visible' : 'hidden' }}
+        >
           <div className="colorfield-pop-top">
             <input type="color" value={hex} aria-label="Color picker" onChange={(e) => onChange(e.target.value)} />
             <TextInput value={value == null ? '' : safe} placeholder="#rrggbb or rgba()" ariaLabel="Color value" onChange={(v) => onChange(v)} />
@@ -322,8 +357,21 @@ export function ColorField({ value, onChange, allowNull, label }: { value: strin
               <button key={a} type="button" className="chip chip-sm" onClick={() => onChange(toRgba(hex, a))}>{Math.round(a * 100)}%</button>
             ))}
           </div>
-        </div>
+        </div>,
+        document.body
+      )
+    : null;
+  return (
+    <div className={`colorfield ${value == null ? 'is-auto' : ''}`} ref={ref}>
+      <button type="button" className="colorfield-swatch" ref={btnRef} aria-pressed={open} aria-label={label ? `${label} color` : 'Color'} onClick={() => setOpen((o) => !o)}>
+        <span className="colorfield-chip" style={{ background: value == null ? 'repeating-conic-gradient(#555 0% 25%, #333 0% 50%) 50% / 8px 8px' : safe }} />
+        <span className="colorfield-hex">{value == null ? 'Inherit' : hex.toUpperCase()}</span>
+        <Icon name="chevronDown" size={12} />
+      </button>
+      {allowNull && value != null ? (
+        <button type="button" className="colorfield-auto" title="Use base color" onClick={() => onChange(null)}>Auto</button>
       ) : null}
+      {pop}
     </div>
   );
 }
