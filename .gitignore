@@ -13,3 +13,6 @@ shots/
 src-tauri/icons/
 # Lockfile is not committed; CI uses npm install
 package-lock.json
+# Local preset maker stays local (never committed)
+scripts/preset-maker.mjs
+.preset-maker/
