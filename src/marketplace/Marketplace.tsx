@@ -1,13 +1,111 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, Icon, Segmented, Select, TextInput } from '../components/ui';
 import { appStore, useApp } from '../store/appStore';
-import type { MarketplaceCatalogItem, MarketplaceSource } from '../schema/types';
+import type { MarketplaceCatalogItem, MarketplaceSource, Settings } from '../schema/types';
 import { isItemInstalled, mergeCatalog, relativeTime } from '../services/marketplace';
+import { StageSurface } from '../clock/Stage';
+import { clearPreviews, getPreview, requestPreview, subscribePreviews } from './previews';
 
 type KindFilter = 'design' | 'plugin' | 'installed';
 
 function kindLabel(kind: string): string {
   return kind === 'plugin' ? 'Plugin' : 'Design';
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Live preview of a marketplace package, fetched on demand and cached for the session. */
+function MarketplacePreview({ sourceId, source, item, settings }: { sourceId: string; source: MarketplaceSource; item: MarketplaceCatalogItem; settings: Settings }) {
+  const holderRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
+  const entry = useSyncExternalStore(
+    subscribePreviews,
+    () => getPreview(sourceId, item.id),
+    () => undefined
+  );
+  useEffect(() => {
+    const el = holderRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (rows) => {
+        if (rows.some((r) => r.isIntersecting)) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '240px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (inView) requestPreview(sourceId, source, item);
+  }, [inView, sourceId, source.url, item.id]);
+
+  const pkg = entry?.status === 'ready' ? entry.pkg : null;
+  const previewDesign = pkg ? (pkg.kind === 'design' ? pkg.design : pkg.designs?.[0]) : null;
+
+  const contents: string[] = [];
+  if (pkg && pkg.kind === 'plugin') {
+    if (pkg.designs?.length) contents.push(plural(pkg.designs.length, 'design'));
+    if (pkg.components?.length) contents.push(plural(pkg.components.length, 'component'));
+    if (pkg.shaders?.length) contents.push(plural(pkg.shaders.length, 'shader'));
+  }
+
+  let body: ReactNode;
+  if (!inView || !entry || entry.status === 'loading') {
+    body = (
+      <div className="mkt-preview-placeholder" aria-hidden="true">
+        <span className="mkt-preview-shimmer" />
+        <Icon name={item.kind === 'plugin' ? 'grid' : 'clock'} size={22} />
+      </div>
+    );
+  } else if (entry.status === 'error') {
+    body = (
+      <div className="mkt-preview-placeholder is-error">
+        <Icon name="warning" size={18} />
+        <span>Preview unavailable</span>
+      </div>
+    );
+  } else if (previewDesign) {
+    body = (
+      <div className="mkt-preview-stage">
+        <StageSurface design={previewDesign} settings={settings} playing={inView} />
+      </div>
+    );
+  } else if (pkg && pkg.kind === 'plugin') {
+    const names = [...(pkg.shaders ?? []).map((x) => x.name), ...(pkg.components ?? []).map((x) => x.name)].slice(0, 3);
+    body = (
+      <div className="mkt-preview-placeholder is-plugin">
+        <Icon name="grid" size={20} />
+        <span>{names.length ? names.join(' · ') : 'Plugin'}</span>
+      </div>
+    );
+  } else {
+    body = (
+      <div className="mkt-preview-placeholder" aria-hidden="true">
+        <Icon name="clock" size={22} />
+      </div>
+    );
+  }
+
+  return (
+    <div ref={holderRef} className={`mkt-preview ${item.kind === 'plugin' ? 'is-plugin' : ''}`} aria-hidden="true">
+      {body}
+      <span className={`badge mkt-preview-badge ${item.kind === 'plugin' ? 'mkt-badge-plugin' : 'mkt-badge-design'}`}>{kindLabel(item.kind)}</span>
+      {contents.length > 0 ? (
+        <div className="mkt-preview-contents">
+          <Icon name="grid" size={12} />
+          <span>{contents.join(' · ')}</span>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function Marketplace() {
@@ -68,6 +166,7 @@ export function Marketplace() {
     setSyncErrors([]);
     try {
       const res = await appStore.syncMarketplace(true);
+      clearPreviews();
       setSyncErrors(res.errors);
     } finally {
       setSyncing(false);
@@ -219,6 +318,7 @@ export function Marketplace() {
               <div className="search">
                 <Icon name="search" size={15} />
                 <input
+                  className="input"
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -265,9 +365,10 @@ export function Marketplace() {
                 const busy = busyKey === key;
                 return (
                   <article key={key} className="card mkt-card">
+                    <MarketplacePreview sourceId={sourceId} source={source} item={item} settings={app.settings} />
+                    <div className="mkt-card-body">
                     <div className="mkt-card-top">
                       <h3 className="mkt-card-name">{item.name}</h3>
-                      <span className={`badge ${item.kind === 'plugin' ? 'mkt-badge-plugin' : 'mkt-badge-design'}`}>{kindLabel(item.kind)}</span>
                     </div>
                     <div className="mkt-card-meta">
                       v{item.version} · {item.author} · {source.name}
@@ -299,6 +400,7 @@ export function Marketplace() {
                           {busy ? 'Installing…' : 'Install'}
                         </Button>
                       )}
+                    </div>
                     </div>
                   </article>
                 );
