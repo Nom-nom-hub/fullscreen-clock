@@ -1,39 +1,45 @@
 # Current state
 
-Updated: 2026-12-22 (UTC)
+Updated: 2026-12-22 (UTC), cycle 1.3.1
 
 ## Release and repository
 
-- Published version: **v1.3.0** (Windows installer, MSI, signatures and `latest.json` checked on the release).
-- `main` holds v1.3.0 plus the verified fixes from this cycle (pending push at time of writing this file): variant duration controls, `design.baseDurationSec`, shader validation on save, marketplace name anti-bloat, README badge fix, new tests, screenshots, engineering records.
-- Deployed web app: https://fullscreen-clock-uanaoy.freebuff.site (production deploy at 18:19 UTC, 2026-12-22, includes the variant duration fixes).
-- Data schema stays version 1. `baseDurationSec` is optional; designs without it keep the 60 s base hold.
+- Latest published version: **v1.3.1** (Release workflow on `main`, tag `v1.3.1`). Windows installer, MSI, signatures and `latest.json` are attached to the GitHub release.
+- Previous version: v1.3.0.
+- `main` also carries the v1.3.0 creative expansion, the v1.3.0 tag and the two owner fixes merged as PR #1 (`462f9fe`) and PR #2 (`d80a7f3`).
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (GitHub Pages, `gh-pages` branch). This is the only public site the repository, docs and app refer to.
+- Web app checks run on a local production build (`npm run build`, then serve `dist`). No hosted web copy is used for checks.
 
 ## Quality gates (last run this cycle)
 
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit` | pass |
-| `npx vitest run` | 23 files, 259 tests pass |
+| `npx vitest run` | 25 files, 267 tests pass |
 | `npm run build` | pass |
 | `node marketplace/scripts/validate.mjs --all` | 5 submissions valid |
-| `node marketplace/scripts/selftest.mjs` | pass, including duplicate-name and built-in-name rejection |
-| README check | no `freebuff` string; top badge links to https://nom-nom-hub.github.io/fullscreen-clock/ |
+| `node marketplace/scripts/selftest.mjs` | pass |
+| Repo-wide search for internal host names | no matches |
 
-## What works and is verified in a real browser (deployed site)
+## Changes in 1.3.1
 
-- Library, Studio, Clock Mode, Settings, Marketplace sync/install (earlier cycles).
-- Effects on a text element: chromatic, glitch, VHS, bloom, pixel, and clearing the effect.
-- Timeline: two tracks (X, Rotation) with keyframes; Preview movement and Clock Mode movement.
-- Variant rotation: base 4 s, variants 3 s / 5 s / 3 s, Glitch transition 900 ms; timing measured from element positions and `fsc-tr-glitch` on every swap.
-- Shader editor: valid GLSL applied; invalid GLSL rejected with a message; draft kept; preview keeps rendering; next valid shader clears the error.
-- Audio visualizer: Bars, Wave, Ring, Pulse with the demo signal.
-- Components: create from two selected elements, list in Elements tab, insert into canvas with nested children.
+- Presets tab crash fixed (PR #1, kept) and covered by `tests/regressions.test.ts`.
+- Utilities → Weather settings navigation fixed (PR #2, kept) and covered by `tests/regressions.test.ts`.
+- Marketplace page wrapped in `.page`, the same scroll container as Library, Studio and Settings.
+- Windows CSP `connect-src` now allows `https://raw.githubusercontent.com`, `https://api.github.com` and `https:` so catalog sync and install work in the installed app and third-party HTTPS sources work. Documented in `docs/WINDOWS.md` and `docs/MARKETPLACE.md`.
+- Variant duration fields ("Show for") and "Base duration" (`design.baseDurationSec`), shader GLSL validation on save, marketplace anti-bloat name rules (all carried from the previous cycle into this release).
+- Changelog added (`CHANGELOG.md`); Pages landing site updated for 1.3.1.
+
+## Verified in a real browser this cycle (local production build, Chromium)
+
+- Studio → Presets tab: opens without React error #310, shows the preset list, applies a preset.
+- Utilities → Weather settings: opens Settings with the Weather section active.
+- Marketplace scrolling with real mouse wheel input at 1440×900, 1366×700 and 390×844: the page scrolls and the Installed section is reachable.
+- README, docs and engineering files contain no internal hosting host names.
 
 ## Open gaps
 
-- Real microphone input for the audio visualizer (headless Chromium has no microphone; the demo fallback is verified).
-- Windows-only behaviour: tray, shortcuts, native multi-window placement, restore at launch, sleep/resume watchdog, updater UI, installed-app screensaver.
+- Windows-only paths were not run here (no Windows machine and no Rust toolchain in this environment): tray, shortcuts, native multi-window placement, restore at launch, sleep/resume, updater UI, installed-app screensaver, and the Marketplace sync inside the installed desktop shell.
+- Real microphone input for audio visualizers.
 - Backup recovery and version restore in a real browser (unit-tested only; next task).
-- Windows installer does not yet carry this cycle's variant duration fixes (Release 1.3.1 pending).
-- GitHub Pages landing site still shows the pre-v1.3.0 feature list.
+- The in-app updater flow as a user sees it on Windows.

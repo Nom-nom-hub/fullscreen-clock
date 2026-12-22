@@ -1,5 +1,6 @@
-// Minimal ambient declarations for the marketplace script test, which runs the
-// validators as child processes. The project does not depend on @types/node.
+// Minimal ambient declarations for tests that run the marketplace validator
+// scripts as child processes and read repository files. The project does not
+// depend on @types/node.
 declare module 'node:child_process' {
   export function execFileSync(
     file: string,
@@ -13,5 +14,13 @@ declare module 'node:url' {
 declare module 'node:path' {
   export function dirname(p: string): string;
   export function resolve(...parts: string[]): string;
+  export function join(...parts: string[]): string;
+  export function relative(from: string, to: string): string;
+}
+declare module 'node:fs' {
+  export function readFileSync(path: string, encoding: string): string;
+  export function readdirSync(path: string, options?: { withFileTypes?: boolean }): Array<string & { name: string; isDirectory(): boolean; isFile(): boolean }>;
+  export function statSync(path: string): { isDirectory(): boolean; isFile(): boolean };
+  export function existsSync(path: string): boolean;
 }
 declare const process: { execPath: string };

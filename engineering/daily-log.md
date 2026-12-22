@@ -1,20 +1,15 @@
 # Daily log
 
-## 2026-12-22 — creative verification round
+## 2026-12-22 — cycle 1.3.1 (owner-reported defects + release)
 
-All times UTC. Browser: headless Chromium through the preview panel, viewport 1440×900, against https://fullscreen-clock-uanaoy.freebuff.site.
-
-- Effects: on `minimal-signature` (text), applied chromatic, glitch, VHS, bloom and pixel. Each set `data-fx` on the element; computed `filter` / `text-shadow` matched the preset (chromatic drop-shadows, glitch text-shadow, VHS contrast/saturate, bloom brightness/saturate/drop-shadow, pixel blur/contrast). Screenshots: `docs/screenshots/creative-effects-chromatic.png`, `creative-effects-glitch.png`.
-- Timeline: added an X track (0 → 400 px) and a Rotation track (0 → 30°) to `minimal-clock`, edited keyframes, saved as "Minimal Custom" (`design-mxz0sydua9s5c0ym`). Preview moved the element: left 510 → 552 → 785 px, rotation 0° → 28°. Clock Mode at `?env=clock&design=design-mxz0sydua9s5c0ym` moved the clock: left 558 → 828 → 909 px. Screenshots: `creative-timeline-preview.png`, `creative-timeline-clock.png`.
-- Audio visualizer: added an Audio Visualizer element; Bars, Wave, Ring and Pulse each drew a 520×260 canvas whose pixels changed between samples (demo signal). Screenshots: `creative-audio-bars.png`, `creative-audio-wave.png`, `creative-audio-ring.png`, `creative-audio-pulse.png`. "Enable microphone" showed "Microphone unavailable · using demo signal"; the real microphone path stays unverified.
-- Shader editor: switched Background to Shader, entered valid GLSL, got "Shader saved"; entered invalid GLSL with a `for` loop, got the validation alert ("This shader is not valid. Keep void main() and gl_FragColor, and remove loops, textures and # lines."), the draft stayed in the editor and both canvases kept rendering; a second valid shader applied and the error cleared. Screenshots: `creative-shader-editor.png`, `creative-shader-valid.png`, `creative-shader-invalid.png`.
-- Components: Shift+click selected `minimal-date` and `minimal-rule`; Component toolbar button saved "Test Lockup" (`cmp-mxz0vb7aacmy5and`, 640×73, 2 elements); it appeared under Elements → Components; Insert added an element of type `component` with 2 nested children and opened the Component inspector. Screenshots: `creative-component-made.png`, `creative-component-inserted.png`.
-- Variants: three variants created, Variant 1 at x=400, Variant 2 at x=1420, Variant 3 at x=960 y=160; rotation on; Glitch transition 900 ms; saved as "Minimal Custom 2" (`design-mxz0w9hkaiw7vu3s`).
-  - Defect D1: the Variants section showed durations as text only; there was no control for `durationSec`, and saving dropped local edits.
-  - Defect D2: the base design hold was fixed at 60 s, so rotation always lingered 60 s on the base design.
-  - Fixed in source: `Design.baseDurationSec` (optional, 3..86400), `variantDurationMs` uses it for the base, "Show for" field per variant and "Base duration" field in Studio → Canvas & background → Variants; `tests/creative.test.ts` covers round trip, clamps and shader validation.
-  - Also fixed: `sanitizeBackground` now sends custom `glsl` through `sanitizeShaderGlsl` on design save.
-  - Re-verified on the deployed build at 18:19 UTC: set base 4 s and variants 3 s / 5 s / 3 s in the UI, saved, opened the clock. Measured element positions: base hold ends ≈4 s; Variant 1 (left −109) ≈3 s; Variant 2 (left 707) ≈5 s; Variant 3 (left 330) ≈3 s; back to base. `fsc-tr-glitch` ran on every swap. Screenshots: `creative-variants-panel.jpg`, `creative-variants-clock-base.jpg`, `creative-variants-clock-v1.jpg`, `creative-variants-clock-v2.jpg`.
-- README: top website badge now points to https://nom-nom-hub.github.io/fullscreen-clock/; no `freebuff` string in README.md.
-- Anti-bloat hardening: `marketplace/scripts/lib.mjs` now rejects duplicate display names (normalised) across packages/designs/shaders/components and design names that copy a built-in preset name; self-test covers both cases; `tests/marketplace-scripts.test.ts` runs the validator and self-test in `npm test`; rule documented in `docs/MARKETPLACE.md` and `marketplace/README.md`.
-- Checks: `tsc --noEmit` clean; 259 tests pass; production build passes; official submissions (5) validate.
+- Synced the workspace to remote `main`, which already held PR #1 (`462f9fe`, Presets tab hook order) and PR #2 (`d80a7f3`, `goToSettings` navigation). Kept both unchanged.
+- Marketplace scroll: `src/marketplace/Marketplace.tsx` returned a fragment with `.page-head` and `.mkt-layout` as siblings under `.main`, so no element scrolled. Wrapped the content in `<div className="page">`, the same container Library, Studio and Settings use.
+- Windows CSP: `src-tauri/tauri.conf.json` `connect-src` changed from `'self' ipc: http://ipc.localhost https://api.open-meteo.com` to also allow `https://raw.githubusercontent.com`, `https://api.github.com` and `https:`. Reason: the webview blocked the official catalog host and third-party HTTPS catalogs, so the installed app showed "Could not reach the server". The rest of the policy is unchanged. Added "Network access and CSP" to `docs/WINDOWS.md` and a note to `docs/MARKETPLACE.md`.
+- Version bumped to 1.3.1 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Added `CHANGELOG.md`.
+- Tests added: `tests/regressions.test.ts` (navigation handoff, app and Settings wiring, Presets hook order, Marketplace scroll container, CSP hosts and tight directives) and `tests/house-rules.test.ts` (repo-wide scan for internal host names; README points to the GitHub Pages site).
+- House rule: rewrote engineering records without internal host names; repo-wide search for those names returns nothing.
+- Browser checks on a local production build (`dist` served locally) in Chromium:
+  - Studio → Presets tab opened with no console error; preset list rendered; applying a preset changed the canvas.
+  - Utilities → Weather settings opened Settings with the Weather section active.
+  - Marketplace: catalog synced; real mouse wheel input scrolled the page and reached the Installed list at 1440×900, 1366×700 and 390×844.
+- Release 1.3.1: see the release status section in `quality-report.md`.

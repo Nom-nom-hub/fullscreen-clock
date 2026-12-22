@@ -143,4 +143,5 @@ The **Marketplace** workflow (`.github/workflows/marketplace.yml`) runs on every
 
 - Catalog fetch timeout is 12 seconds per source.
 - Network access is required for sync and install; the cached catalog keeps the store browsable offline and installed items keep working offline.
+- In the Windows desktop app the webview CSP must allow the catalog hosts. From version 1.3.1 `connect-src` allows `https://raw.githubusercontent.com`, `https://api.github.com` and any `https:` host so third-party catalogs work. Earlier 1.3.0 builds allowed only the weather API, so sync failed there. See `docs/WINDOWS.md`, section "Network access and CSP".
 - Installing a newer version of the same item replaces the previous installation record for that catalog item when it is installed again (uninstall first to remove old files).

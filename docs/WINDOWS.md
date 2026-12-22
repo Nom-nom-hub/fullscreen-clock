@@ -23,6 +23,15 @@ This folder holds the Tauri 2 desktop shell for Fullscreen Clock. The web app in
 
 Events sent to the frontend: `shortcut` (`{ id: "open-clock" | "show-app" }`), `navigate` (`"studio" | "library" | "settings"`) and `system-resume` (no payload; sent after sleep/resume or a clock jump).
 
+## Network access and CSP
+
+The desktop shell enforces a Content Security Policy (`app.security.csp` in `src-tauri/tauri.conf.json`). The Windows webview applies it to every request the frontend makes, unlike a normal browser tab opened on the web build.
+
+- `connect-src` allows `'self'`, the Tauri IPC bridge (`ipc: http://ipc.localhost`), `https://api.open-meteo.com` (live weather), `https://raw.githubusercontent.com` (the official marketplace catalog and packages), `https://api.github.com` (release metadata) and `https:` (any HTTPS marketplace catalog a user adds as a third-party source).
+- Version 1.3.0 shipped with only `https://api.open-meteo.com` in `connect-src`. The webview blocked the marketplace catalog download, so Sync and Install failed with "Could not reach the server" in the installed app while the same URL answered 200 in a browser. Version 1.3.1 adds the GitHub hosts and `https:` for this reason.
+- Everything else stays tight: `default-src 'self'`, `script-src 'self'`, `frame-src 'none'`, `object-src 'none'`, `base-uri 'self'`. Only `style-src` keeps `'unsafe-inline'` (React inline styles) and `img-src`/`media-src` allow external HTTPS images and video.
+- Test on Windows: open Marketplace, press Sync catalog, install one item, then add a third-party HTTPS catalog and sync it. This cannot be checked from a browser tab.
+
 ## Multiple clock windows and saved layouts
 
 - Each `open_clock` call creates a new independent window `clock-1`, `clock-2`, and so on. A window keeps its own design, display and tone. The URL carries `?env=clock&design=<id>&monitor=<index>&theme=<light|dark>`.

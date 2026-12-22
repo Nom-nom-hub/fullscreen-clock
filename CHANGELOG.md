@@ -1,0 +1,50 @@
+# Changelog
+
+Notable changes to Fullscreen Clock. Published builds, installers and `latest.json` live at
+<https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
+the newest published release.
+
+## 1.3.1 — 2026-12-22
+
+### Fixed
+
+- **Studio → Presets tab crash.** Opening the Presets tab threw React error #310 because `useApp()` ran inside the `BUILTIN_PRESETS.map` callback. The hook now runs once at the top of `LeftPanel`.
+- **Utilities → Weather settings button.** The button dispatched a `fsc:navigate` event that nothing handled. A new `src/services/navigate.ts` (`goToSettings(section)`, `takeSettingsSection()`) passes the request; the app shell switches to Settings and Settings opens on the requested section (Weather).
+- **Marketplace page could not scroll.** The page now uses the same `.page` scroll container as Library, Studio and Settings, so the catalog and the Installed list are reachable at every window size, including 1366×700 and narrow phone widths.
+- **Marketplace downloads failed in the installed Windows app.** The webview Content Security Policy allowed only the weather API in `connect-src`, so it blocked the GitHub catalog host and every third-party catalog ("Could not reach the server" / source not synced). `connect-src` now also allows `https://raw.githubusercontent.com`, `https://api.github.com` and `https:` for user-added HTTPS sources. The rest of the policy stays tight (`script-src 'self'`, `frame-src 'none'`, `object-src 'none'`, `base-uri 'self'`). See `docs/WINDOWS.md`, "Network access and CSP".
+
+### Improved
+
+- **Variant durations.** Each variant card in Studio → Canvas & background → Variants now has a "Show for" seconds field. The base design hold is configurable as "Base duration" and stored as optional `design.baseDurationSec` (3..86400 s, default 60 s). Before, variant duration had no control and the base hold was fixed at 60 s.
+- **Custom shader validation on save.** Saving a design now runs custom GLSL through `sanitizeShaderGlsl`; invalid code is dropped instead of kept.
+- **Marketplace anti-bloat rule.** The validator rejects duplicate display names (case and punctuation ignored) across packages, designs, shaders and components, and rejects design names that copy a built-in preset name. `npm test` runs the validator and its self-test.
+- **Sources.** Only the public site <https://nom-nom-hub.github.io/fullscreen-clock/> is referenced in the repository and docs.
+
+### Tests
+
+- New `tests/regressions.test.ts` (Presets hook order, Weather settings navigation, Marketplace scroll container, Windows CSP) and `tests/house-rules.test.ts`.
+
+## 1.3.0 — 2026-12-22
+
+- Timeline animation editor with keyframes, scrubbing, preview playback and Clock Mode playback.
+- WebGL shader backgrounds, validated custom GLSL editor, plugin shaders and element effects (chromatic, glitch, VHS, bloom, pixel).
+- SVG element with sanitised markup.
+- New element animations and transitions; design variants with rotation, per-variant transition and timing.
+- Reusable components: create from a selection, insert from Elements, plugin components.
+- Ambient widgets (moon phase, sun arc, month calendar) and audio-reactive visualizers (bars, wave, ring, pulse; demo signal or opt-in microphone).
+- Decentralized marketplace: official catalog in `marketplace/`, JSON submissions, validation workflow, catalog sync, install/uninstall, third-party sources.
+
+## 1.2.0 — 2026-12-22
+
+- Automatic backups and recovery from the newest readable backup; manual "Back up now"; backup list in Settings → Storage.
+- Independent clock windows per display, saved and restored at launch, with focus/close controls.
+- Advanced monitor assignment (design, tone, always-on-top, reconcile after sleep or display change).
+- Screensaver mode (drifting clock or black screen).
+- Design version history in Studio → History.
+- Performance overlay (FPS, frame time, memory, DOM nodes).
+- Accessibility options (high contrast, larger text, underlined links, keyboard hints) and reduced-motion support.
+- Sleep/resume handling with a wall-clock jump detector and desktop watchdog.
+
+## 1.0.0 — 2026-12-22
+
+First public release: Library, Design Studio, Clock Mode and Settings for Windows, 12 built-in presets, five clock types, versioned design schema, import/export and in-app updates. Earlier releases and assets: <https://github.com/Nom-nom-hub/fullscreen-clock/releases>.

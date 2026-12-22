@@ -1,38 +1,39 @@
 # Quality report
 
-Cycle: creative verification round, 2026-12-22 (UTC)
-Scope: deployed web app https://fullscreen-clock-uanaoy.freebuff.site, repository `Nom-nom-hub/fullscreen-clock` `main`.
+Cycle: 1.3.1, 2026-12-22 (UTC)
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, local production build of the web app, GitHub release v1.3.1, GitHub Pages landing site.
 
-## Verified (real browser, deployed build)
+## Fixed in 1.3.1
 
-| Area | Evidence |
+1. **Studio → Presets tab crash (React error #310).** Owner fix PR #1 kept: `useApp()` runs once at the top of `LeftPanel`. Regression test added.
+2. **Utilities → Weather settings did nothing.** Owner fix PR #2 kept: `src/services/navigate.ts`, app shell listener, Settings initial section. Regression test added.
+3. **Marketplace page did not scroll.** Content now sits in `.page` (`overflow-y: auto`), the same container as Library, Studio and Settings. Verified with real wheel input at 1440×900, 1366×700 and 390×844.
+4. **Marketplace downloads failed in the installed Windows app.** CSP `connect-src` now allows the GitHub raw host, the GitHub API host and `https:`. Documented in `docs/WINDOWS.md` and `docs/MARKETPLACE.md`; CSP checked by a test.
+
+Carried into this release from the previous cycle: variant "Show for" fields, `design.baseDurationSec` and "Base duration", custom shader GLSL validation on save, marketplace duplicate-name and built-in-name rejection, README website badge to the GitHub Pages site.
+
+## Verified on a local production build (Chromium)
+
+| Area | Result |
 | --- | --- |
-| Timeline | Two tracks with keyframes on `minimal-clock`; movement in Preview (left 510 → 552 → 785 px, rotation → 28°) and in Clock Mode (left 558 → 828 → 909 px). Screenshots `creative-timeline-*.png`. |
-| Variant rotation | Three variants, rotation on, base 4 s, variants 3 s / 5 s / 3 s, Glitch 900 ms; measured holds ≈4 / 3 / 5 / 3 s and `fsc-tr-glitch` on each swap. Screenshots `creative-variants-*.jpg`. |
-| Audio visualizers | Bars, Wave, Ring, Pulse each rendered a 520×260 canvas with changing pixels from the demo signal. Screenshots `creative-audio-*.png`. |
-| Custom shader editor | Valid GLSL applied; invalid GLSL rejected with a message; draft kept; preview kept rendering; next valid shader cleared the error. Screenshots `creative-shader-*.png`. |
-| Components | Created "Test Lockup" from two selected elements; listed under Elements → Components; inserted with 2 nested children. Screenshots `creative-component-*.png`. |
-| Effect presets | Chromatic, glitch, VHS, bloom, pixel each set `data-fx` and computed filter/text-shadow on a text element; clearing works. |
+| Presets tab | Opens without console error; preset list renders; applying a preset updates the canvas. |
+| Weather settings button | From Utilities, the button opens Settings with the Weather section selected. |
+| Marketplace scroll | Wheel input scrolls; the Installed section is reachable at 1440×900, 1366×700 and 390×844. |
+| Marketplace catalog | Sync downloads the official catalog; items render. |
+| House rule | Repo-wide search for internal host names returns no matches; README top badge links to the GitHub Pages site. |
 
-## Fixed (found in this cycle)
+Checks: `tsc --noEmit` pass, `vitest run` 25 files / 267 tests pass, `npm run build` pass, marketplace validator pass (5 submissions), validator self-test pass.
 
-1. **Variant duration had no UI control.** Added a "Show for" seconds field to every variant card in Studio → Canvas & background → Variants (persisted on save, clamped 10..3600 s by the inspector, 3..3600 s by the validator). Verified on the deployed build.
-2. **Base variant duration was fixed at 60 s.** Added optional `design.baseDurationSec` (3..86400 s, default 60), used by `variantDurationMs`, with a "Base duration" field in the Variants section. Verified on the deployed build.
-3. **Custom shader GLSL was not validated when a design was saved from the app.** `sanitizeBackground` now runs `sanitizeShaderGlsl`; invalid code is dropped instead of kept.
-4. **README website badge pointed at a freebuff.site address.** Replaced with the GitHub Pages website badge.
-5. **Marketplace anti-bloat gap:** duplicate display names and copies of built-in preset names passed validation. The validator now rejects both (normalised names, across packages, designs, shaders and components).
+## Verified on Windows
 
-## Automated coverage added
-
-- `tests/creative.test.ts` (6 tests): timeline round trip and sampling/apply, keyframe sanitisation/sort/clamp, variants with `baseDurationSec` and clamping, custom shader valid/invalid validation, effect presets round trip, audio/SVG/component config.
-- `tests/marketplace-scripts.test.ts` (2 tests): validator over the real submissions, validator self-test including the new name rules.
-
-Totals after this cycle: `tsc --noEmit` clean, **23 files / 259 tests pass**, production build passes, 5 official submissions valid.
+- Nothing was run on Windows in this cycle. The release is built by the GitHub Release workflow on a `windows-latest` runner (compile, sign, bundle, manifest). The installed app was not opened here.
 
 ## Not verified
 
-- Real microphone input for audio visualizers (headless Chromium has no microphone; the demo fallback was verified).
-- Windows-only paths: tray, shortcuts, native multi-window placement, restore at launch, sleep/resume, updater UI, installed-app screensaver, real multi-display layouts.
-- Backup recovery and version restore in a real browser (covered by unit tests only; first item in the next-task queue).
-- GitHub Pages landing site content relative to v1.3.0 (it is live and reachable; it still describes the app before creative tools and marketplace).
-- The v1.3.0 Windows installer does not contain this cycle's variant duration fixes.
+- Marketplace sync and install inside the installed Windows desktop shell, and third-party HTTPS catalogs there. The CSP change is the cause fix, but the webview policy cannot be observed from a browser tab.
+- Windows-only app behaviour: tray, shortcuts, native clock windows, restore at launch, sleep/resume, updater UI, installed-app screensaver.
+- Real microphone input; backup recovery in a real browser (next task).
+
+## Release 1.3.1
+
+- Status: see `current-state.md` (updated after the Release workflow finished).

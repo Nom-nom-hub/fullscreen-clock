@@ -93,7 +93,7 @@ export function Marketplace() {
   const sourceNameById = (id: string) => m.sources.find((s) => s.id === id)?.name ?? id;
 
   return (
-    <>
+    <div className="page">
       <div className="page-head">
         <div>
           <div className="page-eyebrow"><Icon name="grid" size={13} /> Catalog</div>
@@ -331,6 +331,6 @@ export function Marketplace() {
           )}
         </section>
       </div>
-    </>
+    </div>
   );
 }
