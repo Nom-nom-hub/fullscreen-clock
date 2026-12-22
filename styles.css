@@ -421,6 +421,7 @@ a { color: inherit; }
 }
 
 /* ---------- SHOWCASE ---------- */
+.showcase { padding-bottom: 34px; }
 .shots { display: flex; flex-direction: column; gap: 16px; }
 
 .shots-row {
