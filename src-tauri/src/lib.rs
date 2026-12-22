@@ -110,6 +110,7 @@ pub fn run() {
             commands::windows::set_always_on_top,
             commands::windows::set_fullscreen,
             commands::windows::show_main,
+            commands::windows::open_in_studio,
             // windows integration
             commands::startup::set_startup,
             commands::startup::get_startup,
