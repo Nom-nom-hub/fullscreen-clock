@@ -7,6 +7,7 @@ import { useApp } from '../store/appStore';
 import type { Design, DesignElement } from '../schema/types';
 import { ELEMENT_REGISTRY } from '../elements/registry';
 import { newId } from '../schema/defaults';
+import { useTimelinePreview } from './TimelinePanel';
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -24,6 +25,7 @@ function pointInElement(el: DesignElement, px: number, py: number): boolean {
 export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
   const state = useEditor();
   const app = useApp();
+  const timelinePreview = useTimelinePreview();
   const design = state.design;
   const wrapRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -325,7 +327,7 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
           data-testid="canvas-frame"
         >
           <div style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'absolute', left: 0, top: 0 }}>
-            <Stage design={adaptDesignToTheme(design, resolveClockTheme(app.settings))} settings={app.settings} playing playKey={state.playKey}>
+            <Stage design={adaptDesignToTheme(design, resolveClockTheme(app.settings))} settings={app.settings} playing playKey={state.playKey} timelineTime={timelinePreview === null ? -1 : timelinePreview}>
               <div className="ed-overlay">
                 {state.showGrid && !state.preview ? <div className="ed-grid" /> : null}
                 {state.showSafe && !state.preview ? <div className="ed-safe" /> : null}

@@ -1,8 +1,10 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Design, Settings } from '../schema/types';
 import { BackgroundView } from './Background';
 import { ElementView } from './ElementView';
 import { adaptDesignToTheme, resolveClockTheme, type ClockTheme } from './palette';
+import { applyVariant } from './variants';
+import { applyTimeline, sampleTimeline } from './timeline';
 
 interface StageProps {
   design: Design;
@@ -15,26 +17,71 @@ interface StageProps {
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
+  /**
+   * Timeline time in ms. undefined = auto-play the design timeline with requestAnimationFrame;
+   * negative = timeline off; a number >= 0 = static sample at that time (editor scrubbing).
+   */
+  timelineTime?: number;
+  /** 0 = base design, 1..n = design.variants[index - 1]. */
+  variantIndex?: number;
 }
 
 /**
  * The rendering engine surface. Renders one design at its logical resolution.
  * Scale is applied by StageSurface — the editor and Clock Mode both use this.
  */
-export const Stage = memo(function Stage({ design, settings, playing = true, playKey = 0, background = true, children, className, style }: StageProps) {
-  const sorted = useMemo(() => [...design.elements].sort((a, b) => a.z - b.z), [design.elements]);
-  const { width, height } = design.canvas;
+export const Stage = memo(function Stage({ design, settings, playing = true, playKey = 0, background = true, children, className, style, timelineTime, variantIndex = 0 }: StageProps) {
+  const active = useMemo(() => applyVariant(design, variantIndex), [design, variantIndex]);
+  const sorted = useMemo(() => [...active.elements].sort((a, b) => a.z - b.z), [active.elements]);
+  const { width, height } = active.canvas;
+  const timeline = active.timeline;
+  // Auto-play only when a timeline exists and the caller did not pass an explicit time.
+  const autoPlay = !!timeline && timelineTime === undefined && playing && !settings.reducedMotion;
+  const [autoMs, setAutoMs] = useState(0);
+
+  useEffect(() => {
+    if (!timeline || !autoPlay) return;
+    let raf = 0;
+    let start: number | null = null;
+    let stoppedAtEnd = false;
+    setAutoMs(0);
+    const tick = (now: number) => {
+      if (start === null) start = now;
+      const elapsed = now - start;
+      if (!timeline.loop && elapsed >= timeline.duration) {
+        setAutoMs(timeline.duration);
+        stoppedAtEnd = true;
+        return;
+      }
+      setAutoMs(elapsed);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      stoppedAtEnd = true;
+      cancelAnimationFrame(raf);
+      void stoppedAtEnd;
+    };
+  }, [timeline, autoPlay, playKey, active.id]);
+
+  const sampleMs = timeline ? (timelineTime !== undefined ? (timelineTime >= 0 ? timelineTime : -1) : autoPlay ? autoMs : -1) : -1;
+  const overrides = useMemo(() => (timeline && sampleMs >= 0 ? sampleTimeline(timeline, sampleMs) : null), [timeline, sampleMs]);
+
   return (
     <div
       className={`fsc-stage ${className ?? ''}`}
       style={{ width, height, ...(background ? null : { background: 'transparent' }), ...style }}
       data-quality={settings.animationQuality}
       data-play={playing ? 'true' : 'false'}
+      data-variant={variantIndex > 0 ? variantIndex : undefined}
     >
-      {background ? <BackgroundView background={design.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} /> : null}
-      {sorted.map((el) =>
-        el.visible || children ? <ElementView key={`${playKey}:${el.id}`} el={el} settings={settings} /> : null
-      )}
+      {background ? <BackgroundView background={active.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} /> : null}
+      {sorted.map((el) => {
+        if (!el.visible && !children) return null;
+        const scaleRef = { value: 1 };
+        const adjusted = overrides ? applyTimeline(el, overrides[el.id], scaleRef) : el;
+        return <ElementView key={`${playKey}:${el.id}`} el={adjusted} settings={settings} scale={scaleRef.value} />;
+      })}
       {children}
     </div>
   );
@@ -113,11 +160,15 @@ export function StageSurface({
   children,
   className,
   style,
+  timelineTime,
+  variantIndex = 0,
 }: StageProps & { mode?: 'contain' | 'cover' | 'safe'; theme?: ClockTheme }) {
   const ref = useRef<HTMLDivElement>(null);
   // Clock tone: explicit theme (Clock Mode toggle) or the app setting (auto follows the app theme).
   const clockTheme: ClockTheme = theme ?? resolveClockTheme(settings);
-  const themed = useMemo(() => adaptDesignToTheme(design, clockTheme), [design, clockTheme]);
+  // Apply the variant first so the tone adapter and the stage render the same elements and background.
+  const base = useMemo(() => applyVariant(design, variantIndex), [design, variantIndex]);
+  const themed = useMemo(() => adaptDesignToTheme(base, clockTheme), [base, clockTheme]);
   const { width, height } = themed.canvas;
   const scales = useSurfaceScales(ref, width, height, mode);
   const scale = scales.fit;
@@ -157,7 +208,7 @@ export function StageSurface({
             visibility: scale ? 'visible' : 'hidden',
           }}
         >
-          <Stage design={themed} settings={settings} playing={playing} playKey={playKey} background={false}>
+          <Stage design={themed} settings={settings} playing={playing} playKey={playKey} background={false} timelineTime={timelineTime}>
             {children}
           </Stage>
         </div>
@@ -180,7 +231,7 @@ export function StageSurface({
           visibility: scale ? 'visible' : 'hidden',
         }}
       >
-        <Stage design={themed} settings={settings} playing={playing} playKey={playKey}>
+        <Stage design={themed} settings={settings} playing={playing} playKey={playKey} timelineTime={timelineTime}>
           {children}
         </Stage>
       </div>

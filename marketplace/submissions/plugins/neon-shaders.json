@@ -1,0 +1,27 @@
+{
+  "kind": "plugin",
+  "id": "neon-shaders",
+  "name": "Neon Shaders",
+  "version": "1.0.0",
+  "author": "Fullscreen Clock Team",
+  "description": "Two animated WebGL background shaders: a drifting neon grid and an ink flow gradient.",
+  "license": "MIT",
+  "tags": [
+    "shader",
+    "neon",
+    "background"
+  ],
+  "updatedAt": "2026-12-22T17:30:00.000Z",
+  "shaders": [
+    {
+      "id": "neon-grid",
+      "name": "Neon Grid",
+      "glsl": "void main() {\n  vec2 uv = gl_FragCoord.xy / u_resolution.xy;\n  vec2 p = uv * 8.0;\n  p.x += u_time * 0.35 * (0.5 + u_intensity * 0.5);\n  vec2 g = abs(fract(p) - 0.5);\n  float line = smoothstep(0.48, 0.5, max(g.x, g.y));\n  float glow = exp(-6.0 * min(g.x, g.y)) * (0.35 + 0.35 * sin(u_time * 1.3 + uv.y * 6.0));\n  vec3 col = mix(u_c1, u_c2, uv.y) * (0.25 + 0.35 * uv.y);\n  col += u_c3 * line * 0.9 * (0.6 + 0.4 * u_intensity);\n  col += glow * u_c2 * 0.35;\n  gl_FragColor = vec4(col, 1.0);\n}"
+    },
+    {
+      "id": "ink-flow",
+      "name": "Ink Flow",
+      "glsl": "void main() {\n  vec2 uv = gl_FragCoord.xy / u_resolution.xy;\n  vec2 p = uv - 0.5;\n  p.x *= u_resolution.x / u_resolution.y;\n  float t = u_time * 0.5;\n  float a = sin(p.x * 3.0 + t + sin(p.y * 4.0 - t));\n  float b = cos(p.y * 5.0 - t * 0.7 + a * 1.4);\n  float m = 0.5 + 0.5 * sin(a * 2.2 + b * 1.7);\n  vec3 col = mix(u_c1, u_c2, smoothstep(0.15, 0.85, m));\n  col = mix(col, u_c3, smoothstep(0.6, 1.0, m) * 0.55);\n  col *= 0.55 + 0.45 * u_intensity;\n  col += 0.04 * sin(gl_FragCoord.y * 1.5 + u_time);\n  gl_FragColor = vec4(col, 1.0);\n}"
+    }
+  ]
+}

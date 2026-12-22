@@ -10,14 +10,22 @@ import { CityLabelView, DateView, TimezoneClockView, TimezoneLabelView, UtcOffse
 import { ProgressView } from './elements/ProgressView';
 import { CountdownView, PomodoroView, StopwatchView, WeatherView } from './elements/UtilityViews';
 import { DividerView, ShapeView, TextView } from './elements/TextShapeViews';
+import { SvgView } from './elements/SvgView';
+import { WidgetView } from './elements/AmbientViews';
+import { AudioVizView } from './elements/AudioVizView';
+import { ComponentView } from './elements/ComponentView';
 
 interface Props {
   el: DesignElement;
   settings: Settings;
   renderId?: string;
+  /** Extra scale from the timeline animation (1 = none). */
+  scale?: number;
+  /** Component nesting depth (0 = stage level). */
+  depth?: number;
 }
 
-function renderElement(el: DesignElement, settings: Settings): ReactNode {
+function renderElement(el: DesignElement, settings: Settings, depth: number): ReactNode {
   switch (el.type) {
     case 'digital-clock': return <DigitalClock el={el} settings={settings} />;
     case 'analog-clock': return <AnalogClock el={el} settings={settings} />;
@@ -37,24 +45,43 @@ function renderElement(el: DesignElement, settings: Settings): ReactNode {
     case 'text': return <TextView el={el} />;
     case 'divider': return <DividerView el={el} />;
     case 'shape': return <ShapeView el={el} />;
+    case 'svg': return <SvgView el={el} />;
+    case 'widget': return <WidgetView el={el} settings={settings} />;
+    case 'audio-viz': return <AudioVizView el={el} />;
+    case 'component':
+      return (
+        <ComponentView
+          el={el}
+          settings={settings}
+          depth={depth}
+          renderChild={(child, childSettings, childDepth) => renderNode(child, childSettings, 1, childDepth)}
+        />
+      );
     default: return null;
   }
 }
 
-/** One element on the stage. The same component is used by the editor and by Clock Mode. */
-export const ElementView = memo(function ElementView({ el, settings }: Props) {
+function renderNode(el: DesignElement, settings: Settings, scale: number, depth: number): ReactNode {
+  const fx = el.style.effects?.preset ?? 'none';
   return (
     <div
       className="fsc-el"
       data-el-id={el.id}
       data-el-type={el.type}
       data-anim={el.animation.type}
+      data-dir={el.animation.direction}
       data-loop={el.animation.loop ? 'true' : 'false'}
-      style={wrapperStyle(el)}
+      data-fx={fx !== 'none' ? fx : undefined}
+      style={{ ...wrapperStyle(el, scale), ...(fx !== 'none' ? ({ '--fx-i': String(el.style.effects?.intensity ?? 0.6) } as Record<string, string>) : null) }}
     >
       <div className="fsc-content" style={contentStyle(el)}>
-        {renderElement(el, settings)}
+        {renderElement(el, settings, depth)}
       </div>
     </div>
   );
+}
+
+/** One element on the stage. The same component is used by the editor and by Clock Mode. */
+export const ElementView = memo(function ElementView({ el, settings, scale = 1, depth = 0 }: Props) {
+  return <>{renderNode(el, settings, scale, depth)}</>;
 });

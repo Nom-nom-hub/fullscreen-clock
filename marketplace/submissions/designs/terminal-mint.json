@@ -1,0 +1,624 @@
+{
+  "kind": "design",
+  "id": "terminal-mint",
+  "name": "Terminal Mint",
+  "version": "1.0.0",
+  "author": "Fullscreen Clock Team",
+  "description": "Monospace terminal readout in mint green with soft scanlines.",
+  "license": "MIT",
+  "tags": [
+    "minimal",
+    "mono",
+    "terminal"
+  ],
+  "updatedAt": "2026-12-22T17:30:00.000Z",
+  "design": {
+    "version": 1,
+    "id": "terminal-mint",
+    "name": "Terminal Mint",
+    "description": "Monospace terminal readout in mint green with soft scanlines.",
+    "family": "Terminal",
+    "origin": "imported",
+    "createdAt": "2026-12-22T17:30:00.000Z",
+    "updatedAt": "2026-12-22T17:30:00.000Z",
+    "canvas": {
+      "width": 1920,
+      "height": 1080,
+      "background": {
+        "type": "solid",
+        "color": "#04120c",
+        "gradient": {
+          "type": "linear",
+          "angle": 135,
+          "stops": [
+            {
+              "color": "#141824",
+              "position": 0
+            },
+            {
+              "color": "#05060a",
+              "position": 1
+            }
+          ]
+        },
+        "image": {
+          "src": "",
+          "fit": "cover",
+          "position": "50% 50%",
+          "blur": 0,
+          "brightness": 1,
+          "contrast": 1,
+          "saturation": 1,
+          "opacity": 1
+        },
+        "video": {
+          "src": "",
+          "fit": "cover",
+          "loop": true,
+          "muted": true,
+          "speed": 1,
+          "start": 0,
+          "opacity": 1
+        },
+        "animated": {
+          "kind": "aurora",
+          "speed": 1,
+          "color1": "#2a1a6b",
+          "color2": "#0e5e6f",
+          "color3": "#b83280"
+        },
+        "shader": {
+          "preset": "aurora",
+          "speed": 1,
+          "intensity": 1,
+          "color1": "#2a1a6b",
+          "color2": "#0e5e6f",
+          "color3": "#b83280"
+        },
+        "overlay": {
+          "enabled": false,
+          "color": "#000000",
+          "opacity": 0.3
+        },
+        "noise": 0.08,
+        "vignette": 0.5,
+        "scanlines": 0.18
+      }
+    },
+    "elements": [
+      {
+        "id": "tm-label",
+        "type": "text",
+        "name": "Header",
+        "position": {
+          "x": 960,
+          "y": 250
+        },
+        "size": {
+          "width": 620,
+          "height": 32
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 1,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "mono",
+          "fontSize": 22,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0.18,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "uppercase",
+          "color": "rgba(125,249,199,0.7)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "text": "SYS 01 / LOCAL TIME",
+          "textAlign": "center"
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "tm-clock",
+        "type": "digital-clock",
+        "name": "Clock",
+        "position": {
+          "x": 960,
+          "y": 480
+        },
+        "size": {
+          "width": 980,
+          "height": 230
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "mono",
+          "fontSize": 200,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "#7df9c7",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": true,
+            "blur": 36,
+            "color": "#7df9c7",
+            "intensity": 0.45
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "hourCycle": "24h",
+          "showSeconds": true,
+          "showMilliseconds": false,
+          "leadingZero": true,
+          "hoursStyle": true,
+          "minutesStyle": true,
+          "secondsStyle": true,
+          "separator": ":",
+          "separatorBlink": true,
+          "separatorColor": null,
+          "ampm": false,
+          "digitSpacing": 0.02,
+          "timezone": "local"
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "tm-divider",
+        "type": "divider",
+        "name": "Rule",
+        "position": {
+          "x": 960,
+          "y": 640
+        },
+        "size": {
+          "width": 640,
+          "height": 4
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 3,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 40,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "rgba(125,249,199,0.35)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "rgba(125,249,199,0.35)",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "orientation": "horizontal",
+          "thickness": 2,
+          "style": "gradient"
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "tm-date",
+        "type": "date",
+        "name": "Date",
+        "position": {
+          "x": 960,
+          "y": 710
+        },
+        "size": {
+          "width": 520,
+          "height": 40
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 4,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "mono",
+          "fontSize": 26,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0.24,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "uppercase",
+          "color": "rgba(125,249,199,0.8)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "part": "full",
+          "locale": "en-US",
+          "format": "long",
+          "timezone": "local",
+          "customFormat": ""
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "tm-utc",
+        "type": "timezone-clock",
+        "name": "UTC strip",
+        "position": {
+          "x": 960,
+          "y": 800
+        },
+        "size": {
+          "width": 380,
+          "height": 70
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 5,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "mono",
+          "fontSize": 40,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "rgba(125,249,199,0.85)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "timezone": "UTC",
+          "city": "UTC",
+          "hourCycle": "24h",
+          "showSeconds": false,
+          "showDate": false,
+          "showOffset": true,
+          "separator": ":"
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "tm-prompt",
+        "type": "text",
+        "name": "Prompt",
+        "position": {
+          "x": 830,
+          "y": 930
+        },
+        "size": {
+          "width": 260,
+          "height": 36
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 6,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "mono",
+          "fontSize": 22,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0.1,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "#7df9c7",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "text": "> READY_",
+          "textAlign": "left"
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      }
+    ],
+    "theme": {
+      "accent": "#7df9c7"
+    }
+  }
+}

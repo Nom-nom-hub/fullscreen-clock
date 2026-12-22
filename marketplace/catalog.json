@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "name": "Fullscreen Clock Official Marketplace",
+  "description": "Designs, widgets, components and shader plugins for Fullscreen Clock. Every item is validated by GitHub Actions before it appears here.",
+  "generatedAt": "2026-12-22T17:15:45.434Z",
+  "items": [
+    {
+      "id": "aurora-grid",
+      "kind": "design",
+      "name": "Aurora Grid",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Airy digital clock over a slow aurora shader field.",
+      "tags": [
+        "ambient",
+        "digital",
+        "shader"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/aurora-grid.json",
+      "updatedAt": "2026-12-22T17:30:00.000Z"
+    },
+    {
+      "id": "flip-noir",
+      "kind": "design",
+      "name": "Flip Noir",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Classic split-flap clock with a rotating amber night variant.",
+      "tags": [
+        "flip",
+        "dark",
+        "classic"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/flip-noir.json",
+      "updatedAt": "2026-12-22T17:30:00.000Z"
+    },
+    {
+      "id": "terminal-mint",
+      "kind": "design",
+      "name": "Terminal Mint",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Monospace terminal readout in mint green with soft scanlines.",
+      "tags": [
+        "minimal",
+        "mono",
+        "terminal"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/terminal-mint.json",
+      "updatedAt": "2026-12-22T17:30:00.000Z"
+    },
+    {
+      "id": "ambient-starter-kit",
+      "kind": "plugin",
+      "name": "Ambient Starter Kit",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "A moon-phase ambient clock design plus a reusable header lockup component.",
+      "tags": [
+        "ambient",
+        "widget",
+        "component"
+      ],
+      "license": "MIT",
+      "path": "submissions/plugins/ambient-starter-kit.json",
+      "updatedAt": "2026-12-22T17:30:00.000Z"
+    },
+    {
+      "id": "neon-shaders",
+      "kind": "plugin",
+      "name": "Neon Shaders",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Two animated WebGL background shaders: a drifting neon grid and an ink flow gradient.",
+      "tags": [
+        "shader",
+        "neon",
+        "background"
+      ],
+      "license": "MIT",
+      "path": "submissions/plugins/neon-shaders.json",
+      "updatedAt": "2026-12-22T17:30:00.000Z"
+    }
+  ]
+}

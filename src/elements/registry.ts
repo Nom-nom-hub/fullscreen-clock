@@ -35,7 +35,7 @@ export interface FieldDef {
 export interface ElementDef {
   label: string;
   short: string;
-  category: 'Clocks' | 'Time & Date' | 'World' | 'Progress' | 'Utilities' | 'Decor';
+  category: 'Clocks' | 'Time & Date' | 'World' | 'Progress' | 'Utilities' | 'Ambient' | 'Creative' | 'Decor';
   text: boolean; // typography + colour controls apply
   description: string;
   fields: FieldDef[];
@@ -260,9 +260,50 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
       { key: 'strokeColor', label: 'Stroke color', type: 'color', section: 'Shape', when: (c) => Number(c.strokeWidth) > 0 },
     ],
   },
+  svg: {
+    label: 'SVG Graphic', short: 'SVG', category: 'Creative', text: false,
+    description: 'Inline vector graphic with full resolution. Scripts and external links are removed.',
+    fields: [
+      { key: 'svg', label: 'SVG markup', type: 'textarea', section: 'SVG', hint: 'Paste SVG markup. Scripts, event handlers and external links are removed on import.' },
+      { key: 'tint', label: 'Tint color', type: 'color', section: 'SVG', hint: 'Used where the artwork sets currentColor.' },
+      { key: 'label', label: 'Label', type: 'text', section: 'SVG', hint: 'Optional name for screen readers.' },
+    ],
+  },
+  widget: {
+    label: 'Ambient Widget', short: 'WID', category: 'Ambient', text: true,
+    description: 'Moon phase, sun arc and month calendar for an ambient display.',
+    fields: [
+      { key: 'widget', label: 'Widget', type: 'select', options: opt('moon-phase', 'Moon phase', 'sun-arc', 'Sun arc', 'calendar-month', 'Month calendar'), section: 'Widget' },
+      { key: 'accentColor', label: 'Accent color', type: 'color', section: 'Widget' },
+      { key: 'textColor', label: 'Text color', type: 'color', section: 'Widget' },
+      { key: 'trackColor', label: 'Track color', type: 'color', section: 'Widget' },
+      { key: 'showLabel', label: 'Show label', type: 'toggle', section: 'Widget' },
+    ],
+  },
+  'audio-viz': {
+    label: 'Audio Visualizer', short: 'AUD', category: 'Creative', text: false,
+    description: 'Reactive bars, wave, ring or pulse driven by a microphone or a built-in demo signal.',
+    fields: [
+      { key: 'mode', label: 'Mode', type: 'segmented', options: opt('bars', 'Bars', 'wave', 'Wave', 'ring', 'Ring', 'pulse', 'Pulse'), section: 'Visualizer' },
+      { key: 'source', label: 'Source', type: 'segmented', options: opt('demo', 'Demo signal', 'mic', 'Microphone'), section: 'Visualizer', hint: 'The microphone needs a click to start and browser permission. The demo signal needs neither.' },
+      { key: 'bars', label: 'Bar count', type: 'slider', min: 8, max: 96, step: 1, section: 'Visualizer', when: (c) => c.mode === 'bars' || c.mode === 'ring' },
+      { key: 'mirror', label: 'Mirror bars', type: 'toggle', section: 'Visualizer', when: (c) => c.mode === 'bars' },
+      { key: 'sensitivity', label: 'Sensitivity', type: 'slider', min: 0.2, max: 3, step: 0.05, unit: '×', section: 'Visualizer' },
+      { key: 'color', label: 'Color 1', type: 'color', section: 'Look' },
+      { key: 'color2', label: 'Color 2', type: 'color', section: 'Look' },
+      { key: 'trackColor', label: 'Track color', type: 'color', section: 'Look' },
+    ],
+  },
+  component: {
+    label: 'Component', short: 'CMP', category: 'Creative', text: false,
+    description: 'Reusable group of elements. Insert one from the Components list in the Elements tab.',
+    fields: [
+      { key: 'componentId', label: 'Component ID', type: 'text', section: 'Component', hint: 'Component id; use the Components list to insert a component.' },
+    ],
+  },
 };
 
-export const ELEMENT_CATEGORIES: ElementDef['category'][] = ['Clocks', 'Time & Date', 'World', 'Progress', 'Utilities', 'Decor'];
+export const ELEMENT_CATEGORIES: ElementDef['category'][] = ['Clocks', 'Time & Date', 'World', 'Progress', 'Utilities', 'Ambient', 'Creative', 'Decor'];
 
 export function elementDef(type: ElementType): ElementDef {
   return ELEMENT_REGISTRY[type];

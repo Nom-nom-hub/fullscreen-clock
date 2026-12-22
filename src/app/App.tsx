@@ -6,6 +6,7 @@ import { DesignStudio } from '../editor/DesignStudio';
 import { Library, openDesignInStudio } from '../library/Library';
 import { Settings } from '../settings/Settings';
 import { Utilities } from '../utilities/Utilities';
+import { Marketplace } from '../marketplace/Marketplace';
 import { appStore, useApp } from '../store/appStore';
 import { editorStore, useEditor } from '../store/editorStore';
 import type { Design } from '../schema/types';
@@ -23,7 +24,7 @@ import { isScreensaverDue } from '../services/screensaver';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
 
-type Env = 'library' | 'studio' | 'utilities' | 'settings';
+type Env = 'library' | 'studio' | 'utilities' | 'marketplace' | 'settings';
 
 const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
 const isClockWindowUrl = urlParams.get('env') === 'clock';
@@ -62,6 +63,13 @@ export function App() {
 
   useEffect(() => {
     listMonitors().then(setMonitors);
+  }, [app.ready]);
+
+  /* ---------------- Marketplace: push components/shaders to the renderers, refresh catalog ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl) return;
+    appStore.syncRuntimeRegistries();
+    void appStore.syncMarketplace(false);
   }, [app.ready]);
 
   /* ---------------- Apply appearance + performance settings ---------------- */
@@ -281,6 +289,7 @@ export function App() {
       if (target === 'library') requestEnv('library');
       if (target === 'settings') requestEnv('settings');
       if (target === 'utilities') requestEnv('utilities');
+      if (target === 'marketplace') requestEnv('marketplace');
     }).then((un) => cleanups.push(un));
     void onDesktopEvent<{ id: string }>('shortcut', (payload) => {
       if (cancelled || !payload) return;
@@ -456,6 +465,9 @@ export function App() {
           <button type="button" className={`nav-item ${env === 'utilities' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('utilities')} title="Utilities">
             <Icon name="timer" size={17} /> <span>Utilities</span>
           </button>
+          <button type="button" className={`nav-item ${env === 'marketplace' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('marketplace')} title="Marketplace">
+            <Icon name="grid" size={17} /> <span>Marketplace</span>
+          </button>
           <div className="nav-label" style={{ marginTop: '0.6rem' }}>App</div>
           <button type="button" className={`nav-item ${env === 'settings' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('settings')} title="Settings">
             <Icon name="settings" size={17} /> <span>Settings</span>
@@ -491,6 +503,7 @@ export function App() {
           />
         ) : null}
         {env === 'utilities' && !clock ? <Utilities /> : null}
+        {env === 'marketplace' && !clock ? <Marketplace /> : null}
         {env === 'settings' && !clock ? <Settings onTestClock={(design, monitorId) => openClockInternal(design, monitorId)} /> : null}
       </main>
 

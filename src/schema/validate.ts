@@ -14,14 +14,23 @@ import type {
   Collection,
   Design,
   DesignElement,
+  DesignVariant,
   ElementAnimation,
+  ElementEffects,
   ElementStyle,
   ElementType,
   Gradient,
   Settings,
+  Timeline,
+  TimelineKeyframe,
+  TimelineProperty,
+  TimelineTrack,
+  Transition,
+  ReusableComponent,
 } from './types';
 import { SCHEMA_VERSION } from './types';
 import { isValidTimeZone } from '../clock/time';
+import { sanitizeSvg } from '../services/svg';
 
 export interface ValidationResult {
   ok: boolean;
@@ -79,11 +88,12 @@ export function sanitizeBackground(v: unknown): Background {
   const img = isObj(v.image) ? v.image : {};
   const vid = isObj(v.video) ? v.video : {};
   const anim = isObj(v.animated) ? v.animated : {};
+  const shader = isObj(v.shader) ? v.shader : {};
   const overlay = isObj(v.overlay) ? v.overlay : {};
   // Accept spec legacy shape: { type: 'solid', value: '#050505' }
   const legacyColor = typeof v.value === 'string' ? v.value : undefined;
   return {
-    type: pick(v.type, ['solid', 'gradient', 'image', 'video', 'animated'] as const, d.type),
+    type: pick(v.type, ['solid', 'gradient', 'image', 'video', 'animated', 'shader'] as const, d.type),
     color: color(v.color ?? legacyColor, d.color),
     gradient: sanitizeGradient(v.gradient, d.gradient),
     image: {
@@ -114,6 +124,16 @@ export function sanitizeBackground(v: unknown): Background {
       color2: color(anim.color2, d.animated.color2),
       color3: color(anim.color3, d.animated.color3),
     },
+    shader: {
+      preset: pick(shader.preset, ['aurora', 'plasma', 'waves', 'ripple', 'nebula', 'custom'] as const, 'aurora'),
+      speed: num(shader.speed, 1, 0.05, 5),
+      intensity: num(shader.intensity, 1, 0, 2),
+      color1: color(shader.color1, d.shader.color1),
+      color2: color(shader.color2, d.shader.color2),
+      color3: color(shader.color3, d.shader.color3),
+      pluginShaderId: typeof shader.pluginShaderId === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/i.test(shader.pluginShaderId) ? shader.pluginShaderId : undefined,
+      glsl: typeof shader.glsl === 'string' ? cleanText(shader.glsl, '', 8000) : undefined,
+    },
     overlay: { enabled: bool(overlay.enabled, false), color: color(overlay.color, '#000000'), opacity: num(overlay.opacity, 0.3, 0, 1) },
     noise: num(v.noise, 0, 0, 1),
     vignette: num(v.vignette, 0, 0, 1),
@@ -129,6 +149,7 @@ export function sanitizeStyle(v: unknown): ElementStyle {
   const shadow = isObj(v.shadow) ? v.shadow : {};
   const glow = isObj(v.glow) ? v.glow : {};
   const outline = isObj(v.outline) ? v.outline : {};
+  const fx = isObj(v.effects) ? v.effects : {};
   return {
     fontFamily: str(v.fontFamily, d.fontFamily, 80),
     fontSize: num(v.fontSize, d.fontSize, 6, 1200),
@@ -156,6 +177,16 @@ export function sanitizeStyle(v: unknown): ElementStyle {
     fill: color(v.fill, d.fill),
     fillGradient: isObj(v.fillGradient) ? sanitizeGradient(v.fillGradient, defaultGradient()) : null,
     shapeRadius: num(v.shapeRadius, 0, 0, 999),
+    effects: sanitizeEffects(fx),
+  };
+}
+
+export function sanitizeEffects(v: unknown): ElementEffects {
+  const d: ElementEffects = { preset: 'none', intensity: 0.6 };
+  if (!isObj(v)) return d;
+  return {
+    preset: pick(v.preset, ['none', 'chromatic', 'glitch', 'vhs', 'bloom', 'pixel'] as const, d.preset),
+    intensity: num(v.intensity, d.intensity, 0, 1),
   };
 }
 
@@ -163,10 +194,10 @@ export function sanitizeAnimation(v: unknown): ElementAnimation {
   const d = defaultAnimation();
   if (!isObj(v)) return d;
   return {
-    type: pick(v.type, ['none', 'fade', 'slide', 'scale', 'rotate', 'pulse', 'float', 'breathe'] as const, 'none'),
+    type: pick(v.type, ['none', 'fade', 'slide', 'scale', 'rotate', 'pulse', 'float', 'breathe', 'blur-in', 'flip-x', 'flip-y', 'wipe', 'reveal', 'spring', 'zoom', 'glitch'] as const, 'none'),
     duration: num(v.duration, d.duration, 50, 60000),
     delay: num(v.delay, 0, 0, 60000),
-    easing: pick(v.easing, ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'cubic-bezier(0.22, 1, 0.36, 1)', 'cubic-bezier(0.34, 1.56, 0.64, 1)'] as const, d.easing),
+    easing: pick(v.easing, ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'spring', 'back', 'cubic-bezier(0.22, 1, 0.36, 1)', 'cubic-bezier(0.34, 1.56, 0.64, 1)'] as const, d.easing),
     loop: bool(v.loop, false),
     direction: pick(v.direction, ['up', 'down', 'left', 'right'] as const, 'up'),
     intensity: num(v.intensity, d.intensity, 0, 200),
@@ -209,6 +240,21 @@ export function sanitizeElement(v: unknown, seenIds: Set<string>, fallbackZ: num
   if (isObj(cfgRaw.backgroundGradient)) cfgRaw.backgroundGradient = sanitizeGradient(cfgRaw.backgroundGradient, defaultGradient());
   if (isObj(cfgRaw.dialGradient)) cfgRaw.dialGradient = sanitizeGradient(cfgRaw.dialGradient, defaultGradient());
   if (isObj(cfgRaw.ringGradient)) cfgRaw.ringGradient = sanitizeGradient(cfgRaw.ringGradient, defaultGradient());
+  if (type === 'svg') {
+    const safe = sanitizeSvg(cfgRaw.svg, 60_000);
+    cfgRaw.svg = safe || String(base.config.svg ?? '');
+  } else if (type === 'widget') {
+    cfgRaw.widget = pick(cfgRaw.widget, ['moon-phase', 'sun-arc', 'calendar-month'] as const, 'moon-phase');
+  } else if (type === 'audio-viz') {
+    cfgRaw.mode = pick(cfgRaw.mode, ['bars', 'wave', 'ring', 'pulse'] as const, 'bars');
+    cfgRaw.source = pick(cfgRaw.source, ['demo', 'mic'] as const, 'demo');
+    cfgRaw.bars = Math.round(num(cfgRaw.bars, 32, 8, 96));
+    cfgRaw.sensitivity = num(cfgRaw.sensitivity, 1, 0.2, 3);
+    cfgRaw.mirror = bool(cfgRaw.mirror, true);
+  } else if (type === 'component') {
+    const cid = typeof cfgRaw.componentId === 'string' && /^[A-Za-z0-9._-]{0,80}$/.test(cfgRaw.componentId) ? cfgRaw.componentId : '';
+    cfgRaw.componentId = cid;
+  }
   const cfg = { ...base.config, ...cfgRaw };
   if ('timezone' in cfg) {
     if (typeof cfg.timezone !== 'string') cfg.timezone = 'local';
@@ -229,6 +275,105 @@ export function sanitizeElement(v: unknown, seenIds: Set<string>, fallbackZ: num
     style: sanitizeStyle(v.style),
     config: cfg,
     animation: sanitizeAnimation(v.animation),
+  };
+}
+
+/* ---------- Creative expansion: transitions, timeline, variants, components ---------- */
+
+export const TRANSITION_DEFAULT: Transition = { type: 'crossfade', duration: 600, easing: 'ease-in-out' };
+
+export function sanitizeTransition(v: unknown, fallback: Transition = TRANSITION_DEFAULT): Transition {
+  if (!isObj(v)) return { ...fallback };
+  return {
+    type: pick(v.type, ['none', 'crossfade', 'slide', 'zoom', 'blur', 'wipe', 'flip', 'glitch'] as const, fallback.type),
+    duration: Math.round(num(v.duration, fallback.duration, 100, 5000)),
+    easing: pick(v.easing, ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'spring', 'back', 'cubic-bezier(0.22, 1, 0.36, 1)'] as const, fallback.easing),
+  };
+}
+
+export function sanitizeTimeline(v: unknown): Timeline | undefined {
+  if (!isObj(v)) return undefined;
+  const duration = Math.round(num(v.duration, 8000, 200, 600_000));
+  const loop = bool(v.loop, true);
+  const rawTracks = Array.isArray(v.tracks) ? v.tracks.slice(0, 80) : [];
+  const tracks: TimelineTrack[] = [];
+  const seenTrack = new Set<string>();
+  for (const raw of rawTracks) {
+    if (!isObj(raw)) continue;
+    const elementId = str(raw.elementId, '', 64);
+    if (!/^[A-Za-z0-9_-]+$/.test(elementId)) continue;
+    const property = pick(raw.property, ['x', 'y', 'scale', 'rotation', 'opacity'] as TimelineProperty[], 'opacity' as TimelineProperty);
+    if (!['x', 'y', 'scale', 'rotation', 'opacity'].includes(property)) continue;
+    if (seenTrack.has(`${elementId}:${property}`)) continue;
+    seenTrack.add(`${elementId}:${property}`);
+    const rawKfs = Array.isArray(raw.keyframes) ? raw.keyframes.slice(0, 120) : [];
+    const kfs: TimelineKeyframe[] = [];
+    for (const k of rawKfs) {
+      if (!isObj(k)) continue;
+      const t = Math.round(num(k.t, 0, 0, duration));
+      const fallbackVal = property === 'scale' ? 1 : property === 'opacity' ? 1 : 0;
+      const range: [number, number] = property === 'x' || property === 'y' ? [-10_000, 10_000] : property === 'scale' ? [0, 10] : property === 'rotation' ? [-3600, 3600] : [0, 1];
+      const value = num(k.value, fallbackVal, range[0], range[1]);
+      const easing = pick(k.easing, ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const, 'ease-in-out');
+      kfs.push({ id: /^[A-Za-z0-9_-]{1,64}$/.test(str(k.id, '', 64)) ? String(k.id) : newId('kf'), t, value, easing });
+    }
+    if (kfs.length === 0) continue;
+    kfs.sort((a, b) => a.t - b.t);
+    const id = /^[A-Za-z0-9_-]{1,64}$/.test(str(raw.id, '', 64)) && !tracks.some((t) => t.id === String(raw.id)) ? String(raw.id) : newId('trk');
+    tracks.push({ id, elementId, property, keyframes: kfs });
+  }
+  return { duration, loop, tracks };
+}
+
+export function sanitizeVariantElements(list: unknown): DesignElement[] {
+  const seen = new Set<string>();
+  const out: DesignElement[] = [];
+  if (!Array.isArray(list)) return out;
+  list.slice(0, 300).forEach((raw, i) => {
+    const el = sanitizeElement(raw, seen, i + 1);
+    if (el) out.push(el);
+  });
+  out.forEach((el, i) => (el.z = Math.round(el.z) || i + 1));
+  return out;
+}
+
+export function sanitizeVariants(v: unknown): DesignVariant[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: DesignVariant[] = [];
+  const seenIds = new Set<string>();
+  for (const raw of v.slice(0, 12)) {
+    if (!isObj(raw)) continue;
+    let id = /^[A-Za-z0-9_-]{1,64}$/.test(str(raw.id, '', 64)) ? String(raw.id) : newId('var');
+    if (seenIds.has(id)) id = newId('var');
+    seenIds.add(id);
+    const variant: DesignVariant = {
+      id,
+      name: cleanText(raw.name, 'Variant', 60).trim() || 'Variant',
+      elements: sanitizeVariantElements(raw.elements),
+      durationSec: Math.round(num(raw.durationSec, 60, 3, 86_400)),
+    };
+    if (isObj(raw.background)) variant.background = sanitizeBackground(raw.background);
+    if (isColor(raw.accent)) variant.accent = String(raw.accent).trim();
+    if (isObj(raw.transition)) variant.transition = sanitizeTransition(raw.transition);
+    out.push(variant);
+  }
+  return out;
+}
+
+export function sanitizeComponent(v: unknown, source: 'user' | 'plugin' = 'user', pluginId?: string): ReusableComponent | null {
+  if (!isObj(v)) return null;
+  let id = /^[A-Za-z0-9_-]{1,64}$/.test(str(v.id, '', 64)) ? String(v.id) : newId('cmp');
+  if (!id.startsWith('cmp')) id = `cmp-${id}`.slice(0, 64);
+  const elements = sanitizeVariantElements(v.elements);
+  return {
+    id,
+    name: cleanText(v.name, 'Component', 60).trim() || 'Component',
+    width: Math.round(num(v.width, 320, 8, 4000)),
+    height: Math.round(num(v.height, 180, 8, 4000)),
+    elements,
+    createdAt: typeof v.createdAt === 'string' ? v.createdAt.slice(0, 40) : new Date().toISOString(),
+    source: source === 'plugin' ? 'plugin' : 'user',
+    ...(pluginId ? { pluginId: cleanText(pluginId, '', 80) } : {}),
   };
 }
 
@@ -275,6 +420,12 @@ export function validateDesign(input: unknown): ValidationResult {
       elements,
       theme: { accent: color(isObj(input.theme) ? input.theme.accent : undefined, base.theme.accent) },
     };
+    const timeline = sanitizeTimeline(input.timeline);
+    if (timeline) design.timeline = timeline;
+    const variants = sanitizeVariants(input.variants);
+    if (variants && variants.length) design.variants = variants;
+    if (input.variantMode === 'rotate' || input.variantMode === 'off') design.variantMode = input.variantMode;
+    if (isObj(input.transition)) design.transition = sanitizeTransition(input.transition);
     if (rawEls.length > 300) warnings.push('Only the first 300 elements were imported.');
     return { ok: errors.length === 0, design, errors, warnings };
   } catch (e) {

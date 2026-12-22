@@ -1,0 +1,454 @@
+{
+  "kind": "design",
+  "id": "aurora-grid",
+  "name": "Aurora Grid",
+  "version": "1.0.0",
+  "author": "Fullscreen Clock Team",
+  "description": "Airy digital clock over a slow aurora shader field.",
+  "license": "MIT",
+  "tags": [
+    "ambient",
+    "digital",
+    "shader"
+  ],
+  "updatedAt": "2026-12-22T17:30:00.000Z",
+  "design": {
+    "version": 1,
+    "id": "aurora-grid",
+    "name": "Aurora Grid",
+    "description": "Airy digital clock over a slow aurora shader field.",
+    "family": "Aurora",
+    "origin": "imported",
+    "createdAt": "2026-12-22T17:30:00.000Z",
+    "updatedAt": "2026-12-22T17:30:00.000Z",
+    "canvas": {
+      "width": 1920,
+      "height": 1080,
+      "background": {
+        "type": "shader",
+        "color": "#070a18",
+        "gradient": {
+          "type": "linear",
+          "angle": 135,
+          "stops": [
+            {
+              "color": "#141824",
+              "position": 0
+            },
+            {
+              "color": "#05060a",
+              "position": 1
+            }
+          ]
+        },
+        "image": {
+          "src": "",
+          "fit": "cover",
+          "position": "50% 50%",
+          "blur": 0,
+          "brightness": 1,
+          "contrast": 1,
+          "saturation": 1,
+          "opacity": 1
+        },
+        "video": {
+          "src": "",
+          "fit": "cover",
+          "loop": true,
+          "muted": true,
+          "speed": 1,
+          "start": 0,
+          "opacity": 1
+        },
+        "animated": {
+          "kind": "aurora",
+          "speed": 1,
+          "color1": "#2a1a6b",
+          "color2": "#0e5e6f",
+          "color3": "#b83280"
+        },
+        "shader": {
+          "preset": "aurora",
+          "speed": 0.8,
+          "intensity": 1,
+          "color1": "#1a1145",
+          "color2": "#0a5a66",
+          "color3": "#ff5ea8"
+        },
+        "overlay": {
+          "enabled": false,
+          "color": "#000000",
+          "opacity": 0.3
+        },
+        "noise": 0.06,
+        "vignette": 0.35,
+        "scanlines": 0
+      }
+    },
+    "elements": [
+      {
+        "id": "ag-label",
+        "type": "text",
+        "name": "Title",
+        "position": {
+          "x": 960,
+          "y": 170
+        },
+        "size": {
+          "width": 560,
+          "height": 40
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 1,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "condensed",
+          "fontSize": 22,
+          "fontWeight": 600,
+          "fontStyle": "normal",
+          "letterSpacing": 0.42,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "uppercase",
+          "color": "rgba(255,255,255,0.62)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "text": "AURORA GRID",
+          "textAlign": "center"
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "ag-clock",
+        "type": "digital-clock",
+        "name": "Clock",
+        "position": {
+          "x": 960,
+          "y": 520
+        },
+        "size": {
+          "width": 1040,
+          "height": 250
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 230,
+          "fontWeight": 300,
+          "fontStyle": "normal",
+          "letterSpacing": -0.03,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "#f3f7ff",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": true,
+            "blur": 40,
+            "color": "#8be9ff",
+            "intensity": 0.35
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "hourCycle": "inherit",
+          "showSeconds": true,
+          "showMilliseconds": false,
+          "leadingZero": true,
+          "hoursStyle": true,
+          "minutesStyle": true,
+          "secondsStyle": true,
+          "separator": ":",
+          "separatorBlink": false,
+          "separatorColor": null,
+          "ampm": false,
+          "digitSpacing": 0,
+          "timezone": "local"
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "ag-date",
+        "type": "date",
+        "name": "Date",
+        "position": {
+          "x": 960,
+          "y": 700
+        },
+        "size": {
+          "width": 560,
+          "height": 48
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 3,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 30,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0.3,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "uppercase",
+          "color": "rgba(255,255,255,0.74)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "part": "full",
+          "locale": "en-US",
+          "format": "long",
+          "timezone": "local",
+          "customFormat": ""
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "ag-progress",
+        "type": "progress",
+        "name": "Day progress",
+        "position": {
+          "x": 960,
+          "y": 830
+        },
+        "size": {
+          "width": 520,
+          "height": 18
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 4,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 40,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "#8be9ff",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#8be9ff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "shape": "linear",
+          "metric": "day",
+          "thickness": 6,
+          "trackColor": "rgba(255,255,255,0.12)",
+          "cap": "round",
+          "showLabel": false,
+          "labelColor": null,
+          "labelSize": 14
+        },
+        "animation": {
+          "type": "none",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      }
+    ],
+    "theme": {
+      "accent": "#8be9ff"
+    }
+  }
+}

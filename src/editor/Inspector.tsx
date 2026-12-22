@@ -12,14 +12,16 @@ import {
   Segmented,
   Select,
   Slider,
+  TextArea,
   TextInput,
   Toggle,
 } from '../components/ui';
 import { editorStore, useEditor } from '../store/editorStore';
-import { useApp } from '../store/appStore';
-import type { Design, DesignElement } from '../schema/types';
+import { listShaders } from '../clock/shaderRegistry';
+import { sanitizeShaderGlsl } from '../services/shaderCode';
+import type { Design, DesignElement, DesignVariant, TransitionType } from '../schema/types';
 import { FONT_OPTIONS, FONT_STACKS } from '../schema/types';
-import { defaultGradient } from '../schema/defaults';
+import { defaultGradient, newId } from '../schema/defaults';
 import { ELEMENT_REGISTRY, setPath } from '../elements/registry';
 import { importFontFile, importImageFile, listStoredFonts } from '../storage/state';
 import { toast } from '../services/notify';
@@ -323,6 +325,26 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
           <Field label="Blur" hint="Softens the element. Use sparingly for a dreamy look.">
             <Slider value={s.blur} min={0} max={24} step={0.5} suffix="px" ariaLabel="Element blur" onChange={(v) => setStyle('blur', v)} />
           </Field>
+          <Field label="Post effect" hint="Stylised treatment rendered around the element.">
+            <Select
+              value={s.effects?.preset ?? 'none'}
+              onChange={(v) => setStyle('effects.preset', v)}
+              options={[
+                { value: 'none', label: 'None' },
+                { value: 'chromatic', label: 'Chromatic aberration' },
+                { value: 'glitch', label: 'Glitch' },
+                { value: 'vhs', label: 'VHS' },
+                { value: 'bloom', label: 'Bloom' },
+                { value: 'pixel', label: 'Pixelate' },
+              ]}
+              ariaLabel="Post effect"
+            />
+          </Field>
+          {(s.effects?.preset ?? 'none') !== 'none' ? (
+            <Field label="Effect intensity">
+              <Slider value={s.effects?.intensity ?? 0.6} min={0} max={1} step={0.05} ariaLabel="Effect intensity" onChange={(v) => setStyle('effects.intensity', v)} />
+            </Field>
+          ) : null}
         </Section>
 
         {/* ---------- Animation ---------- */}
@@ -340,6 +362,14 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
                 { value: 'pulse', label: 'Pulse' },
                 { value: 'float', label: 'Float' },
                 { value: 'breathe', label: 'Breathe' },
+                { value: 'blur-in', label: 'Blur in' },
+                { value: 'flip-x', label: 'Flip X' },
+                { value: 'flip-y', label: 'Flip Y' },
+                { value: 'wipe', label: 'Wipe' },
+                { value: 'reveal', label: 'Reveal' },
+                { value: 'spring', label: 'Spring' },
+                { value: 'zoom', label: 'Zoom' },
+                { value: 'glitch', label: 'Glitch' },
               ]}
               ariaLabel="Animation type"
             />
@@ -359,6 +389,8 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
                     { value: 'ease-out', label: 'Ease out' },
                     { value: 'ease-in-out', label: 'Ease in-out' },
                     { value: 'linear', label: 'Linear' },
+                    { value: 'spring', label: 'Spring' },
+                    { value: 'back', label: 'Back (overshoot)' },
                     { value: 'cubic-bezier(0.22, 1, 0.36, 1)', label: 'Smooth out (expo)' },
                     { value: 'cubic-bezier(0.34, 1.56, 0.64, 1)', label: 'Overshoot' },
                   ]}
@@ -450,6 +482,13 @@ function DesignInspector({ design }: { design: Design }) {
   const setImg = (patch: Partial<Design['canvas']['background']['image']>, key: string) => setBg({ image: { ...bg.image, ...patch } }, `img:${key}`);
   const setVid = (patch: Partial<Design['canvas']['background']['video']>, key: string) => setBg({ video: { ...bg.video, ...patch } }, `vid:${key}`);
   const setAnim = (patch: Partial<Design['canvas']['background']['animated']>, key: string) => setBg({ animated: { ...bg.animated, ...patch } }, `anim:${key}`);
+  const setShader = (patch: Partial<Design['canvas']['background']['shader']>, key: string) => setBg({ shader: { ...bg.shader, ...patch } }, `shader:${key}`);
+  const [glslDraft, setGlslDraft] = useState<string | null>(null);
+  const [glslError, setGlslError] = useState('');
+  const shaderDefs = listShaders();
+  const pluginShaders = shaderDefs.filter((s) => s.source === 'plugin');
+  const shaderValue = bg.shader.preset === 'custom' ? (bg.shader.pluginShaderId ? `plugin:${bg.shader.pluginShaderId}` : 'custom') : bg.shader.preset;
+  const missingPlugin = bg.shader.preset === 'custom' && bg.shader.pluginShaderId && !pluginShaders.some((s) => s.id === bg.shader.pluginShaderId);
   const currentSize = `${design.canvas.width}x${design.canvas.height}`;
 
   const onImageFile = async (file: File | null) => {
@@ -505,7 +544,7 @@ function DesignInspector({ design }: { design: Design }) {
             <Select
               value={bg.type}
               onChange={(v) => setBg({ type: v as Design['canvas']['background']['type'] }, 'type')}
-              options={[{ value: 'solid', label: 'Solid color' }, { value: 'gradient', label: 'Gradient' }, { value: 'image', label: 'Image' }, { value: 'video', label: 'Video (URL)' }, { value: 'animated', label: 'Animated' }]}
+              options={[{ value: 'solid', label: 'Solid color' }, { value: 'gradient', label: 'Gradient' }, { value: 'image', label: 'Image' }, { value: 'video', label: 'Video (URL)' }, { value: 'animated', label: 'Animated' }, { value: 'shader', label: 'Shader (WebGL)' }]}
               ariaLabel="Background type"
             />
           </Field>
@@ -565,7 +604,87 @@ function DesignInspector({ design }: { design: Design }) {
               </div>
             </>
           ) : null}
+          {bg.type === 'shader' ? (
+            <>
+              <Field label="Shader" hint="Built-in shaders, shaders from installed plugins, or your own fragment body.">
+                <Select
+                  value={shaderValue}
+                  onChange={(v) => {
+                    setGlslDraft(null);
+                    setGlslError('');
+                    if (v.startsWith('plugin:')) {
+                      setShader({ preset: 'custom', pluginShaderId: v.slice('plugin:'.length) }, 'preset');
+                    } else {
+                      setShader({ preset: v as Design['canvas']['background']['shader']['preset'], pluginShaderId: undefined }, 'preset');
+                    }
+                  }}
+                  options={[
+                    { value: 'aurora', label: 'Aurora' },
+                    { value: 'plasma', label: 'Plasma' },
+                    { value: 'waves', label: 'Waves' },
+                    { value: 'ripple', label: 'Ripple' },
+                    { value: 'nebula', label: 'Nebula' },
+                    ...pluginShaders.map((s) => ({ value: `plugin:${s.id}`, label: `${s.name} · Plugin` })),
+                    ...(missingPlugin ? [{ value: `plugin:${bg.shader.pluginShaderId}`, label: `Missing plugin shader · ${bg.shader.pluginShaderId}` }] : []),
+                    { value: 'custom', label: 'Custom GLSL' },
+                  ]}
+                  ariaLabel="Shader preset"
+                />
+              </Field>
+              <div className="ins-row2">
+                <Field label="Speed"><Slider value={bg.shader.speed} min={0.05} max={5} step={0.05} suffix="×" ariaLabel="Shader speed" onChange={(v) => setShader({ speed: v }, 'speed')} /></Field>
+                <Field label="Intensity"><Slider value={bg.shader.intensity} min={0} max={2} step={0.05} ariaLabel="Shader intensity" onChange={(v) => setShader({ intensity: v }, 'intensity')} /></Field>
+              </div>
+              <div className="ins-row3">
+                <Field label="Color 1"><ColorField value={bg.shader.color1} onChange={(v) => setShader({ color1: v ?? '#2a1a6b' }, 'c1')} label="Shader color 1" /></Field>
+                <Field label="Color 2"><ColorField value={bg.shader.color2} onChange={(v) => setShader({ color2: v ?? '#0e5e6f' }, 'c2')} label="Shader color 2" /></Field>
+                <Field label="Color 3"><ColorField value={bg.shader.color3} onChange={(v) => setShader({ color3: v ?? '#b83280' }, 'c3')} label="Shader color 3" /></Field>
+              </div>
+              {bg.shader.preset === 'custom' && !bg.shader.pluginShaderId ? (
+                <>
+                  <Field label="GLSL fragment body" hint="Fragment shader body with void main() and gl_FragColor. No loops, textures or preprocessor lines. Validated when saved.">
+                    <TextArea
+                      value={glslDraft ?? bg.shader.glsl ?? ''}
+                      onChange={(v) => { setGlslDraft(v); setGlslError(''); }}
+                      rows={6}
+                      maxLength={6000}
+                      placeholder="void main() { gl_FragColor = vec4(0.1, 0.2, 0.4, 1.0); }"
+                      ariaLabel="GLSL fragment body"
+                    />
+                  </Field>
+                  <div className="ins-inline">
+                    <Button
+                      size="sm"
+                      variant="default"
+                      icon="check"
+                      onClick={() => {
+                        const raw = glslDraft ?? bg.shader.glsl ?? '';
+                        const clean = sanitizeShaderGlsl(raw);
+                        if (!clean) {
+                          setGlslError('This shader is not valid. Keep void main() and gl_FragColor, and remove loops, textures and # lines.');
+                          return;
+                        }
+                        setGlslError('');
+                        setGlslDraft(null);
+                        setShader({ glsl: clean, pluginShaderId: undefined }, 'glsl');
+                        toast({ title: 'Shader saved', body: 'The custom shader is now on the canvas.', tone: 'success' });
+                      }}
+                    >
+                      Apply shader
+                    </Button>
+                    {glslDraft !== null ? (
+                      <Button size="sm" variant="ghost" icon="close" onClick={() => { setGlslDraft(null); setGlslError(''); }}>Discard edit</Button>
+                    ) : null}
+                  </div>
+                  {glslError ? <div className="ins-tip is-error" role="alert"><Icon name="warning" size={13} /> {glslError}</div> : null}
+                </>
+              ) : null}
+              {missingPlugin ? <div className="ins-tip"><Icon name="warning" size={13} /> The plugin shader is not installed. Install the plugin in the Marketplace or pick another shader.</div> : null}
+            </>
+          ) : null}
         </Section>
+
+        <VariantsManager design={design} />
 
         <Section title="Atmosphere" icon="sparkles" defaultOpen={false}>
           <div className="ins-toggle-row">
@@ -588,6 +707,162 @@ function DesignInspector({ design }: { design: Design }) {
         </div>
       </div>
     </>
+  );
+}
+
+/* ============================== Variants manager ============================== */
+
+const TRANSITION_OPTIONS: { value: TransitionType; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'crossfade', label: 'Crossfade' },
+  { value: 'slide', label: 'Slide' },
+  { value: 'zoom', label: 'Zoom' },
+  { value: 'blur', label: 'Blur' },
+  { value: 'wipe', label: 'Wipe' },
+  { value: 'flip', label: 'Flip' },
+  { value: 'glitch', label: 'Glitch' },
+];
+
+const TRANSITION_EASINGS = [
+  { value: 'ease', label: 'Ease' },
+  { value: 'ease-in-out', label: 'Ease in-out' },
+  { value: 'ease-out', label: 'Ease out' },
+  { value: 'linear', label: 'Linear' },
+  { value: 'spring', label: 'Spring' },
+  { value: 'back', label: 'Back' },
+];
+
+const DEFAULT_TRANSITION = { type: 'crossfade' as TransitionType, duration: 600, easing: 'ease-in-out' };
+
+function VariantsManager({ design }: { design: Design }) {
+  const variants = design.variants ?? [];
+  const transition = design.transition ?? DEFAULT_TRANSITION;
+  const [renameId, setRenameId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+
+  const setVariants = (next: DesignVariant[], coalesceKey: string) =>
+    editorStore.update((d) => ({ ...d, variants: next }), { coalesceKey });
+  const setTransition = (patch: Partial<typeof DEFAULT_TRANSITION>, key: string) =>
+    editorStore.update((d) => ({ ...d, transition: { ...(d.transition ?? DEFAULT_TRANSITION), ...patch } }), { coalesceKey: `transition:${key}` });
+
+  const snapshot = () => ({
+    elements: JSON.parse(JSON.stringify(design.elements)) as DesignElement[],
+    background: JSON.parse(JSON.stringify(design.canvas.background)) as Design['canvas']['background'],
+    accent: design.theme.accent,
+  });
+
+  const addVariant = () => {
+    const id = newId('var');
+    const snap = snapshot();
+    const next: DesignVariant[] = [
+      ...variants,
+      { id, name: `Variant ${variants.length + 1}`, elements: snap.elements, background: snap.background, accent: snap.accent, durationSec: 60 },
+    ];
+    setVariants(next, 'variants-add');
+    toast({ title: 'Variant saved', body: `${variants.length + 1} variant${variants.length === 0 ? '' : 's'} on this design.`, tone: 'success' });
+  };
+
+  const applyVariant = (v: DesignVariant) => {
+    const ok = window.confirm(`Load “${v.name}” into the canvas? The current canvas is replaced (Ctrl+Z undoes it).`);
+    if (!ok) return;
+    editorStore.update((d) => ({
+      ...d,
+      elements: JSON.parse(JSON.stringify(v.elements)) as DesignElement[],
+      canvas: v.background ? { ...d.canvas, background: JSON.parse(JSON.stringify(v.background)) as Design['canvas']['background'] } : d.canvas,
+      theme: v.accent ? { accent: v.accent } : d.theme,
+    }));
+    editorStore.select(null);
+    toast({ title: 'Variant loaded', body: v.name, tone: 'success' });
+  };
+
+  const updateFromCanvas = (v: DesignVariant) => {
+    const snap = snapshot();
+    setVariants(variants.map((x) => (x.id === v.id ? { ...x, ...snap } : x)), `variant-update:${v.id}`);
+    toast({ title: 'Variant updated', body: `${v.name} now matches the canvas.`, tone: 'success' });
+  };
+
+  const removeVariant = (v: DesignVariant) => {
+    if (!window.confirm(`Delete variant “${v.name}”?`)) return;
+    setVariants(variants.filter((x) => x.id !== v.id), `variant-del:${v.id}`);
+  };
+
+  const commitRename = (v: DesignVariant) => {
+    const name = renameText.trim().slice(0, 60) || v.name;
+    setVariants(variants.map((x) => (x.id === v.id ? { ...x, name } : x)), `variant-rename:${v.id}`);
+    setRenameId(null);
+    setRenameText('');
+  };
+
+  return (
+    <Section title="Variants" icon="copy" defaultOpen={variants.length > 0}>
+      <div className="variant-tools">
+        <Button size="sm" variant="default" icon="plus" onClick={addVariant} title="Save the current canvas as an alternative look">Save current as variant</Button>
+      </div>
+      {variants.length === 0 ? (
+        <div className="ins-empty-note">No variants yet. Style the canvas, press “Save current as variant”, then change the canvas for the next look.</div>
+      ) : (
+        <div className="variant-list" role="list" aria-label="Design variants">
+          {variants.map((v) => (
+            <div className="variant-row" role="listitem" key={v.id}>
+              <div className="variant-info">
+                {renameId === v.id ? (
+                  <div className="variant-rename">
+                    <TextInput
+                      value={renameText}
+                      onChange={setRenameText}
+                      maxLength={60}
+                      ariaLabel={`Rename variant ${v.name}`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commitRename(v);
+                        if (e.key === 'Escape') { setRenameId(null); setRenameText(''); }
+                      }}
+                      autoFocus
+                    />
+                    <IconButton label={`Save name for variant ${v.name}`} icon="check" size="sm" onClick={() => commitRename(v)} />
+                    <IconButton label="Cancel rename" icon="close" size="sm" onClick={() => { setRenameId(null); setRenameText(''); }} />
+                  </div>
+                ) : (
+                  <>
+                    <span className="variant-name">{v.name}</span>
+                    <span className="variant-meta">{v.elements.length} {v.elements.length === 1 ? 'element' : 'elements'} · {v.durationSec}s</span>
+                  </>
+                )}
+              </div>
+              <div className="variant-actions">
+                <Button size="sm" variant="ghost" icon="play" onClick={() => applyVariant(v)} title={`Load “${v.name}” into the canvas`}>Apply</Button>
+                <IconButton label={`Update ${v.name} from canvas`} icon="download" size="sm" onClick={() => updateFromCanvas(v)} title="Update from canvas" />
+                <IconButton label={`Rename ${v.name}`} icon="edit" size="sm" onClick={() => { setRenameId(v.id); setRenameText(v.name); }} title="Rename" />
+                <IconButton label={`Delete ${v.name}`} icon="trash" size="sm" onClick={() => removeVariant(v)} title="Delete variant" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="ins-toggle-row" style={{ marginTop: 6 }}>
+        <span>Rotate variants in clock</span>
+        <Toggle
+          checked={design.variantMode === 'rotate'}
+          onChange={(v) => editorStore.update((d) => ({ ...d, variantMode: v ? 'rotate' : 'off' }), { coalesceKey: 'variant-mode' })}
+          label="Rotate variants in clock"
+        />
+      </div>
+      <Field label="Swap transition" hint="Used when variants rotate and when the clock enters fullscreen.">
+        <Select
+          value={transition.type}
+          onChange={(v) => setTransition({ type: v as TransitionType }, 'type')}
+          options={TRANSITION_OPTIONS}
+          ariaLabel="Variant transition type"
+        />
+      </Field>
+      {transition.type !== 'none' ? (
+        <div className="ins-row2">
+          <Field label="Transition time"><NumberInput value={transition.duration} min={100} max={5000} step={50} suffix="ms" ariaLabel="Transition duration" onChange={(v) => setTransition({ duration: v }, 'dur')} /></Field>
+          <Field label="Easing">
+            <Select value={transition.easing} onChange={(v) => setTransition({ easing: v }, 'ease')} options={TRANSITION_EASINGS} ariaLabel="Transition easing" />
+          </Field>
+        </div>
+      ) : null}
+    </Section>
   );
 }
 

@@ -20,7 +20,11 @@ export type ElementType =
   | 'weather'
   | 'text'
   | 'divider'
-  | 'shape';
+  | 'shape'
+  | 'svg'
+  | 'widget'
+  | 'audio-viz'
+  | 'component';
 
 export interface GradientStop {
   color: string;
@@ -55,6 +59,11 @@ export interface ElementOutline {
   color: string;
 }
 
+export interface ElementEffects {
+  preset: 'none' | 'chromatic' | 'glitch' | 'vhs' | 'bloom' | 'pixel';
+  intensity: number; // 0..1
+}
+
 export interface ElementStyle {
   fontFamily: string; // key of FONT_STACKS or "imported:<name>"
   fontSize: number; // logical px on a 1920x1080 canvas
@@ -76,10 +85,12 @@ export interface ElementStyle {
   fill: string;
   fillGradient: Gradient | null;
   shapeRadius: number;
+  /** Post effects rendered around and on top of the element. */
+  effects: ElementEffects;
 }
 
 export interface ElementAnimation {
-  type: 'none' | 'fade' | 'slide' | 'scale' | 'rotate' | 'pulse' | 'float' | 'breathe';
+  type: 'none' | 'fade' | 'slide' | 'scale' | 'rotate' | 'pulse' | 'float' | 'breathe' | 'blur-in' | 'flip-x' | 'flip-y' | 'wipe' | 'reveal' | 'spring' | 'zoom' | 'glitch';
   duration: number; // ms
   delay: number; // ms
   easing: string;
@@ -136,17 +147,81 @@ export interface AnimatedBackground {
   color3: string;
 }
 
+export type ShaderPreset = 'aurora' | 'plasma' | 'waves' | 'ripple' | 'nebula' | 'custom';
+
+/** Animated WebGL shader background. Custom GLSL comes from an installed plugin or the shader editor. */
+export interface ShaderBackground {
+  preset: ShaderPreset;
+  speed: number; // 0.05..5
+  intensity: number; // 0..2
+  color1: string;
+  color2: string;
+  color3: string;
+  /** Installed plugin shader that supplies the fragment code for preset 'custom'. */
+  pluginShaderId?: string;
+  /** Raw fragment GLSL for preset 'custom' (validated, no loops without bound). */
+  glsl?: string;
+}
+
 export interface Background {
-  type: 'solid' | 'gradient' | 'image' | 'video' | 'animated';
+  type: 'solid' | 'gradient' | 'image' | 'video' | 'animated' | 'shader';
   color: string;
   gradient: Gradient;
   image: ImageBackground;
   video: VideoBackground;
   animated: AnimatedBackground;
+  shader: ShaderBackground;
   overlay: { enabled: boolean; color: string; opacity: number };
   noise: number; // 0..1
   vignette: number; // 0..1
   scanlines: number; // 0..1
+}
+
+export type TransitionType = 'none' | 'crossfade' | 'slide' | 'zoom' | 'blur' | 'wipe' | 'flip' | 'glitch';
+
+/** Advanced transition used when variants swap and when a clock enters fullscreen. */
+export interface Transition {
+  type: TransitionType;
+  duration: number; // ms
+  easing: string;
+}
+
+/* ---------- Timeline animation ---------- */
+
+export type TimelineProperty = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
+export type TimelineEasing = 'linear' | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out';
+
+export interface TimelineKeyframe {
+  id: string;
+  t: number; // ms from the start of the timeline
+  value: number; // px for x/y, multiplier for scale, degrees for rotation, 0..1 for opacity
+  easing: TimelineEasing; // easing into this keyframe from the previous one
+}
+
+export interface TimelineTrack {
+  id: string;
+  elementId: string;
+  property: TimelineProperty;
+  keyframes: TimelineKeyframe[]; // kept sorted by t
+}
+
+export interface Timeline {
+  duration: number; // ms, 200..600000
+  loop: boolean;
+  tracks: TimelineTrack[];
+}
+
+/* ---------- Design variants ---------- */
+
+/** An alternative version of a design: other elements and optionally another background or accent. */
+export interface DesignVariant {
+  id: string;
+  name: string;
+  elements: DesignElement[];
+  background?: Background;
+  accent?: string;
+  durationSec: number; // how long this variant shows when variants rotate
+  transition?: Transition;
 }
 
 export interface Design {
@@ -162,6 +237,123 @@ export interface Design {
   canvas: { width: number; height: number; background: Background };
   elements: DesignElement[];
   theme: { accent: string };
+  /** Timeline animation (keyframes per element property). */
+  timeline?: Timeline;
+  /** Alternative looks. The base design is variant 0. */
+  variants?: DesignVariant[];
+  /** Rotate through the base design and its variants while the clock plays. */
+  variantMode?: 'off' | 'rotate';
+  /** Default transition for variant swaps and clock entry. */
+  transition?: Transition;
+}
+
+/* ---------- Reusable components ---------- */
+
+export interface ReusableComponent {
+  id: string;
+  name: string;
+  width: number; // logical size of the component box
+  height: number;
+  /** Elements in component coordinates: (0,0) is the top-left corner of the component box. */
+  elements: DesignElement[];
+  createdAt: string;
+  source: 'user' | 'plugin';
+  pluginId?: string;
+}
+
+/* ---------- Marketplace ---------- */
+
+export type MarketplaceKind = 'design' | 'plugin';
+
+export interface MarketplaceSource {
+  id: string;
+  name: string;
+  /** URL of the catalog.json file served by the repository. */
+  url: string;
+  official: boolean;
+  addedAt: string;
+}
+
+export interface MarketplaceCatalogItem {
+  id: string;
+  kind: MarketplaceKind;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  tags: string[];
+  license: string;
+  /** Repository-relative path of the item package JSON. */
+  path: string;
+  updatedAt: string;
+}
+
+export interface MarketplaceCatalog {
+  schemaVersion: 1;
+  name: string;
+  description: string;
+  generatedAt: string;
+  items: MarketplaceCatalogItem[];
+}
+
+export interface MarketplacePluginShader {
+  id: string;
+  name: string;
+  glsl: string; // fragment shader body; the app wraps it with its own header
+}
+
+export interface MarketplacePluginPackage {
+  kind: 'plugin';
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  license: string;
+  designs?: Design[];
+  shaders?: MarketplacePluginShader[];
+  components?: ReusableComponent[];
+}
+
+export interface MarketplaceDesignPackage {
+  kind: 'design';
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  license: string;
+  design: Design;
+}
+
+export type MarketplacePackage = MarketplaceDesignPackage | MarketplacePluginPackage;
+
+/** One installed catalog item. The ids list what it added to local state. */
+export interface InstalledMarketplaceItem {
+  installId: string;
+  catalogId: string;
+  sourceId: string;
+  kind: MarketplaceKind;
+  name: string;
+  version: string;
+  installedAt: string;
+  designIds: string[];
+  componentIds: string[];
+  shaderIds: string[];
+}
+
+export interface CachedCatalog {
+  fetchedAt: number;
+  catalog: MarketplaceCatalog;
+}
+
+export interface MarketplaceData {
+  sources: MarketplaceSource[];
+  installed: InstalledMarketplaceItem[];
+  /** Shaders contributed by installed plugins. */
+  shaders: MarketplacePluginShader[];
+  /** Last downloaded catalog per source id. */
+  catalogs: Record<string, CachedCatalog>;
 }
 
 export interface DesignSummary {

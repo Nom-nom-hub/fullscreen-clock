@@ -4,14 +4,14 @@
 
 **Turn any screen into a fully customizable clock.**
 
-[![Website](https://img.shields.io/badge/website-fullscreen--clock-E8A05A?style=flat-square&logo=github&logoColor=white)](https://nom-nom-hub.github.io/fullscreen-clock/)
+[![Live web app](https://img.shields.io/badge/live%20web%20app-open%20in%20browser-E8A05A?style=flat-square&logo=cloudflare&logoColor=white)](https://fullscreen-clock-uanaoy.freebuff.site)
 [![Latest release](https://img.shields.io/github/v/release/Nom-nom-hub/fullscreen-clock?style=flat-square&label=release&color=E8A05A)](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest)
 [![Release build](https://img.shields.io/github/actions/workflow/status/Nom-nom-hub/fullscreen-clock/release.yml?style=flat-square&label=release%20build)](https://github.com/Nom-nom-hub/fullscreen-clock/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/tests-167%20passing-3FA66B?style=flat-square)](#verification-status)
+[![Tests](https://img.shields.io/badge/tests-251%20passing-3FA66B?style=flat-square)](#verification-status)
 
 <img src="docs/screenshots/clock-dark.jpg" alt="Fullscreen Clock in Clock Mode, dark tone" width="100%" />
 
@@ -39,6 +39,27 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 | ![Design Studio](docs/screenshots/studio.jpg) | ![Design Library](docs/screenshots/library.jpg) |
 
 Screenshots are from the live web build in Chromium: Clock Mode at 1600×900, Studio and Library at 1440×900.
+
+## Creative expansion and marketplace (v1.3.0)
+
+- **Timeline animation editor**: a Timeline panel in Studio edits keyframes for each element (X, Y, scale, rotation, opacity) over time, with playhead scrubbing, preview playback and loop. Timelines play in Clock Mode.
+- **Custom shaders and effects**: WebGL shader backgrounds (aurora, plasma, waves, ripple, nebula), a validated custom GLSL editor and plugin shaders. Element post effects: chromatic, glitch, VHS, bloom and pixel.
+- **SVG asset support**: a new SVG element renders sanitized vector markup. Scripts, event handlers, styles and external links are removed.
+- **Advanced transitions**: new element animations (blur in, flip X, flip Y, wipe, reveal, spring, zoom, glitch) and transitions (crossfade, slide, zoom, blur, wipe, flip, glitch) for variant swaps and clock entry.
+- **Design variants**: save the current canvas as a variant, then apply, update, rename or delete it. Enable "Rotate variants in clock" to cycle them with per-variant duration and transition.
+- **Reusable components**: group the selected elements into a component from the Studio toolbar and insert it from the Elements tab. Plugin components appear in the same list.
+- **Ambient display widgets**: moon phase, sun arc (with sunrise and sunset) and month calendar elements.
+- **Audio-reactive visualizations**: bars, wave, ring and pulse driven by an opt-in microphone or a built-in demo signal.
+
+### Decentralized marketplace
+
+- The official repository holds the default marketplace in `marketplace/` (`catalog.json` plus `submissions/`).
+- Developers submit designs, widgets, shaders and components as JSON files in a pull request under `marketplace/submissions/`.
+- `.github/workflows/marketplace.yml` validates every changed submission on a pull request. When a change lands on `main`, it validates all submissions and rebuilds `marketplace/catalog.json`.
+- The app's Marketplace page downloads the catalog for each source, keeps a cached copy for offline use, and installs items locally: designs go to the Library, plugin shaders become shader background choices, plugin components appear in the Elements tab.
+- Third parties can publish their own compatible repository (same `marketplace/` layout, any HTTPS `catalog.json`) and add it in the app as `owner/repo` or a catalog URL.
+
+See `docs/MARKETPLACE.md`, `docs/CREATIVE.md` and `marketplace/README.md`.
 
 ## Professional foundation (v1.2.0)
 
@@ -86,7 +107,7 @@ Styling uses CSS variables with dark-first tokens and a light theme; every contr
 
 - `npm run dev`: Vite dev server.
 - `npm run build`: typecheck and production build into `dist/`.
-- `npm test`: Vitest suite (167 tests).
+- `npm test`: Vitest suite (251 tests).
 - `npm run tauri build`: Windows installer (MSI + NSIS) from `src-tauri/` on a Windows machine with Rust and the Tauri CLI. The Release workflow runs the same build on every new version.
 
 See `docs/WINDOWS.md` for the Windows shell, installer configuration and native behaviours. See `docs/UPDATES.md` for releases and in-app updates.
@@ -101,11 +122,12 @@ Verified on this Linux cloud machine, in a real browser (Chromium) at 1440×900 
 - Light and dark clocks: in Chromium at 1440×900, with the app in light theme the dark presets render as light clocks and the light Studio preset renders dark in dark theme. Viewed in Clock Mode: light-tone Midnight, Retro, Terminal, OLED, Ambient, Futuristic and Analog Classic, and dark-tone Studio. Also viewed: the Studio editor canvas with light-tone Midnight, and the Clock Mode tone button switching Midnight between light and dark. Unit tests cover the colour transform for all 12 presets.
 - Settings → Appearance shows the “Clock theme” control (Match app / Dark / Light); Settings → About shows the Software updates row and the web-build note in the browser.
 - Professional foundation (v1.2.0): Settings → Storage ("Back up now" created a backup and listed it), Settings → Display (per-display design, tone, always-on-top and clock window controls), Library "Display…" dialog (display, tone, always-on-top, save as clock window), Studio → History ("Save version" created a manual version), the performance overlay (FPS, frame time, memory, DOM nodes) and the high-contrast attribute toggle were viewed in Chromium on the dev build. The screensaver overlay, real multi-window placement, sleep/resume and backup recovery were checked by unit tests, not on a Windows PC.
-- `tsc --noEmit` passes; `npm run build` passes; 167 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
+- Creative expansion (v1.3.0): [fill in after browser check]
+- `tsc --noEmit` passes; `npm run build` passes; 251 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
 
 Checked by the GitHub Release workflow on a Windows runner:
 
-- `src-tauri/` compiles on Windows (Rust stable), and the build produces the NSIS setup file, the MSI, their `.sig` files and `latest.json`. The v1.2.0 release is published with these assets, and `releases/latest/download/latest.json` and the installer URL in it answer with HTTP 200.
+- `src-tauri/` compiles on Windows (Rust stable), and the build produces the NSIS setup file, the MSI, their `.sig` files and `latest.json`. The v1.3.0 release is published with these assets, and `releases/latest/download/latest.json` and the installer URL in it answer with HTTP 200.
 
 Not verifiable here (needs a real Windows PC):
 

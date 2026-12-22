@@ -190,9 +190,19 @@ function HistoryTab({ designId }: { designId: string }) {
 }
 
 function ElementsTab() {
+  const app = useApp();
   const add = (type: ElementType) => {
     editorStore.addElement(type);
     editorStore.setFlag('preview', false);
+  };
+  const insertComponent = (id: string, name: string, width: number, height: number) => {
+    editorStore.addElement('component', { componentId: id, label: name }, {}, { size: { width, height } });
+    editorStore.setFlag('preview', false);
+  };
+  const removeComponent = (id: string, name: string) => {
+    if (!window.confirm(`Delete component “${name}”? Designs that use it will show a placeholder.`)) return;
+    appStore.deleteComponent(id);
+    toast({ title: 'Component deleted', body: name, tone: 'success' });
   };
   return (
     <>
@@ -215,6 +225,44 @@ function ElementsTab() {
           </div>
         );
       })}
+      <div className="palette-cat components-cat">
+        <div className="panel-title"><span>Components</span><span>{app.components.length}</span></div>
+        {app.components.length === 0 ? (
+          <div className="ins-empty-note">Group elements into a reusable component from the canvas toolbar.</div>
+        ) : (
+          <div className="component-list" role="list" aria-label="Reusable components">
+            {app.components.map((comp) => (
+              <div className="component-row" role="listitem" key={comp.id}>
+                <div className="component-info">
+                  <span className="component-name" title={comp.name}>{comp.name}</span>
+                  <span className="component-meta">
+                    {comp.width} × {comp.height} · {comp.elements.length} {comp.elements.length === 1 ? 'element' : 'elements'}
+                    {comp.source === 'plugin' ? ' · Plugin' : ''}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="default"
+                  icon="plus"
+                  onClick={() => insertComponent(comp.id, comp.name, comp.width, comp.height)}
+                  title={`Insert “${comp.name}” on the canvas`}
+                  aria-label={`Insert component ${comp.name}`}
+                >
+                  Insert
+                </Button>
+                <IconButton
+                  label={`Delete component ${comp.name}`}
+                  icon="trash"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => removeComponent(comp.id, comp.name)}
+                  title="Delete component"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </>
   );
 }

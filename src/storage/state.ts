@@ -1,4 +1,4 @@
-import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignVersion, Settings } from '../schema/types';
+import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignVersion, MarketplaceData, ReusableComponent, Settings } from '../schema/types';
 import { backupId, pruneBackups } from '../services/backups';
 
 export interface PersistedState {
@@ -12,6 +12,10 @@ export interface PersistedState {
   history?: DesignVersion[];
   /** Timestamp (ms) of the newest backup, used to space automatic backups. */
   lastBackupAt?: number | null;
+  /** User and plugin reusable components. */
+  components?: ReusableComponent[];
+  /** Marketplace sources, installed items, plugin shaders and cached catalogs. */
+  marketplace?: MarketplaceData;
 }
 
 const KEY = 'fsc.state.v1';

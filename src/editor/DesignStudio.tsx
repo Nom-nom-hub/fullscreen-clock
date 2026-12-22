@@ -7,6 +7,7 @@ import { toast } from '../services/notify';
 import { Canvas } from './CanvasBridge';
 import { Inspector } from './Inspector';
 import { LeftPanel } from './LeftPanel';
+import { TimelinePanel } from './TimelinePanel';
 
 export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design) => void; onExit: () => void }) {
   const state = useEditor();
@@ -28,6 +29,19 @@ export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design
   const present = () => {
     const d = editorStore.state.design;
     if (d) onPresent(d);
+  };
+
+  const makeComponent = () => {
+    const sel = editorStore.selected();
+    if (!sel.length) {
+      toast({ title: 'Select one or more elements first', body: 'Select the elements you want to reuse, then press Component.', tone: 'warn' });
+      return;
+    }
+    const suggested = sel.length === 1 ? sel[0].name || 'Component' : 'Component';
+    const input = window.prompt('Component name', suggested);
+    if (input === null) return;
+    const comp = appStore.saveComponent(input.trim() || suggested, sel);
+    if (!comp) toast({ title: 'Could not save the component', body: 'Select at least one element with a visible size.', tone: 'warn' });
   };
 
   useEffect(() => {
@@ -195,6 +209,17 @@ export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design
           <Button size="sm" variant={state.preview ? 'accentSoft' : 'ghost'} icon="eye" onClick={() => editorStore.togglePreview()}>
             {state.preview ? 'Editing' : 'Preview'}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="front"
+            onClick={makeComponent}
+            disabled={!state.selectedIds.length}
+            title="Save the selected elements as a reusable component"
+            aria-label="Make a reusable component from the selection"
+          >
+            Component
+          </Button>
         </div>
         <div className="studio-top-spacer" />
         {!state.isBuiltin ? (
@@ -212,7 +237,10 @@ export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design
         <div className={panelOpen ? '' : 'panel-left is-collapsed'} style={{ display: 'contents' }}>
           <LeftPanel />
         </div>
-        <Canvas onPresent={present} />
+        <div className="studio-center">
+          <Canvas onPresent={present} />
+          <TimelinePanel />
+        </div>
         <Inspector />
       </div>
 

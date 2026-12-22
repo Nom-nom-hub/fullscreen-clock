@@ -35,6 +35,7 @@ export function defaultStyle(overrides: Partial<ElementStyle> = {}): ElementStyl
     fill: '#ffffff',
     fillGradient: null,
     shapeRadius: 0,
+    effects: { preset: 'none', intensity: 0.6 },
     ...overrides,
   };
 }
@@ -72,6 +73,7 @@ export function defaultBackground(overrides: Partial<Background> = {}): Backgrou
     image: { src: '', fit: 'cover', position: '50% 50%', blur: 0, brightness: 1, contrast: 1, saturation: 1, opacity: 1 },
     video: { src: '', fit: 'cover', loop: true, muted: true, speed: 1, start: 0, opacity: 1 },
     animated: { kind: 'aurora', speed: 1, color1: '#2a1a6b', color2: '#0e5e6f', color3: '#b83280' },
+    shader: { preset: 'aurora', speed: 1, intensity: 1, color1: '#2a1a6b', color2: '#0e5e6f', color3: '#b83280' },
     overlay: { enabled: false, color: '#000000', opacity: 0.3 },
     noise: 0,
     vignette: 0,
@@ -99,6 +101,10 @@ export const ELEMENT_TYPE_LABELS: Record<ElementType, string> = {
   text: 'Text',
   divider: 'Divider',
   shape: 'Shape',
+  svg: 'SVG Graphic',
+  widget: 'Ambient Widget',
+  'audio-viz': 'Audio Visualizer',
+  component: 'Component',
 };
 
 let counter = 0;
@@ -199,6 +205,30 @@ export function createElement(type: ElementType, config: Record<string, unknown>
       w: 160, h: 160,
       cfg: { shape: 'circle', strokeWidth: 0, strokeColor: '#ffffff' },
       st: { fill: '#ffb86b', shapeRadius: 0 },
+    },
+    svg: {
+      w: 220, h: 220,
+      cfg: {
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="currentColor" stroke-width="6"/><path d="M60 28v34l22 14" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>',
+        tint: '#ffb86b',
+        label: '',
+      },
+      st: { color: '#ffb86b' },
+    },
+    widget: {
+      w: 260, h: 260,
+      cfg: { widget: 'moon-phase', accentColor: '#ffb86b', textColor: '#ffffff', trackColor: 'rgba(255,255,255,0.14)', showLabel: true },
+      st: { fontSize: 16, fontWeight: 600, color: '#ffffff' },
+    },
+    'audio-viz': {
+      w: 520, h: 200,
+      cfg: { mode: 'bars', source: 'demo', bars: 32, color: '#ffb86b', color2: '#7df9c7', trackColor: 'rgba(255,255,255,0.1)', sensitivity: 1, mirror: true },
+      st: { color: '#ffb86b' },
+    },
+    component: {
+      w: 320, h: 180,
+      cfg: { componentId: '', label: 'Component' },
+      st: { color: '#ffffff' },
     },
   };
   const b = base[type];

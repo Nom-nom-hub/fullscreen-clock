@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import type { Background as BackgroundType } from '../schema/types';
 import { gradientCss } from './style';
 import { luma, parseColor } from './palette';
+import { ShaderBackground } from './ShaderBackground';
 
 interface Props {
   background: BackgroundType;
@@ -15,7 +16,7 @@ const NOISE_URI =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>\")";
 
 /** Background manager: solid, gradient, image, video and animated presets plus overlays. */
-export const BackgroundView = memo(function BackgroundView({ background: bg, width, height, playing = true }: Props) {
+export const BackgroundView = memo(function BackgroundView({ background: bg, width, height, playing = true, quality }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const layer = (style: React.CSSProperties) => <div className="fsc-bg-layer" style={{ width, height, ...style }} />;
 
@@ -84,6 +85,12 @@ export const BackgroundView = memo(function BackgroundView({ background: bg, wid
     } else {
       base = <div className={`fsc-bg-layer fsc-bg-${a.kind}`} style={vars} />;
     }
+  } else if (bg.type === 'shader') {
+    base = (
+      <div className="fsc-bg-layer fsc-bg-shader" style={{ width, height, background: bg.color }}>
+        <ShaderBackground shader={bg.shader} playing={playing} quality={quality} />
+      </div>
+    );
   }
 
   // Video playback control

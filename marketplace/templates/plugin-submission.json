@@ -1,0 +1,22 @@
+{
+  "kind": "plugin",
+  "id": "my-plugin",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "author": "Your Name",
+  "description": "One sentence that describes the plugin.",
+  "license": "MIT",
+  "tags": [
+    "shader"
+  ],
+  "updatedAt": "2026-12-22T17:30:00.000Z",
+  "shaders": [
+    {
+      "id": "my-shader",
+      "name": "My Shader",
+      "glsl": "void main() {\n  vec2 uv = gl_FragCoord.xy / u_resolution.xy;\n  vec3 col = mix(u_c1, u_c2, uv.y);\n  gl_FragColor = vec4(col, 1.0);\n}"
+    }
+  ],
+  "components": [],
+  "designs": []
+}

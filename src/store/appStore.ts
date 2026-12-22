@@ -1,12 +1,38 @@
 import { useSyncExternalStore } from 'react';
-import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignVersion, Settings } from '../schema/types';
+import type {
+  Alarm,
+  BackupMeta,
+  BackupReason,
+  Collection,
+  Design,
+  DesignElement,
+  DesignVersion,
+  InstalledMarketplaceItem,
+  MarketplaceData,
+  MarketplaceKind,
+  MarketplaceSource,
+  ReusableComponent,
+  Settings,
+} from '../schema/types';
 import { SCHEMA_VERSION } from '../schema/types';
 import { createAlarm, createDesign, defaultSettings, newId } from '../schema/defaults';
-import { validateDesign } from '../schema/validate';
+import { sanitizeComponent, validateDesign } from '../schema/validate';
 import { activeAdapter, type PersistedState } from '../storage/state';
 import { BUILTIN_PRESETS } from '../presets';
 import { toast } from '../services/notify';
 import { isPersistedStateShaped, shouldAutoBackup } from '../services/backups';
+import {
+  emptyMarketplaceData,
+  fetchCatalog,
+  fetchPackage,
+  isItemInstalled,
+  normalizeSourceUrl,
+  sanitizeMarketplaceData,
+  sourceIdForUrl,
+} from '../services/marketplace';
+import { OFFICIAL_CATALOG_URL } from '../services/marketplace';
+import { setRuntimeComponents } from '../clock/componentRegistry';
+import { registerPluginShaders } from '../clock/shaderRegistry';
 
 export interface AppState {
   ready: boolean;
@@ -22,6 +48,10 @@ export interface AppState {
   lastBackupAt: number | null;
   /** True when init() could not read the saved state and loaded the newest backup instead. */
   recoveredFromBackup: boolean;
+  /** User and plugin reusable components. */
+  components: ReusableComponent[];
+  /** Marketplace sources, installed items, plugin shaders and cached catalogs. */
+  marketplace: MarketplaceData;
 }
 
 const cloneDesign = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -104,6 +134,23 @@ function sanitiseHistory(raw: unknown): DesignVersion[] {
   return out;
 }
 
+function sanitiseComponents(raw: unknown): ReusableComponent[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReusableComponent[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.slice(0, 100)) {
+    if (!item || typeof item !== 'object') continue;
+    const source = (item as { source?: unknown }).source === 'plugin' ? 'plugin' : 'user';
+    const pluginId = typeof (item as { pluginId?: unknown }).pluginId === 'string' ? String((item as { pluginId?: unknown }).pluginId).slice(0, 80) : undefined;
+    const c = sanitizeComponent(item, source, source === 'plugin' ? pluginId : undefined);
+    if (!c) continue;
+    if (seen.has(c.id)) c.id = newId('cmp');
+    seen.add(c.id);
+    out.push(c);
+  }
+  return out;
+}
+
 export class AppStore {
   state: AppState = {
     ready: false,
@@ -116,6 +163,8 @@ export class AppStore {
     history: [],
     lastBackupAt: null,
     recoveredFromBackup: false,
+    components: [],
+    marketplace: emptyMarketplaceData(),
   };
   private listeners = new Set<() => void>();
   private saveTimer: number | null = null;
@@ -151,6 +200,8 @@ export class AppStore {
       favorites: s.favorites,
       history: s.history,
       lastBackupAt: s.lastBackupAt,
+      components: s.components,
+      marketplace: s.marketplace,
     };
   }
 
@@ -215,6 +266,8 @@ export class AppStore {
       favorites,
       history: sanitiseHistory(loaded.history),
       lastBackupAt: typeof loaded.lastBackupAt === 'number' && Number.isFinite(loaded.lastBackupAt) ? loaded.lastBackupAt : null,
+      components: sanitiseComponents(loaded.components),
+      marketplace: sanitizeMarketplaceData(loaded.marketplace),
     };
   }
 
@@ -270,8 +323,11 @@ export class AppStore {
         history: [],
         lastBackupAt: null,
         recoveredFromBackup: false,
+        components: [],
+        marketplace: emptyMarketplaceData(),
       };
       this.listeners.forEach((cb) => cb());
+      this.syncRuntimeRegistries();
       return;
     }
     const fromLoaded = this.stateFromPersisted(loaded, builtins);
@@ -283,6 +339,7 @@ export class AppStore {
       recoveredFromBackup: recovered,
     };
     this.dirtySinceBackup = false;
+    this.syncRuntimeRegistries();
     if (recovered) {
       toast({ title: 'Recovered from backup', body: 'The saved state was unreadable. The newest backup was restored.', tone: 'warn' });
     }
@@ -348,6 +405,7 @@ export class AppStore {
       this.state = { ...this.state, ...restored, recoveredFromBackup: false };
       this.dirtySinceBackup = false;
       this.listeners.forEach((cb) => cb());
+      this.syncRuntimeRegistries();
       await this.persistNow();
       toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
       return true;
@@ -643,6 +701,292 @@ export class AppStore {
         c.id === collectionId ? { ...c, designIds: c.designIds.includes(designId) ? c.designIds.filter((x) => x !== designId) : [...c.designIds, designId] } : c
       ),
     });
+  }
+
+  /* ----- Reusable components ----- */
+
+  getComponent(id: string | null | undefined): ReusableComponent | undefined {
+    return this.state.components.find((c) => c.id === id);
+  }
+
+  /** Save elements from the canvas as a reusable component. Coordinates become relative to the component box. */
+  saveComponent(name: string, elements: DesignElement[]): ReusableComponent | null {
+    if (!Array.isArray(elements) || elements.length === 0) return null;
+    const cloned = (JSON.parse(JSON.stringify(elements)) as DesignElement[]).slice(0, 80);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const el of cloned) {
+      const hw = el.size.width / 2;
+      const hh = el.size.height / 2;
+      minX = Math.min(minX, el.position.x - hw);
+      minY = Math.min(minY, el.position.y - hh);
+      maxX = Math.max(maxX, el.position.x + hw);
+      maxY = Math.max(maxY, el.position.y + hh);
+    }
+    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+    const clamp = (v: number) => Math.max(8, Math.min(4000, Math.round(v)));
+    const width = clamp(maxX - minX);
+    const height = clamp(maxY - minY);
+    cloned.forEach((el, i) => {
+      el.position = { x: el.position.x - minX, y: el.position.y - minY };
+      el.z = i + 1;
+    });
+    const cleanName = (name || '').replace(/[\u0000-\u001F]/g, '').trim().slice(0, 60) || 'Component';
+    const component: ReusableComponent = {
+      id: newId('cmp'),
+      name: cleanName,
+      width,
+      height,
+      elements: cloned,
+      createdAt: new Date().toISOString(),
+      source: 'user',
+    };
+    this.set({ components: [component, ...this.state.components].slice(0, 100) });
+    this.syncRuntimeRegistries();
+    toast({ title: 'Component saved', body: component.name, tone: 'success' });
+    return component;
+  }
+
+  deleteComponent(id: string): boolean {
+    const exists = this.state.components.some((c) => c.id === id);
+    if (!exists) return false;
+    this.set({ components: this.state.components.filter((c) => c.id !== id) });
+    this.syncRuntimeRegistries();
+    return true;
+  }
+
+  /* ----- Marketplace ----- */
+
+  /** Push the current components and plugin shaders into the render registries. */
+  syncRuntimeRegistries() {
+    try {
+      setRuntimeComponents(this.state.components);
+      registerPluginShaders(this.state.marketplace?.shaders ?? []);
+    } catch (e) {
+      console.warn('Could not update runtime registries', e);
+    }
+  }
+
+  /** Download and cache every catalog. Falls back to the cached copy per source on errors. */
+  async syncMarketplace(force = true): Promise<{ updated: number; errors: string[] }> {
+    const m = this.state.marketplace;
+    const sources = m.sources;
+    const catalogs = { ...m.catalogs };
+    const errors: string[] = [];
+    let updated = 0;
+    for (const source of sources) {
+      const cached = catalogs[source.id];
+      if (!force && cached && Date.now() - cached.fetchedAt < 15 * 60 * 1000) continue;
+      try {
+        const catalog = await fetchCatalog(source.url);
+        catalogs[source.id] = { fetchedAt: Date.now(), catalog };
+        updated++;
+      } catch (e) {
+        errors.push(`${source.name}: ${(e as Error).message}`);
+      }
+    }
+    if (updated > 0 || errors.length > 0) {
+      this.set({ marketplace: { ...this.state.marketplace, catalogs } }, true, false);
+    }
+    if (errors.length > 0 && updated === 0 && sources.length > 0) {
+      const hasCache = sources.some((s) => !!this.state.marketplace.catalogs[s.id]);
+      toast({
+        title: 'Marketplace sync failed',
+        body: hasCache ? `${errors[0]} Showing the cached catalog.` : errors[0],
+        tone: 'warn',
+      });
+    }
+    return { updated, errors };
+  }
+
+  /** Add a third-party source from `owner/repo` or an HTTPS catalog.json URL. */
+  addMarketplaceSource(input: string, name?: string): MarketplaceSource | null {
+    const url = normalizeSourceUrl(input);
+    if (!url) {
+      toast({ title: 'Invalid marketplace address', body: 'Use owner/repo or an https:// link to a catalog.json file.', tone: 'warn' });
+      return null;
+    }
+    const existing = this.state.marketplace.sources.find((s) => s.url === url);
+    if (existing) {
+      toast({ title: 'Source already added', body: existing.name, tone: 'info' });
+      return existing;
+    }
+    const official = url === OFFICIAL_CATALOG_URL;
+    let suggested = '';
+    try {
+      const u = new URL(url);
+      suggested = u.hostname === 'raw.githubusercontent.com' ? u.pathname.replace(/^\/+|\/main\/marketplace\/catalog\.json$/g, '').replace(/\//g, '/') : u.hostname;
+    } catch {
+      suggested = 'Source';
+    }
+    const cleanName = (name || '').replace(/[\u0000-\u001F]/g, '').trim().slice(0, 60) || suggested.slice(0, 60) || 'Marketplace source';
+    const source: MarketplaceSource = {
+      id: official ? 'official' : sourceIdForUrl(url),
+      name: cleanName,
+      url,
+      official,
+      addedAt: new Date().toISOString(),
+    };
+    this.set({ marketplace: { ...this.state.marketplace, sources: [...this.state.marketplace.sources, source] } });
+    return source;
+  }
+
+  removeMarketplaceSource(id: string): boolean {
+    const m = this.state.marketplace;
+    const source = m.sources.find((s) => s.id === id);
+    if (!source) return false;
+    if (source.official) {
+      toast({ title: 'The official source stays', body: 'You can turn off nothing here, but you can add and remove other sources.', tone: 'info' });
+      return false;
+    }
+    const catalogs = { ...m.catalogs };
+    delete catalogs[id];
+    this.set({ marketplace: { ...m, sources: m.sources.filter((s) => s.id !== id), catalogs } });
+    return true;
+  }
+
+  /** Download one catalog item and install its designs, components and shaders locally. */
+  async installMarketplaceItem(sourceId: string, catalogId: string): Promise<{ ok: boolean; error?: string }> {
+    const fail = (error: string) => {
+      toast({ title: 'Install failed', body: error, tone: 'error' });
+      return { ok: false, error };
+    };
+    const source = this.state.marketplace.sources.find((s) => s.id === sourceId);
+    if (!source) return fail('The marketplace source is not in your list.');
+    let cached = this.state.marketplace.catalogs[sourceId];
+    if (!cached || !cached.catalog.items.some((i) => i.id === catalogId)) {
+      await this.syncMarketplace(true);
+      cached = this.state.marketplace.catalogs[sourceId];
+    }
+    const item = cached?.catalog.items.find((i) => i.id === catalogId);
+    if (!item) return fail('The item is not in the catalog. Sync and try again.');
+    let pkg;
+    try {
+      pkg = await fetchPackage(source.url, item);
+    } catch (e) {
+      return fail((e as Error).message || 'Could not download the item.');
+    }
+
+    const now = new Date().toISOString();
+    // Replacing an older install of the same item: drop the old contributions first.
+    const prev = this.state.marketplace.installed.find((it) => it.sourceId === sourceId && it.catalogId === catalogId);
+    let designs = this.state.designs;
+    let components = this.state.components;
+    let shaders = this.state.marketplace.shaders;
+    let installed = this.state.marketplace.installed;
+    if (prev) {
+      const dIds = new Set(prev.designIds);
+      const cIds = new Set(prev.componentIds);
+      const sIds = new Set(prev.shaderIds);
+      designs = designs.filter((d) => !(dIds.has(d.id) && d.origin === 'imported'));
+      components = components.filter((c) => !cIds.has(c.id));
+      shaders = shaders.filter((s) => !sIds.has(s.id));
+      installed = installed.filter((it) => it.installId !== prev.installId);
+    }
+
+    const newDesigns: Design[] = [];
+    const usedIds = new Set(designs.map((d) => d.id));
+    const addDesign = (raw: unknown): string | null => {
+      const res = validateDesign(raw);
+      if (!res.ok || !res.design) return null;
+      const d = res.design;
+      if (usedIds.has(d.id)) d.id = newId('design');
+      usedIds.add(d.id);
+      d.origin = 'imported';
+      d.presetKey = undefined;
+      d.updatedAt = now;
+      d.name = uniqueName(d.name || 'Marketplace Design', [...designs, ...newDesigns]);
+      newDesigns.push(d);
+      return d.id;
+    };
+
+    const designIds: string[] = [];
+    const componentIds: string[] = [];
+    const shaderIds: string[] = [];
+
+    if (pkg.kind === 'design') {
+      const id = addDesign(pkg.design);
+      if (id) designIds.push(id);
+    } else {
+      for (const raw of pkg.designs ?? []) {
+        const id = addDesign(raw);
+        if (id) designIds.push(id);
+      }
+      const usedComp = new Set(components.map((c) => c.id));
+      for (const raw of pkg.components ?? []) {
+        const c = sanitizeComponent(raw, 'plugin', pkg.id);
+        if (!c) continue;
+        c.source = 'plugin';
+        c.pluginId = pkg.id;
+        if (usedComp.has(c.id)) c.id = newId('cmp');
+        usedComp.add(c.id);
+        componentIds.push(c.id);
+        components = [...components, c];
+      }
+      const usedShader = new Set(shaders.map((s) => s.id));
+      for (const s of pkg.shaders ?? []) {
+        if (usedShader.has(s.id)) continue;
+        usedShader.add(s.id);
+        shaderIds.push(s.id);
+        shaders = [...shaders, s];
+      }
+    }
+
+    if (designIds.length + componentIds.length + shaderIds.length === 0) {
+      return fail('This package has no installable content.');
+    }
+
+    const record: InstalledMarketplaceItem = {
+      installId: newId('mkt'),
+      catalogId: pkg.id,
+      sourceId,
+      kind: pkg.kind as MarketplaceKind,
+      name: pkg.name,
+      version: pkg.version,
+      installedAt: now,
+      designIds,
+      componentIds,
+      shaderIds,
+    };
+    this.set({
+      designs: [...designs, ...newDesigns],
+      components,
+      marketplace: { ...this.state.marketplace, installed: [...installed, record], shaders },
+    });
+    this.syncRuntimeRegistries();
+    toast({ title: 'Installed', body: pkg.name, tone: 'success' });
+    return { ok: true };
+  }
+
+  /** Remove an installed item and everything it added. */
+  uninstallMarketplaceItem(installId: string): boolean {
+    const m = this.state.marketplace;
+    const rec = m.installed.find((it) => it.installId === installId);
+    if (!rec) return false;
+    const dIds = new Set(rec.designIds);
+    const cIds = new Set(rec.componentIds);
+    const sIds = new Set(rec.shaderIds);
+    const removedDesignIds = new Set(this.state.designs.filter((d) => dIds.has(d.id) && d.origin === 'imported').map((d) => d.id));
+    const assignments = { ...this.state.settings.monitors.assignments };
+    for (const k of Object.keys(assignments)) if (removedDesignIds.has(assignments[k])) delete assignments[k];
+    this.set({
+      designs: this.state.designs.filter((d) => !removedDesignIds.has(d.id)),
+      components: this.state.components.filter((c) => !cIds.has(c.id)),
+      favorites: this.state.favorites.filter((f) => !removedDesignIds.has(f)),
+      collections: this.state.collections.map((c) => ({ ...c, designIds: c.designIds.filter((x) => !removedDesignIds.has(x)) })),
+      settings: { ...this.state.settings, monitors: { ...this.state.settings.monitors, assignments } },
+      marketplace: { ...m, installed: m.installed.filter((it) => it.installId !== installId), shaders: m.shaders.filter((s) => !sIds.has(s.id)) },
+    });
+    this.syncRuntimeRegistries();
+    toast({ title: 'Uninstalled', body: rec.name, tone: 'info' });
+    return true;
+  }
+
+  /** True when this catalog item is installed from this source. */
+  isMarketplaceItemInstalled(sourceId: string, catalogId: string): boolean {
+    return isItemInstalled(this.state.marketplace, sourceId, catalogId);
   }
 }
 

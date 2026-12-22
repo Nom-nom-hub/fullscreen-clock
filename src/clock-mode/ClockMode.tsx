@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { StageSurface } from '../clock/Stage';
 import { resolveClockTheme, type ClockTheme } from '../clock/palette';
+import { variantCount, variantDurationMs, variantTransition } from '../clock/variants';
 import { Icon } from '../components/ui';
 import type { Design, Settings } from '../schema/types';
 import { utilities, useUtilities } from '../services/timers';
@@ -42,6 +43,27 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
   screenSaverRef.current = screenSaver;
   const utils = useUtilities();
   const nowRef = useRef(Date.now());
+
+  // Variants: when variantMode is 'rotate' the clock cycles through the base design and its variants.
+  const variants = variantCount(design);
+  const [variantIndex, setVariantIndex] = useState(0);
+  useEffect(() => {
+    setVariantIndex(0);
+  }, [design.id, design.variants]);
+  const rotating = design.variantMode === 'rotate' && variants > 1 && !screenSaver;
+  useEffect(() => {
+    if (!rotating) return;
+    const ms = variantDurationMs(design, variantIndex);
+    const id = window.setTimeout(() => setVariantIndex((i) => (i + 1) % variants), ms);
+    return () => window.clearTimeout(id);
+  }, [rotating, variantIndex, variants, design]);
+  const safeIndex = variantIndex < variants ? variantIndex : 0;
+  const transition = variantTransition(design, safeIndex);
+  const transitionStyle = {
+    position: 'absolute',
+    inset: 0,
+    '--transition-duration': `${transition.duration}ms`,
+  } as CSSProperties;
 
   const exit = useCallback(() => {
     if (exiting.current) return;
@@ -163,7 +185,14 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
 
   return (
     <div className={`clock-mode ${idle && fs.cursorHide ? 'is-idle' : ''}`} data-clock-mode>
-      <StageSurface design={design} settings={settings} mode="safe" theme={clockTheme} />
+      <div
+        className="clock-mode-stage"
+        key={`${design.id}:${safeIndex}`}
+        data-transition={transition.type}
+        style={transitionStyle}
+      >
+        <StageSurface design={design} settings={settings} mode="safe" theme={clockTheme} variantIndex={safeIndex} />
+      </div>
       <div className="clock-mode-dim" style={{ opacity: dim }} />
       {settings.performance?.showOnClocks ? <PerfOverlay onClock /> : null}
       {screenSaver && settings.screensaver?.enabled ? <ScreensaverOverlay settings={settings} design={design} onExit={() => wake()} /> : null}
