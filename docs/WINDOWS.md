@@ -52,6 +52,13 @@ The desktop shell enforces a Content Security Policy (`app.security.csp` in `src
 - On resume the shell sends the `system-resume` event to every window and calls `refresh_clock_windows` so clock windows go back to fullscreen on their display.
 - The frontend also listens to `visibilitychange`, window focus and `pageshow`, and resyncs the clock and timers when the wall clock jumps.
 
+## Hour cycle and older designs
+
+- From version 1.3.2 the stock presets and the marketplace designs store `hourCycle: "inherit"` on each clock element. Digital Clock, Flip Clock and World Clock elements then follow Settings → Time → Hour cycle, so a change there applies to every design that uses the default.
+- Designs that you already had before 1.3.2 keep their own stored switch. Old designs that were saved with only `format: "12h"` or `format: "24h"` are migrated to that explicit value (not "App"), and designs you copied or imported with an explicit 24h or 12h value keep it. This is on purpose: an existing design does not change its look after the update.
+- To make an element follow the app setting again: open the design in Studio, select the Digital Clock, Flip Clock or World Clock element on the canvas (or in Layers), open Inspector → Time → Hour cycle, and choose **App**. The options are App, 24h and 12h. Save the design. Clock Mode and the installed Windows app then use the Settings → Time → Hour cycle value for that element.
+- The same "Hour cycle" control is available for the Digital Clock and Flip Clock element types and for the World Clock element.
+
 ## Build requirements (Windows 10/11, x64)
 
 1. Windows 10 (1903+) or Windows 11.

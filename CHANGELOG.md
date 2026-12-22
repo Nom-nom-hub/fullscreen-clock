@@ -4,6 +4,21 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.3.2 — 2026-12-22
+
+### Fixed
+
+- **Marketplace palette colours.** In five themed families (studio, oled, retro, ambient, minimalist-white) the four palettes fern, lagoon, indigo and rose produced the same colours. Each of the 20 submission JSONs now has visible, legible colours per palette. The Retro bottom line got dark ink for contrast over the orange glow, and the Ambient halo got a higher opacity. Description grammar in 12 submissions ("in a indigo" → "in an indigo") was corrected and the catalog was rebuilt.
+- **Hour cycle follows the app setting.** Stock designs and marketplace designs now store `hourCycle: "inherit"`, so they follow Settings > Time > Hour cycle. Before, many designs kept a fixed 24-hour or 12-hour switch. Digital Clock, Flip Clock and World Clock elements can still override the setting per element in Studio → Inspector → Time → Hour cycle (App / 24h / 12h).
+
+### Improved
+
+- **Stacked elements on the Studio canvas.** When elements overlap, Alt+click cycles through every element under the pointer, topmost first with wrap. A second click on the same spot does the same. A press-and-drag moves the selected element and does not cycle. A plain click on a single element is unchanged. New helper `src/editor/stackPick.ts`, wired in `src/editor/Canvas.tsx`, with `tests/stack-pick.test.ts`.
+
+### Notes
+
+- Designs copied before 1.3.2 keep their stored hour-cycle switch. See `docs/WINDOWS.md`, section "Hour cycle and older designs", for how to set an element back to "App".
+
 ## 1.3.1 — 2026-12-22
 
 ### Fixed
