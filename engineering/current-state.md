@@ -1,14 +1,14 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.4 release
+Updated: 2026-12-22 (UTC), cycle 1.3.5 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.4**. Release workflow run `51163032556` on `windows-latest` completed with success and published tag `v1.3.4` (commit `fc48bd1`), marked latest, not draft, not pre-release. The run executed `cargo test`: 3 Rust tests passed.
-- Release assets: `Fullscreen.Clock_1.3.4_x64-setup.exe` (2,752,876 bytes), its `.sig`, `Fullscreen.Clock_1.3.4_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
-- Checked after publish: `releases/latest` → `v1.3.4` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.4"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,592,192 bytes); release page HTTP 200.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `96149dc`), live page shows "New in 1.3.4" and version 1.3.4.
-- Previous version: v1.3.3 (run `51159364921`, tag `3a2da4e`).
+- Latest published version: **v1.3.5**. Release workflow run `51166543591` on `windows-latest` completed with success and published tag `v1.3.5` (commit `e314f34`), marked latest, not draft, not pre-release. The `Run Rust tests` step passed before the build.
+- Release assets: `Fullscreen.Clock_1.3.5_x64-setup.exe` (2,752,913 bytes), its `.sig`, `Fullscreen.Clock_1.3.5_x64_en-US.msi` (3,596,288 bytes), its `.sig`, and `latest.json`.
+- Checked after publish: `releases/latest` → `v1.3.5` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.5"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,596,288 bytes); release page HTTP 200.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `8339624`), live page shows "New in 1.3.5" and version 1.3.5.
+- Previous version: v1.3.4 (run `51163032556`, tag `fc48bd1`).
 - Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
 - Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
 - Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
@@ -17,7 +17,7 @@ Updated: 2026-12-22 (UTC), cycle 1.3.4 release
 - Previous version: v1.3.1.
 - Browser checks ran in Chromium on a local production build (`npm run build`, `dist` served locally by `vite preview`), not on a hosted copy.
 
-## Quality gates (last run this cycle)
+## Quality gates (1.3.4)
 
 | Check | Result |
 | --- | --- |
@@ -41,6 +41,28 @@ Updated: 2026-12-22 (UTC), cycle 1.3.4 release
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
 | README top badge | GitHub Pages website badge kept; tests badge 290 |
+
+## Quality gates (last run this cycle)
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | pass |
+| `npx vitest run` | 29 files, 296 tests pass |
+| `npm run build` | pass |
+| Rust `cargo test --lib` (Release CI) | `Run Rust tests` step succeeded |
+| `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
+| `node marketplace/scripts/selftest.mjs` | pass |
+| Repo-wide search for internal host names | no matches |
+| README top badge | GitHub Pages website badge kept; tests badge 296 |
+
+## 1.3.5 changes
+
+- **PR #7 (`9a3c84a`, merged 20:44 UTC on 2026-12-22, after the 1.3.4 tag)**: duplicate cleanup. New `src/services/dedupe.ts` (`designFingerprint`, `baseNameKey`, `dedupeDesigns`, `applyDesignRemap`) and store wiring in `src/store/appStore.ts`; three new tests in `tests/marketplace.test.ts`.
+- **File-by-file check on main before starting**: all present — `src-tauri/src/db.rs` had `state_extra`, `PRAGMA user_version = 2` and its three Rust tests; `src-tauri/src/commands/windows.rs` had `open_in_studio` (registered in `src-tauri/src/lib.rs`); `src/services/dedupe.ts` existed; `src/store/appStore.ts` imported and used `dedupeDesigns` and `applyDesignRemap`. No file needed a restore. The local working copy was behind main by PR #7 only; the three files PR #7 touched were taken from `9a3c84a` and matched main by SHA-1.
+- **Duplicate cleanup**: on load, copies with the same base name (trailing number removed, lower case) and identical content fingerprint (all fields except id, name, createdAt, updatedAt, origin, presetKey) are merged. The kept copy is the one a marketplace install record points at, then a copy without a number suffix, then the oldest. Favorites, collections, default design, monitor assignments and install records are remapped to it. On install, an identical existing copy is adopted and its name restored.
+- **Guard test** `tests/merged-code-guard.test.ts`: fails when `src/services/dedupe.ts`, its store wiring, the `state_extra` schema or the Rust tests are missing. Verified red/green by removing and restoring `src/services/dedupe.ts`. Docs and records in this cycle were pushed as an explicit file list, never as a whole-tree archive.
+- **Browser check** (local production build, Chromium, 1600×900, synthetic old state): two identical copies (`Aurora Bokeh` = `design-market-a`, `Aurora Bokeh 2` = `design-market-b`), install record pointing at the first, favorite + collection + default design + monitor assignment on the duplicate. After reload: Library Favorites view showed one card `Aurora Bokeh` with the favorite star active, no `Aurora Bokeh 2`; saved state had one design `design-market-a`, favorites `["design-market-a"]`, monitor assignment `{"0": "design-market-a"}`, default design `design-market-a`, collection `["design-market-a"]`, install record `["design-market-a"]`. Screenshot `docs/screenshots/rel135-dedupe-library.jpg`.
+- Version 1.3.5 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.5 section; landing site "New in 1.3.5"; `docs/WINDOWS.md` section "Duplicate cleanup on load (1.3.5)" and checklist item 13; README and engineering records.
 
 ## 1.3.4 changes
 

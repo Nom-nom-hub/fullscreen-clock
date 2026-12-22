@@ -1,5 +1,20 @@
 # Daily log
 
+## 2026-12-22 — cycle 1.3.5 (ship PR #7 duplicate cleanup)
+
+All times UTC.
+
+- File-by-file check of `main` before touching anything, all present: `src-tauri/src/db.rs` has the `state_extra` table, `PRAGMA user_version = 2` and its three Rust tests (`whole_state_keeps_marketplace_and_other_extras`, `migration_adds_state_extra_to_an_existing_v1_database`, `migration_from_1_3_3_database_keeps_marketplace_record_across_restart`); `src-tauri/src/commands/windows.rs` has `open_in_studio` (registered in `src-tauri/src/lib.rs`); `src/services/dedupe.ts` exists; `src/store/appStore.ts` imports and uses `dedupeDesigns` and `applyDesignRemap`. Nothing needed restoring. PR #7 merged as `9a3c84a` at 20:44 UTC (20:44:02Z), after the 1.3.4 tag. The local copy lagged main by PR #7 only; its three touched files were fetched from `9a3c84a` and matched main by SHA-1.
+- Read PR #7: `src/services/dedupe.ts` (new), `src/store/appStore.ts` (load-time dedupe + remap, adopt-on-install), `tests/marketplace.test.ts` (three new tests). No production code changes this cycle.
+- Added guard test `tests/merged-code-guard.test.ts` (3 tests): checks `dedupe.ts` exists and exports the four functions, the store imports and calls them, `db.rs` keeps `state_extra`, `PRAGMA user_version = 2` and the three Rust tests, `windows.rs`/`lib.rs` keep `open_in_studio`, and `release.yml` runs `cargo test` before the build. Removed `src/services/dedupe.ts`, ran the guard test: exit 1 with "src/services/dedupe.ts is missing". Restored the file: 3 passed. Full suite: 29 files, 296 tests pass.
+- Version 1.3.5 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.5 section; `docs/WINDOWS.md` got "Duplicate cleanup on load (1.3.5)" and checklist item 13.
+- Pushed only the changed files (explicit list: guard test, three version files, CHANGELOG, docs/WINDOWS.md, screenshot) through a temporary workflow whose tar had those 7 paths only (commit `5392ea6`, temp workflow removed in `e314f34`). No source file from an old local tree was uploaded.
+- Browser check, local production build, Chromium 1600×900. Synthetic old state (`fsc.state.v1`): `design-market-a` "Aurora Bokeh", `design-market-b` "Aurora Bokeh 2" (identical content), marketplace install record `aurora-bokeh` → `["design-market-a"]`, favorite `["design-market-b"]`, collection `["design-market-b"]`, default design and monitor assignment `"0"` on `design-market-b`. After reload: Library Favorites view showed 1 card "Aurora Bokeh", favorite star active, no "Aurora Bokeh 2"; saved state showed designs only `design-market-a` "Aurora Bokeh", favorites `["design-market-a"]`, assignment `{"0":"design-market-a"}`, default `design-market-a`, collection and install record `["design-market-a"]`. Screenshot `docs/screenshots/rel135-dedupe-library.jpg`.
+- Dispatched `release.yml` on `main` (run `51166543591`); completed with success, `Run Rust tests` succeeded, `Build app and installers` succeeded, `Publish release` succeeded. Release `v1.3.5` at commit `e314f34`, latest, not draft, not pre-release; installer 2,752,913 bytes, MSI 3,596,288 bytes, both `.sig`, `latest.json`. Verified `latest.json` version 1.3.5, installer HTTP 206, MSI HTTP 200, release page HTTP 200, tag `v1.3.5`.
+- Landing site: `gh-pages` commit `8339624`, "New in 1.3.5" section with two cards (duplicates merge into one; reinstall reuses existing copy), nav link, hero/feature/download version text. Live page checked. Temporary workflow created (`10ebf5d`) and removed (`e6ff5af`).
+- README and engineering records updated. Checks: `tsc --noEmit` pass; 29 files / 296 tests pass; `npm run build` pass; Rust tests step passed in Release CI; validator 53 valid; self-test pass; host-name scan clean; README website badge kept, tests badge 296.
+- Not done: nothing ran on a real Windows PC.
+
 ## 2026-12-22 — cycle 1.3.4 (ship merged PR #5 and PR #6)
 
 All times UTC.

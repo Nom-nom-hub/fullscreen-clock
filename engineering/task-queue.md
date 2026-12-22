@@ -1,8 +1,28 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle 1.3.4
+Updated: 2026-12-22 (UTC), cycle 1.3.5
 
-## Done in this cycle (1.3.4)
+## Done in this cycle (1.3.5)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Confirmed on main, file by file, that PR #5/#6 code and PR #7 (`9a3c84a`) are present | check | all present: `db.rs` (`state_extra`, `user_version = 2`, 3 Rust tests), `windows.rs` (`open_in_studio`), `services/dedupe.ts`, store uses `dedupeDesigns` and `applyDesignRemap`; no restore needed |
+| 2 | Guard test against old snapshots removing merged code | test | `tests/merged-code-guard.test.ts`; fails with `dedupe.ts` removed, passes restored; 296 tests pass |
+| 3 | Browser check of duplicate cleanup on a synthetic old state | verification | Library Favorites view: 1 card "Aurora Bokeh", favorite star active; saved state: one design, favorite and monitor assignment `"0"` on `design-market-a`; screenshot `rel135-dedupe-library.jpg` |
+| 4 | Push docs and records file by file | process | explicit 7-path tar (guard test, 3 version files, CHANGELOG, WINDOWS.md, screenshot), no whole-tree archive |
+| 5 | Cut 1.3.5, verify latest/latest.json/installer | release | tag `v1.3.5` at `e314f34`, run `51166543591` success, installer 2,752,913 bytes HTTP 206, MSI HTTP 200, `latest.json` 1.3.5 |
+| 6 | Landing "New in 1.3.5", CHANGELOG, WINDOWS.md, README, engineering records | docs | `gh-pages` commit `8339624`; live page checked |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.3.5 installer | Duplicate cleanup is verified by unit tests and a synthetic browser state, not by an installed app updating a real older library. | Install 1.3.5 over 1.3.4 on a PC with an old library that has "Name" and "Name 2" copies; check Library shows one, favorite/monitor assignment are kept, reinstall keeps one; also check the 1.3.4 checklist items. |
+| 2 | Add the frontend tests to the Release workflow or a CI workflow | The guard test only protects the tree when tests are run; the Release workflow currently runs only Rust tests. | Add `npm test` before the build in `release.yml` (or a pull_request workflow) and confirm it passes on Windows. |
+| 3 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 4 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
+
+## Done in cycle 1.3.4
 
 | # | Task | Type | Status |
 | --- | --- | --- | --- |

@@ -1,6 +1,64 @@
 # Quality report
 
+## Cycle 1.3.5 — release verification (2026-12-22 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.5, GitHub Pages landing site, local production build (Chromium).
+
+### File-by-file check on main before work
+
+| Item | Found |
+| --- | --- |
+| `src-tauri/src/db.rs` | `CREATE TABLE IF NOT EXISTS state_extra`, `PRAGMA user_version = 2`, three Rust tests present |
+| `src-tauri/src/commands/windows.rs` | `pub fn open_in_studio`, registered in `src-tauri/src/lib.rs` |
+| `src/services/dedupe.ts` | exists, exports `designFingerprint`, `baseNameKey`, `dedupeDesigns`, `applyDesignRemap` |
+| `src/store/appStore.ts` | imports and uses `dedupeDesigns` and `applyDesignRemap` |
+
+Nothing needed restoring. PR #7 is `9a3c84a`.
+
+### Release 1.3.5
+
+| Check | Result |
+| --- | --- |
+| Version | 1.3.5 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.5 section |
+| Tag | `v1.3.5` at commit `e314f34` |
+| Release workflow | Run `51166543591` on `windows-latest` completed with success; `Run Rust tests`, `Build app and installers` and `Publish release` succeeded |
+| Latest | `releases/latest` → `v1.3.5`, not draft, not pre-release |
+| Assets | Installer 2,752,913 bytes + `.sig`, MSI 3,596,288 bytes + `.sig`, `latest.json` |
+| `latest.json` | names version 1.3.5; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200 |
+
+### Duplicate cleanup check
+
+Synthetic old state in `fsc.state.v1`: two identical copies of a marketplace design — `design-market-a` "Aurora Bokeh" and `design-market-b` "Aurora Bokeh 2" — with the marketplace install record `aurora-bokeh` pointing at `design-market-a`, and a favorite, collection entry, default design and monitor assignment `"0"` on `design-market-b`.
+
+After reload in the local production build (Chromium, 1600×900):
+
+| Item | Before reload | After reload |
+| --- | --- | --- |
+| Library imported designs | two copies | one: `design-market-a` "Aurora Bokeh" |
+| Favorites view | — | 1 card "Aurora Bokeh", favorite star active, no "Aurora Bokeh 2" |
+| `favorites` | `["design-market-b"]` | `["design-market-a"]` |
+| `settings.monitors.assignments` | `{"0":"design-market-b"}` | `{"0":"design-market-a"}` |
+| `settings.defaultDesignId` | `design-market-b` | `design-market-a` |
+| collection `designIds` | `["design-market-b"]` | `["design-market-a"]` |
+| install record `designIds` | `["design-market-a"]` | `["design-market-a"]` |
+
+Screenshot `docs/screenshots/rel135-dedupe-library.jpg`. Unit tests in `tests/marketplace.test.ts` cover load-time merge/remap, adopt-on-install, and leaving different designs with the same base name alone.
+
+### Guard test
+
+`tests/merged-code-guard.test.ts`: 3 tests. With `src/services/dedupe.ts` removed, the suite failed (`src/services/dedupe.ts is missing`); with the file restored, 3 passed. Also checks the store wiring, `state_extra` schema, `PRAGMA user_version = 2`, the three Rust test names, `open_in_studio`, and that `release.yml` runs `cargo test` before the build.
+
+### Docs and site
+
+- Landing site `gh-pages` commit `8339624`: "New in 1.3.5" section with two cards (duplicate designs merge into one; reinstalling reuses the existing copy), nav link, version 1.3.5 in hero, feature and download copy. Live page checked.
+- `CHANGELOG.md`: 1.3.5 section. `docs/WINDOWS.md`: "Duplicate cleanup on load (1.3.5)" and checklist item 13. README: 1.3.5 verification bullet, tests badge 296, website badge kept. Engineering records updated. Docs and records pushed as an explicit file list, never a whole-tree archive.
+
+Checks: `tsc --noEmit` pass, `vitest run` 29 files / 296 tests pass, `npm run build` pass, Rust tests step passed (CI), marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+
+Not verified (Windows PC only): installed 1.3.5 app updating a real older library with duplicate copies; migration of a real 1.3.3 install; `open_in_studio` across real clock windows; updater receiving 1.3.5; tray, shortcuts, native clock windows, multi-monitor, sleep/resume; real microphone input.
+
 ## Cycle 1.3.4 — release verification (2026-12-22 UTC)
+
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.4, GitHub Pages landing site, local production build (Chromium).
 
