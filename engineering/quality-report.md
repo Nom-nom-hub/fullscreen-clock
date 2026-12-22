@@ -1,6 +1,48 @@
 # Quality report
 
+## Cycle 1.3.4 — release verification (2026-12-22 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.4, GitHub Pages landing site, local production build (Chromium).
+
+### Release 1.3.4
+
+| Check | Result |
+| --- | --- |
+| Version | 1.3.4 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.4 section |
+| Tag | `v1.3.4` at commit `fc48bd1` |
+| Release workflow | Run `51163032556` on `windows-latest` completed with success; `Run Rust tests` step succeeded before the build |
+| Latest | `releases/latest` → `v1.3.4`, not draft, not pre-release |
+| Assets | Installer 2,752,876 bytes + `.sig`, MSI 3,592,192 bytes + `.sig`, `latest.json` |
+| `latest.json` | names version 1.3.4; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200 |
+
+### Fix 1: state survives restart and update (PR #5)
+
+- Restored exact files from `a2f98a6` / `06e52cb` after finding that the 1.3.3 docs push had reverted them on `main`.
+- `cargo test` in Release CI: 3 passed, 0 failed (from the run log):
+  - `whole_state_keeps_marketplace_and_other_extras ... ok`
+  - `migration_from_1_3_3_database_keeps_marketplace_record_across_restart ... ok` (added this cycle; full 1.3.3 schema → open migrates to user_version 2 → save with marketplace install record → close → reopen → load)
+  - `migration_adds_state_extra_to_an_existing_v1_database ... ok`
+- No local Rust toolchain was available on the Linux VM; the tests ran on the Windows runner in CI.
+
+### Fix 2: Edit in Studio (PR #6)
+
+- Rust side compiles: the Release workflow built and published `v1.3.4`.
+- Browser checks (local production build, Chromium, 1600×900):
+  - Library → Present (Minimal): clock mode with `document.fullscreenElement` true. Click Edit in Studio: fullscreen false, clock closed, active nav "Design Studio", Studio root present, design name field "Minimal", Library not shown.
+  - Studio → Go fullscreen (Minimal): fullscreen true. Click Edit in Studio: fullscreen false, clock closed, active nav "Design Studio", Studio root present, name "Minimal", Library not shown.
+- Screenshots `docs/screenshots/rel134-edit-from-library.jpg`, `docs/screenshots/rel134-edit-from-studio.jpg`.
+
+### Docs and site
+
+- Landing site `gh-pages` commit `96149dc`: "New in 1.3.4" section with two cards, nav link, version 1.3.4 in hero, feature and download copy.
+- `CHANGELOG.md`: 1.3.4 section. `docs/WINDOWS.md`: "Saved state and Edit in Studio", `open_in_studio`, `open-design`, checklist items 11 and 12. README: 1.3.4 verification bullet, tests badge 290, website badge kept. Engineering records updated.
+
+Checks: `tsc --noEmit` pass, `vitest run` 28 files / 290 tests pass, `npm run build` pass, Rust tests 3 pass (CI), marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+
+Not verified (Windows PC only): installed 1.3.4 app, migration of a real 1.3.3 install, `open_in_studio` across real clock windows, updater receiving 1.3.4, tray, shortcuts, native clock windows, multi-monitor, sleep/resume; real microphone input.
+
 ## Cycle 1.3.3 — release verification (2026-12-22 UTC)
+
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.3, GitHub Pages landing site, local production build (Chromium) at 1600×900 and 1366×700 using designs installed from the live catalog.
 

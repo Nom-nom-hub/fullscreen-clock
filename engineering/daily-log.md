@@ -1,5 +1,22 @@
 # Daily log
 
+## 2026-12-22 — cycle 1.3.4 (ship merged PR #5 and PR #6)
+
+All times UTC.
+
+- Start of cycle: found that the 1.3.3 docs push (`53f6a0e`, bootstrap tar of the local tree) had overwritten the files from `a2f98a6` (PR #5) and `06e52cb` (PR #6) on `main`, so `main` no longer had `state_extra` or `open_in_studio`. Restored the exact file contents from commit `06e52cb` without rewriting them: `src-tauri/src/db.rs`, `src-tauri/src/commands/windows.rs`, `src-tauri/src/lib.rs`, `src/app/App.tsx`, `src/clock-mode/ClockMode.tsx`, `src/services/desktop.ts`. Verified all six contain the PR changes before shipping.
+- Added verification, no production code changes: one Rust test `migration_from_1_3_3_database_keeps_marketplace_record_across_restart` in `src-tauri/src/db.rs` builds the full 1.3.3 schema (all v1 tables, `user_version = 1`), opens it, checks it migrates to version 2 with rows intact, saves a state with a marketplace install record, closes, reopens and loads it back. Added a "Run Rust tests" step (`cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture`) to `.github/workflows/release.yml`.
+- Version bumped to 1.3.4 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.4 section; `docs/WINDOWS.md` gained "Saved state and Edit in Studio", `open_in_studio` in the command list, `open-design` in the event list, and Windows checklist items 11 and 12.
+- Pushed code, tests, docs and screenshots through a temporary bootstrap workflow (commit `e96f5e2`, bootstrap removed in `fc48bd1`). Dispatched `release.yml` on `main` (run `51163032556`); completed with success. Log check: `Run Rust tests` succeeded — 3 tests passed, 0 failed:
+  - `db::tests::whole_state_keeps_marketplace_and_other_extras ... ok`
+  - `db::tests::migration_from_1_3_3_database_keeps_marketplace_record_across_restart ... ok`
+  - `db::tests::migration_adds_state_extra_to_an_existing_v1_database ... ok`
+- Release `v1.3.4` at commit `fc48bd1`, marked latest, not draft, not pre-release; assets installer 2,752,876 bytes, MSI 3,592,192 bytes, both `.sig`, `latest.json`. Verified: `releases/latest` → `v1.3.4`; `latest.json` reports version 1.3.4; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200.
+- Browser checks on the local production build (Chromium, `vite preview`): Library → Present → Edit in Studio: fullscreen true in clock, after click fullscreen false, clock closed, active nav "Design Studio", Studio design name field "Minimal", not Library. Studio → Go fullscreen → Edit in Studio: same result, Studio with "Minimal", not Library. Screenshots `docs/screenshots/rel134-edit-from-library.jpg`, `docs/screenshots/rel134-edit-from-studio.jpg`.
+- Landing site: temporary workflow pushed `gh-pages` commit `96149dc` with "New in 1.3.4" section (two cards: installs and parts survive restarts; Edit in Studio opens that design), nav link and version 1.3.4 in hero, feature and download copy; live page checked; temporary workflow removed (`75ad3b8`).
+- README and engineering records updated. Checks: `tsc --noEmit` pass; 28 files / 290 tests pass; `npm run build` pass; Rust tests 3 passed in Release CI; validator 53 valid; self-test pass; repo-wide host-name scan clean; README website badge kept, tests badge 290.
+- Not done: nothing was run on a real Windows PC.
+
 ## 2026-12-22 — cycle 1.3.3 (owner decisions + release)
 
 All times UTC.

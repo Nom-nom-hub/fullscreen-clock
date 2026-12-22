@@ -1,14 +1,14 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.3 release
+Updated: 2026-12-22 (UTC), cycle 1.3.4 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.3**. Release workflow run `51159364921` on `windows-latest` completed with success and published tag `v1.3.3` (commit `3a2da4e`), marked latest, not draft, not pre-release.
-- Release assets: `Fullscreen.Clock_1.3.3_x64-setup.exe` (2,750,356 bytes), its `.sig`, `Fullscreen.Clock_1.3.3_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
-- Checked after publish: `releases/latest` → `v1.3.3` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 302 to asset, `"version": "1.3.3"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,592,192 bytes); release page HTTP 200.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `608a2cc`), live page shows "New in 1.3.3" and version 1.3.3.
-- Previous version: v1.3.2.
+- Latest published version: **v1.3.4**. Release workflow run `51163032556` on `windows-latest` completed with success and published tag `v1.3.4` (commit `fc48bd1`), marked latest, not draft, not pre-release. The run executed `cargo test`: 3 Rust tests passed.
+- Release assets: `Fullscreen.Clock_1.3.4_x64-setup.exe` (2,752,876 bytes), its `.sig`, `Fullscreen.Clock_1.3.4_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
+- Checked after publish: `releases/latest` → `v1.3.4` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.4"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,592,192 bytes); release page HTTP 200.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `96149dc`), live page shows "New in 1.3.4" and version 1.3.4.
+- Previous version: v1.3.3 (run `51159364921`, tag `3a2da4e`).
 - Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
 - Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
 - Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
@@ -28,6 +28,27 @@ Updated: 2026-12-22 (UTC), cycle 1.3.3 release
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
 | README top badge | GitHub Pages website badge kept; tests badge 290 |
+
+## Quality gates (1.3.3)
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | pass |
+| `npx vitest run` | 28 files, 290 tests pass |
+| `npm run build` | pass |
+| Rust `cargo test --lib` (Release CI) | 3 tests pass |
+| `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
+| `node marketplace/scripts/selftest.mjs` | pass |
+| Repo-wide search for internal host names | no matches |
+| README top badge | GitHub Pages website badge kept; tests badge 290 |
+
+## 1.3.4 changes
+
+- **State persistence (PR #5, `a2f98a6`)**: desktop `save_state` / `load_state` keep every top-level state key not stored in its own table (marketplace installs and sources, plugin shaders, reusable components, version history, backup timestamp) in a new `state_extra` table (schema version 2). A 1.3.3 (v1) database migrates on open.
+- **Edit in Studio (PR #6, `06e52cb`)**: clock window button calls `open_in_studio`; the shell raises the main window and emits `open-design` with the design id; the main window opens that design in Design Studio. Browser path marks the clock as leaving on purpose before leaving fullscreen so the view does not flip back.
+- **Important**: at the start of this cycle, the 1.3.3 docs commit (`53f6a0e`, bootstrap tar of the local tree) had overwritten the files from PR #5 and #6 on `main`, so `main` no longer contained them. The exact file contents at `06e52cb` were restored (not rewritten): `src-tauri/src/db.rs`, `src-tauri/src/commands/windows.rs`, `src-tauri/src/lib.rs`, `src/app/App.tsx`, `src/clock-mode/ClockMode.tsx`, `src/services/desktop.ts`. One Rust test was added (migration from a full 1.3.3 database with a marketplace install record, close, reopen, load) and the Release workflow now runs `cargo test --manifest-path src-tauri/Cargo.toml --lib`.
+- Version 1.3.4 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG section; landing site "New in 1.3.4"; `docs/WINDOWS.md` section "Saved state and Edit in Studio"; README and engineering records.
+- Browser checks (local production build, Chromium): Library → Present → Edit in Studio and Studio → Go fullscreen → Edit in Studio both land in Design Studio with the same design (Minimal), not in Library. Screenshots `docs/screenshots/rel134-edit-from-library.jpg`, `docs/screenshots/rel134-edit-from-studio.jpg`.
 
 ## 1.3.3 changes
 

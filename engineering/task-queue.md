@@ -1,8 +1,27 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle 1.3.3
+Updated: 2026-12-22 (UTC), cycle 1.3.4
 
-## Done in this cycle (1.3.3)
+## Done in this cycle (1.3.4)
+
+| # | Task | Type | Status |
+| --- | --- | --- | --- |
+| 1 | Restore PR #5 (`a2f98a6`) and PR #6 (`06e52cb`) on `main` from the exact `06e52cb` files after the 1.3.3 docs push reverted them | fix | done; 6 files restored, not rewritten |
+| 2 | Rust tests for `state_extra` and 1.3.3 migration run in CI | verification | done; `Run Rust tests` step added to Release workflow, 3 tests passed in run `51163032556` |
+| 3 | Browser check: Library → Present → Edit in Studio and Studio → Present → Edit in Studio land in Studio with the same design | verification | done; screenshots `rel134-edit-from-library.jpg`, `rel134-edit-from-studio.jpg` |
+| 4 | Bump to 1.3.4, cut release, verify latest/latest.json/installer | release | done; tag `v1.3.4` at `fc48bd1`, latest, installer 206, MSI 200, latest.json 1.3.4 |
+| 5 | Landing site "New in 1.3.4", CHANGELOG, WINDOWS.md, README, engineering records | docs | done; `gh-pages` commit `96149dc` |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.3.4 installer | The desktop fixes are covered by Rust tests and the browser path, not by an installed app. | Install 1.3.4 over 1.3.3 (expect SmartScreen warning); install a marketplace design and relaunch to confirm the install record stays; press Edit in Studio from a clock window; check for updates. |
+| 2 | Keep PR files out of future bulk docs pushes | The 1.3.3 bootstrap tar overwrote PR #5 and #6 on `main`; that forced this cycle. | Push docs through file-level commits or tar only the changed docs files, never the full tree, and check `git diff --stat` against `main` before pushing. |
+| 3 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 4 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
+
+## Done in cycle 1.3.3
 
 | # | Task | Type | Status |
 | --- | --- | --- | --- |
