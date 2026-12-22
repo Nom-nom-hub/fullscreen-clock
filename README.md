@@ -4,7 +4,7 @@
 
 **Turn any screen into a fully customizable clock.**
 
-[![Live web app](https://img.shields.io/badge/live%20web%20app-open%20in%20browser-E8A05A?style=flat-square&logo=cloudflare&logoColor=white)](https://fullscreen-clock-uanaoy.freebuff.site)
+[![Website](https://img.shields.io/badge/website-fullscreen--clock-E8A05A?style=flat-square&logo=github&logoColor=white)](https://nom-nom-hub.github.io/fullscreen-clock/)
 [![Latest release](https://img.shields.io/github/v/release/Nom-nom-hub/fullscreen-clock?style=flat-square&label=release&color=E8A05A)](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest)
 [![Release build](https://img.shields.io/github/actions/workflow/status/Nom-nom-hub/fullscreen-clock/release.yml?style=flat-square&label=release%20build)](https://github.com/Nom-nom-hub/fullscreen-clock/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows11&logoColor=white)](#download)
