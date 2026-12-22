@@ -19,6 +19,7 @@ import {
 import { editorStore, useEditor } from '../store/editorStore';
 import { listShaders } from '../clock/shaderRegistry';
 import { sanitizeShaderGlsl } from '../services/shaderCode';
+import { applyAccentChange } from './accent';
 import type { Design, DesignElement, DesignVariant, TransitionType } from '../schema/types';
 import { FONT_OPTIONS, FONT_STACKS } from '../schema/types';
 import { defaultGradient, newId } from '../schema/defaults';
@@ -352,7 +353,11 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
           <Field label="Entrance / loop">
             <Select
               value={el.animation.type}
-              onChange={(v) => setRoot({ animation: { ...el.animation, type: v as DesignElement['animation']['type'] } }, 'anim-type')}
+              onChange={(v) => {
+                const type = v as DesignElement['animation']['type'];
+                const looping = type === 'rotate' || type === 'pulse' || type === 'float' || type === 'breathe';
+                setRoot({ animation: { ...el.animation, type, loop: looping ? true : el.animation.loop } }, 'anim-type');
+              }}
               options={[
                 { value: 'none', label: 'None' },
                 { value: 'fade', label: 'Fade in' },
@@ -535,8 +540,8 @@ function DesignInspector({ design }: { design: Design }) {
               ariaLabel="Canvas size"
             />
           </Field>
-          <Field label="Accent color" hint="Used for app chrome around this design.">
-            <ColorField value={design.theme.accent} onChange={(v) => editorStore.update((d) => ({ ...d, theme: { accent: normalizeHex(v) ?? d.theme.accent } }), { coalesceKey: 'accent' })} label="Accent color" /></Field>
+          <Field label="Accent color" hint="Tints the design's accent colors: text, glow, outlines and highlights.">
+            <ColorField value={design.theme.accent} onChange={(v) => editorStore.update((d) => applyAccentChange(d, d.theme.accent, normalizeHex(v) ?? d.theme.accent), { coalesceKey: 'accent' })} label="Accent color" /></Field>
         </Section>
 
         <Section title="Background" icon="image">

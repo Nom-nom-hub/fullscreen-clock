@@ -246,6 +246,11 @@
 .fsc-el[data-anim="breathe"] { animation: fsc-breathe var(--anim-dur) var(--anim-ease) var(--anim-delay) both; }
 
 .fsc-el[data-loop="true"] { animation-iteration-count: infinite; animation-direction: normal; }
+/* These four are meant to keep moving: pulse, float, breathe and rotate loop forever. */
+.fsc-el[data-anim="rotate"],
+.fsc-el[data-anim="pulse"],
+.fsc-el[data-anim="float"],
+.fsc-el[data-anim="breathe"] { animation-iteration-count: infinite; animation-direction: normal; }
 .fsc-el[data-loop="true"][data-anim="fade"],
 .fsc-el[data-loop="true"][data-anim="slide"],
 .fsc-el[data-loop="true"][data-anim="scale"] { animation-direction: alternate; }

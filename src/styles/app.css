@@ -1186,6 +1186,8 @@ button {
   min-height: 0;
   overflow-y: auto;
   padding: 2rem 2.4rem 3rem;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
 }
 .page-narrow {
   max-width: 62rem;
@@ -1272,6 +1274,13 @@ button {
   margin: 0 0.25rem;
 }
 
+.page.is-scrolling .design-card {
+  pointer-events: none;
+}
+.page.is-scrolling .design-card:hover {
+  transform: none;
+  box-shadow: none;
+}
 .design-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
@@ -1405,13 +1414,18 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
+  row-gap: 0.35rem;
+  flex-wrap: wrap;
+  min-width: 0;
   margin-top: 0.6rem;
   padding-top: 0.6rem;
   border-top: 1px solid var(--line);
 }
 .design-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.05rem;
+  min-width: 0;
 }
 .design-card-actions .btn {
   width: 1.85rem;
@@ -1427,6 +1441,8 @@ button {
   gap: 0.3rem;
   color: var(--text-3);
   font-size: 0.7rem;
+  min-width: 0;
+  margin-left: auto;
 }
 .monitor-pick select {
   height: 1.7rem;
@@ -1436,7 +1452,8 @@ button {
   color: var(--text-2);
   font-size: 0.69rem;
   padding: 0 0.35rem;
-  max-width: 7.5rem;
+  max-width: 6.6rem;
+  min-width: 0;
   appearance: none;
   cursor: pointer;
 }
@@ -2223,15 +2240,14 @@ html[data-text-size='large'] {
   min-width: 9.5rem;
 }
 
-/* Respect the operating system's reduced-motion preference for app chrome too. */
+/* Respect the operating system's reduced-motion preference for decorative app chrome only.
+   Clock animations (element animations, backgrounds, flip cards) are the product and always play. */
 @media (prefers-reduced-motion: reduce) {
-  .app *,
-  .app *::before,
-  .app *::after {
+  .app .toast,
+  .app .toast::before,
+  .app .toast::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
   }
 }
 
