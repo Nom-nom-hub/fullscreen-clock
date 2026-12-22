@@ -25,7 +25,7 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 
 ## Download
 
-- **Windows installer**: [latest release](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest) (`Fullscreen.Clock_1.0.0_x64-setup.exe` or the `.msi`).
+- **Windows installer**: [latest release](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest) (the `Fullscreen.Clock_<version>_x64-setup.exe` setup file or the `.msi`).
 - **Source and releases**: <https://github.com/Nom-nom-hub/fullscreen-clock>.
 - Installed Windows apps update themselves from inside the app (Settings → About → Check for updates).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
@@ -88,12 +88,13 @@ Verified on this Linux cloud machine, in a real browser (Chromium) at 1440×900 
 - Studio interactions: add element, drag, resize, undo/redo, 12h switch, rename, save, save-as-new, persistence across reload, export download, import of a valid design and of a hostile file (unknown element type, invalid time zone, script strings, `javascript:` image URL). The hostile file is sanitised and never runs code.
 - Clock Mode opens from Studio and from a direct clock URL, and Escape exits. Presets render correctly in Clock Mode.
 - Light and dark clocks: in Chromium at 1440×900, with the app in light theme the dark presets render as light clocks and the light Studio preset renders dark in dark theme. Viewed in Clock Mode: light-tone Midnight, Retro, Terminal, OLED, Ambient, Futuristic and Analog Classic, and dark-tone Studio. Also viewed: the Studio editor canvas with light-tone Midnight, and the Clock Mode tone button switching Midnight between light and dark. Unit tests cover the colour transform for all 12 presets.
+- Flip clock: split-flap order fixed (old digit shown whole, top flap falls to reveal the new top half, bottom flap rises with the new bottom half, card resets after the flip). Verified in Chromium on the dev build and the live site.
 - Settings → Appearance shows the “Clock theme” control (Match app / Dark / Light); Settings → About shows the Software updates row and the web-build note in the browser.
 - `tsc --noEmit` passes; `npm run build` passes; 124 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
 
 Checked by the GitHub Release workflow on a Windows runner:
 
-- `src-tauri/` compiles on Windows (Rust stable), and the build produces the NSIS setup file, the MSI, their `.sig` files and `latest.json`. The v1.0.0 release is published with these assets, and `releases/latest/download/latest.json` and the installer URL in it answer with HTTP 200.
+- `src-tauri/` compiles on Windows (Rust stable), and the build produces the NSIS setup file, the MSI, their `.sig` files and `latest.json`. The v1.0.0 and v1.1.0 releases are published with these assets. `releases/latest/download/latest.json` shows version 1.1.0 and the installer URL in it answers with HTTP 206; its signature matches the published `.sig` asset.
 
 Not verifiable here (needs a real Windows PC):
 
