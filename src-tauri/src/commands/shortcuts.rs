@@ -62,10 +62,12 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     }
     let id = {
         let state = app.state::<AppState>();
-        match state.shortcuts.lock() {
+        // Bind the lookup before the guard drops so the borrow of `state` ends inside this block.
+        let found = match state.shortcuts.lock() {
             Ok(map) => map.iter().find(|(sc, _)| sc == shortcut).map(|(_, id)| id.clone()),
             Err(_) => None,
-        }
+        };
+        found
     };
     if let Some(id) = id {
         let _ = app.emit_to("main", "shortcut", json!({ "id": id }));
