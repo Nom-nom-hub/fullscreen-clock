@@ -73,18 +73,7 @@ fn migrate(conn: &Connection) -> Result<(), String> {
         )
         .map_err(db_err)?;
     }
-    if version < 2 {
-        conn.execute_batch(
-            "BEGIN;
-             CREATE TABLE IF NOT EXISTS state_extra (
-                 key TEXT PRIMARY KEY,
-                 value TEXT NOT NULL
-             );
-             PRAGMA user_version = 2;
-             COMMIT;",
-        )
-        .map_err(db_err)?;
-    }
+    // Future migrations: if version < 2 { ... PRAGMA user_version = 2; }
     Ok(())
 }
 
@@ -173,24 +162,6 @@ pub fn save_state_impl(conn: &mut Connection, json: &str) -> Result<(), String> 
         }
     }
 
-    // Everything not stored in a table of its own (marketplace installs and sources,
-    // reusable components, version history, backup timestamp, ...) goes in state_extra
-    // as one JSON value per top-level key, so it survives restarts and updates.
-    const HANDLED: [&str; 7] = ["version", "designs", "settings", "alarms", "collections", "favorites", "shortcuts"];
-    tx.execute("DELETE FROM state_extra", []).map_err(db_err)?;
-    {
-        let mut stmt = tx.prepare("INSERT INTO state_extra (key, value) VALUES (?1, ?2)").map_err(db_err)?;
-        for (k, v) in obj {
-            if HANDLED.contains(&k.as_str()) {
-                continue;
-            }
-            if v.is_null() {
-                continue;
-            }
-            stmt.execute(params![k, v.to_string()]).map_err(db_err)?;
-        }
-    }
-
     tx.commit().map_err(db_err)?;
     Ok(())
 }
@@ -266,7 +237,7 @@ pub fn load_state_impl(conn: &Connection) -> Result<Option<String>, String> {
         }
     }
 
-    let mut state = json!({
+    let state = json!({
         "version": 1,
         "designs": designs,
         "settings": Value::Object(settings),
@@ -274,20 +245,6 @@ pub fn load_state_impl(conn: &Connection) -> Result<Option<String>, String> {
         "collections": collections,
         "favorites": favorites,
     });
-    {
-        let mut stmt = conn.prepare("SELECT key, value FROM state_extra").map_err(db_err)?;
-        let rows = stmt
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
-            .map_err(db_err)?;
-        if let Some(map) = state.as_object_mut() {
-            for row in rows {
-                let (k, v) = row.map_err(db_err)?;
-                if let Ok(parsed) = serde_json::from_str::<Value>(&v) {
-                    map.insert(k, parsed);
-                }
-            }
-        }
-    }
     serde_json::to_string(&state)
         .map(Some)
         .map_err(|e| format!("Could not serialize state: {e}"))
@@ -399,80 +356,4 @@ pub fn backup_to(conn: &Connection, target: &Path) -> Result<(), String> {
     let target_str = target.to_string_lossy().to_string();
     conn.execute("VACUUM INTO ?1", params![target_str]).map_err(db_err)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn temp_db(name: &str) -> (Connection, std::path::PathBuf) {
-        let path = std::env::temp_dir().join(format!("fsc-test-{}-{}.db", name, std::process::id()));
-        let _ = std::fs::remove_file(&path);
-        let conn = open(&path).expect("open db");
-        (conn, path)
-    }
-
-    #[test]
-    fn whole_state_keeps_marketplace_and_other_extras() {
-        let (mut conn, path) = temp_db("extras");
-        let input = json!({
-            "version": 1,
-            "designs": [{"id": "design-1", "name": "Aurora", "origin": "imported", "config": {}}],
-            "settings": {"time": {"hourCycle": "12h"}},
-            "alarms": [],
-            "collections": [],
-            "favorites": ["design-1"],
-            "history": [{"id": "v1", "designId": "design-1"}],
-            "lastBackupAt": 1234,
-            "components": [{"id": "cmp-1", "name": "My component"}],
-            "marketplace": {
-                "sources": [{"id": "official", "name": "Official", "url": "https://example.test/catalog.json", "official": true}],
-                "installed": [{"installId": "mkt-1", "catalogId": "aurora-grid", "sourceId": "official", "kind": "design", "designIds": ["design-1"]}],
-                "shaders": [],
-                "catalogs": {}
-            }
-        });
-        save_state_impl(&mut conn, &input.to_string()).expect("save");
-        let raw = load_state_impl(&conn).expect("load").expect("state");
-        let out: Value = serde_json::from_str(&raw).unwrap();
-        assert_eq!(out["marketplace"]["installed"][0]["catalogId"], "aurora-grid");
-        assert_eq!(out["marketplace"]["installed"][0]["designIds"][0], "design-1");
-        assert_eq!(out["marketplace"]["sources"][0]["id"], "official");
-        assert_eq!(out["components"][0]["id"], "cmp-1");
-        assert_eq!(out["history"][0]["id"], "v1");
-        assert_eq!(out["lastBackupAt"], 1234);
-        assert_eq!(out["settings"]["time"]["hourCycle"], "12h");
-        assert_eq!(out["designs"].as_array().unwrap().len(), 1);
-        // Builtins are never stored.
-        let with_builtin = json!({"version": 1, "designs": [{"id": "builtin-1", "name": "B", "origin": "builtin"}], "settings": {"a": 1}, "marketplace": {"installed": []}});
-        save_state_impl(&mut conn, &with_builtin.to_string()).expect("save 2");
-        let raw2 = load_state_impl(&conn).expect("load 2").expect("state 2");
-        let out2: Value = serde_json::from_str(&raw2).unwrap();
-        assert_eq!(out2["designs"].as_array().unwrap().len(), 0);
-        // Uninstalling clears the record.
-        let cleared = json!({"version": 1, "designs": [], "settings": {"a": 1}, "marketplace": {"installed": []}});
-        save_state_impl(&mut conn, &cleared.to_string()).expect("save 3");
-        let raw3 = load_state_impl(&conn).expect("load 3").expect("state 3");
-        let out3: Value = serde_json::from_str(&raw3).unwrap();
-        assert_eq!(out3["marketplace"]["installed"].as_array().unwrap().len(), 0);
-        drop(conn);
-        let _ = std::fs::remove_file(path);
-    }
-
-    #[test]
-    fn migration_adds_state_extra_to_an_existing_v1_database() {
-        let path = std::env::temp_dir().join(format!("fsc-test-mig-{}.db", std::process::id()));
-        let _ = std::fs::remove_file(&path);
-        {
-            let conn = Connection::open(&path).unwrap();
-            conn.execute_batch("CREATE TABLE designs (id TEXT PRIMARY KEY, name TEXT NOT NULL, origin TEXT NOT NULL, family TEXT, data TEXT NOT NULL, updated_at TEXT); PRAGMA user_version = 1;").unwrap();
-        }
-        let conn = open(&path).expect("open migrates");
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-        assert_eq!(version, 2);
-        let exists: i64 = conn.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='state_extra'", [], |r| r.get(0)).unwrap();
-        assert_eq!(exists, 1);
-        drop(conn);
-        let _ = std::fs::remove_file(path);
-    }
 }

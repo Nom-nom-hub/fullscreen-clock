@@ -1,6 +1,46 @@
 # Quality report
 
+## Cycle 1.3.3 — release verification (2026-12-22 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.3, GitHub Pages landing site, local production build (Chromium) at 1600×900 and 1366×700 using designs installed from the live catalog.
+
+### Release 1.3.3
+
+| Check | Result |
+| --- | --- |
+| Version | 1.3.3 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; `CHANGELOG.md` 1.3.3 section added |
+| Tag | `v1.3.3` at commit `3a2da4e` |
+| Release workflow | Run `51159364921` on `windows-latest` completed with success |
+| Latest | `releases/latest` → `v1.3.3`, not draft, not pre-release |
+| Assets | Installer 2,750,356 bytes + `.sig`, MSI 3,592,192 bytes + `.sig`, `latest.json` |
+| `latest.json` | names version 1.3.3; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200 |
+
+### Owner decisions
+
+| Decision | Result |
+| --- | --- |
+| English 24h wording | "It is fourteen oh five", "It is quarter to twenty one", "It is twenty one hundred"; exact hours use "hundred"; 12h wording unchanged (unit tests + rendered 24h word phrase/fallback checked) |
+| Letter grid in 24h | Keeps the phrase fallback; no 24h grid (OLED Fern 24h showed "It is quarter past fifteen" with no period) |
+| Analog indicator | Auto / On / Off, default Auto. Auto: label in 12h, none in 24h. On: label in both. Off: never. Checked in DOM and screenshots |
+
+### Live catalog browser check (local production build, Chromium)
+
+- Marketplace → Sync catalog: "53 items · updated just now". Installed Minimal Fern, Flip Studio Fern, Futuristic Lagoon, Analog Classic Fern, Terminal Fern, Ambient Fern, OLED Fern from the live catalog. Custom designs covered the Analog indicator states On/Off and the Sun arc widget (no catalog design uses that widget).
+- 12h at 1600×900 and 1366×700: Digital, Flip, World rows (05:12AM / 03:12PM), Binary, Word phrase and Sun arc (5:55 AM / 6:02 PM) showed AM/PM; OLED grid lit only "IT IS PM TEN PAST THREE"; Analog Auto and On showed "PM", Off none.
+- 24h at both sizes: zero period elements in Digital, Flip, World rows (05:13 / 15:13), Binary, Word phrase, OLED fallback phrase, Sun arc (05:55 / 18:02) and Analog Auto/Off; Analog On showed "PM" only when explicitly forced.
+- No element overflowed the viewport at either size. Screenshots: `docs/screenshots/rel133-*.jpg` (40 files).
+
+### Docs and site
+
+- Landing site `gh-pages` commit `608a2cc`: "New in 1.3.3" section with three cards, nav link, version 1.3.3 in hero, feature and download copy.
+- `CHANGELOG.md`: 1.3.3 section. `docs/WINDOWS.md`: analog Auto/On/Off row and "Decisions taken in 1.3.3". README: 1.3.3 verification bullet, tests badge 290, website badge kept. Engineering records updated.
+
+Checks: `tsc --noEmit` pass, `vitest run` 28 files / 290 tests pass, `npm run build` pass, marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+
+Not verified (Windows PC only): installed 1.3.3 app, updater receiving 1.3.3, tray, shortcuts, native clock windows, multi-monitor, sleep/resume; real microphone input.
+
 ## Cycle after 1.3.2 — 12-hour mode in every renderer (2026-12-22 UTC)
+
 
 Scope: local production build of the web app (`npm run build`, `dist` served by `vite preview`), Chromium, Clock Mode at 1600×900 and 1366×700 with Settings → Time → Hour cycle set to 12h and to 24h.
 

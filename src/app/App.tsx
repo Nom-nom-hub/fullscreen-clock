@@ -14,7 +14,7 @@ import { registerStoredFonts } from '../storage/state';
 import { timeService } from '../clock/time';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
-import { closeClockWindow, isDesktop, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, showMainWindow, listMonitors, type MonitorInfo } from '../services/desktop';
+import { closeClockWindow, isDesktop, onDesktopEvent, openClockWindow, refreshClockWindows, showMainWindow, listMonitors, type MonitorInfo } from '../services/desktop';
 import { assignedMonitorFor, reconcileAssignments } from '../services/monitors';
 import { checkForUpdate } from '../services/updater';
 import { applyAccessibility } from '../services/accessibility';
@@ -54,7 +54,6 @@ export function App() {
   const [screenSaverOn, setScreenSaverOn] = useState(false);
   const lastInputRef = useRef(Date.now());
   const restoredWindows = useRef(false);
-  const openDesignRef = useRef<(id: string) => void>(() => undefined);
 
   /* ---------------- Boot ---------------- */
   useEffect(() => {
@@ -292,10 +291,6 @@ export function App() {
       if (target === 'utilities') requestEnv('utilities');
       if (target === 'marketplace') requestEnv('marketplace');
     }).then((un) => cleanups.push(un));
-    void onDesktopEvent<string>('open-design', (id) => {
-      if (cancelled || !id) return;
-      openDesignRef.current(id);
-    }).then((un) => cleanups.push(un));
     void onDesktopEvent<{ id: string }>('shortcut', (payload) => {
       if (cancelled || !payload) return;
       if (payload.id === 'open-clock') openDefaultClock();
@@ -416,7 +411,6 @@ export function App() {
     setClock(null);
     setEnv('studio');
   };
-  openDesignRef.current = openDesignGuarded;
 
   /* ---------------- Render ---------------- */
   const activeDesign = useMemo(() => app.designs.find((d) => d.id === app.settings.defaultDesignId) ?? app.designs[0], [app.designs, app.settings.defaultDesignId]);
@@ -447,12 +441,10 @@ export function App() {
         onExit={exitClock}
         onOpenEditor={
           clock.desktopWindow
-            ? async (id) => {
+            ? async () => {
                 const label = await import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().label).catch(() => null);
-                // Ask the main window to open this design in Studio, then close this clock window.
-                const asked = await openInStudio(id);
-                if (!asked) await showMainWindow();
                 await closeClockWindow(label);
+                await showMainWindow();
               }
             : undefined
         }

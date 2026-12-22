@@ -1,5 +1,21 @@
 # Daily log
 
+## 2026-12-22 — cycle 1.3.3 (owner decisions + release)
+
+All times UTC.
+
+- Owner decisions applied:
+  - English 24-hour Word Clock wording: exact hours use "hundred" ("It is fourteen hundred", "It is twenty one hundred"), 5 minutes past uses "oh five" ("It is fourteen oh five"), other minutes keep "past"/"to" with 24-hour hour words ("It is ten past fourteen", "It is quarter to twenty one"). 12-hour wording unchanged.
+  - English letter grid stays 12-hour only with the phrase fallback in 24h.
+  - Analog AM/PM indicator is a three-way segmented setting Auto / On / Off (default Auto) in Inspector → Dial. Auto shows the label only when the app hour cycle is 12h; On shows it in both cycles; Off never shows it. Legacy `showPeriod: true` from the previous cycle maps to On. Defaults and the Analog Classic preset store `periodIndicator: 'auto'`.
+- Version bumped to 1.3.3 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`. Added CHANGELOG 1.3.3 section. Updated `docs/WINDOWS.md` (analog row, how-to-tell text, "Decisions taken in 1.3.3").
+- Pushed code, tests, docs and 40 screenshots through a temporary bootstrap workflow (commit `2a6c896`, bootstrap removed in `3a2da4e`). Dispatched `release.yml` on `main` (run `51159364921`); completed with success. Release `v1.3.3` created at `3a2da4e`, marked latest, not draft, not pre-release; assets installer 2,750,356 bytes, MSI 3,592,192 bytes, both `.sig`, `latest.json`.
+- Verified after publish: `releases/latest` → `v1.3.3`; `latest.json` reports 1.3.3; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200.
+- Landing site: temporary workflow edited `gh-pages` index.html (new "New in 1.3.3" section with three cards, nav link, version 1.3.3 in hero, feature and download copy); pushed commit `608a2cc`; live raw page shows "New in 1.3.3" twice and version 1.3.3 three times; temporary workflow removed (`c5c5819`).
+- Local production build (Chromium, `vite preview`): cleared state, synced the live catalog (53 items · updated just now), installed 7 live designs (Minimal Fern, Flip Studio Fern, Futuristic Lagoon, Analog Classic Fern, Terminal Fern, Ambient Fern, OLED Fern) plus custom Analog On/Off and Sun arc designs. Clock Mode checked at 1600×900 and 1366×700 in 12h and 24h: DOM checks found zero period elements in every 24h view, the letter grid lit only the real half-day's letters in 12h ("IT IS PM TEN PAST THREE"), fell back to the phrase in 24h ("It is quarter past fifteen"), Analog Auto showed "PM" in 12h and nothing in 24h, On showed "PM" in both, Off showed nothing; no element overflowed the viewport. 40 screenshots `docs/screenshots/rel133-*.jpg`.
+- Checks: `tsc --noEmit` pass; 28 files / 290 tests pass; `npm run build` pass; validator 53 valid; self-test pass; repo-wide scan for internal host names clean; README website badge kept, tests badge 290.
+- Not done: nothing was run on a real Windows PC.
+
 ## 2026-12-22 — cycle after 1.3.2 (12-hour mode in every clock renderer)
 
 All times UTC.

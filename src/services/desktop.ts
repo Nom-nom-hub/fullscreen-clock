@@ -243,18 +243,6 @@ export async function showMainWindow(): Promise<void> {
   }
 }
 
-/** Ask the main window to open a design in Design Studio (used from a clock window). */
-export async function openInStudio(designId: string): Promise<boolean> {
-  if (!isDesktop()) return false;
-  try {
-    await invoke('open_in_studio', { designId });
-    return true;
-  } catch (e) {
-    console.warn('open_in_studio failed', e);
-    return false;
-  }
-}
-
 export async function onDesktopEvent<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
   if (!isDesktop()) return () => undefined;
   try {

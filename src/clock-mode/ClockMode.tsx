@@ -85,18 +85,6 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
     onExit();
   }, [desktopWindow, onExit]);
 
-  // Opening the editor leaves clock mode on purpose: mark it so the fullscreen
-  // change that follows does not run the normal exit and flip the view back.
-  const openEditor = useCallback(() => {
-    if (!onOpenEditor) return;
-    exiting.current = true;
-    if (desktopWindow || isDesktop()) {
-      void closeClockWindow().catch(() => undefined).finally(() => onOpenEditor(design.id));
-      return;
-    }
-    onOpenEditor(design.id);
-  }, [desktopWindow, onOpenEditor, design.id]);
-
   const wake = useCallback(() => {
     setIdle(false);
     setDim(0);
@@ -132,8 +120,13 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
         e.preventDefault();
         e.stopPropagation();
         const action = settings.fullscreen.escapeAction;
-        if (action === 'editor' && onOpenEditor) openEditor();
-        else exit();
+        if (action === 'editor' && onOpenEditor) {
+          if (desktopWindow || isDesktop()) void closeClockWindow().finally(() => onOpenEditor(design.id));
+          else {
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+            onOpenEditor(design.id);
+          }
+        } else exit();
         return;
       }
       wake();
@@ -149,7 +142,7 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
       if (dimTimer.current) window.clearTimeout(dimTimer.current);
       if (saverTimer.current) window.clearTimeout(saverTimer.current);
     };
-  }, [wake, exit, openEditor, settings.fullscreen.escapeAction, onOpenEditor, design.id, desktopWindow]);
+  }, [wake, exit, settings.fullscreen.escapeAction, onOpenEditor, design.id, desktopWindow]);
 
   // Sleep / resume: restart idle and dim timers cleanly; desktop clock windows also re-check
   // their display geometry and fullscreen state through the shell.
@@ -222,7 +215,7 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
               {nextTheme === 'light' ? 'Light clock' : 'Dark clock'}
             </button>
             {onOpenEditor ? (
-              <button type="button" className="clock-hud-pill" onClick={openEditor}>
+              <button type="button" className="clock-hud-pill" onClick={() => onOpenEditor(design.id)}>
                 <Icon name="studio" size={14} /> Edit in Studio
               </button>
             ) : null}

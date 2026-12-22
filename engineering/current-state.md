@@ -1,10 +1,15 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle after 1.3.2 (12-hour mode in every renderer)
+Updated: 2026-12-22 (UTC), cycle 1.3.3 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.2**. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
+- Latest published version: **v1.3.3**. Release workflow run `51159364921` on `windows-latest` completed with success and published tag `v1.3.3` (commit `3a2da4e`), marked latest, not draft, not pre-release.
+- Release assets: `Fullscreen.Clock_1.3.3_x64-setup.exe` (2,750,356 bytes), its `.sig`, `Fullscreen.Clock_1.3.3_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
+- Checked after publish: `releases/latest` → `v1.3.3` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 302 to asset, `"version": "1.3.3"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,592,192 bytes); release page HTTP 200.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `608a2cc`), live page shows "New in 1.3.3" and version 1.3.3.
+- Previous version: v1.3.2.
+- Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
 - Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
 - Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
 - Tag `v1.3.2` points to commit `f6c014f` (version bump, changelog, Windows note). The release was built from `main` commit `d2e4b29` (same app code, with the corrected release workflow).
@@ -13,6 +18,26 @@ Updated: 2026-12-22 (UTC), cycle after 1.3.2 (12-hour mode in every renderer)
 - Browser checks ran in Chromium on a local production build (`npm run build`, `dist` served locally by `vite preview`), not on a hosted copy.
 
 ## Quality gates (last run this cycle)
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | pass |
+| `npx vitest run` | 28 files, 290 tests pass |
+| `npm run build` | pass |
+| `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
+| `node marketplace/scripts/selftest.mjs` | pass |
+| Repo-wide search for internal host names | no matches |
+| README top badge | GitHub Pages website badge kept; tests badge 290 |
+
+## 1.3.3 changes
+
+- Owner decisions applied: English 24-hour word wording drops "o'clock" and uses "It is fourteen oh five" / "It is quarter to twenty one" / "It is twenty one hundred" (12-hour wording unchanged); the English letter grid stays 12-hour only and keeps the phrase fallback in 24h; the Analog AM/PM indicator is now a three-way setting Auto / On / Off, default Auto (Auto shows the label only when the app hour cycle is 12h, so 24h is unchanged; On shows in both; Off never).
+- Shipped together with the 12-hour renderer fixes from the previous cycle (Flip AM/PM card, Digital always AM/PM in 12h, World rows, Binary hour cycle, Word period chip, Sun arc, cycle-neutral "24H" preset labels).
+- Version 1.3.3 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; `CHANGELOG.md` has a 1.3.3 section; landing site has "New in 1.3.3"; `docs/WINDOWS.md` records the decisions.
+- Tests: 28 files / 290 tests pass (`tests/twelve-hour.test.tsx` updated for the new 24-hour wording and the Auto / On / Off analog states).
+- Browser checks on the live catalog (53 items synced, 7 designs installed) plus one custom Sun arc design and two custom Analog designs at 1600×900 and 1366×700 in 12h and 24h: 40 screenshots `docs/screenshots/rel133-*.jpg`.
+
+## Quality gates (cycle after 1.3.2)
 
 | Check | Result |
 | --- | --- |

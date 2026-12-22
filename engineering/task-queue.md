@@ -1,8 +1,29 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle after 1.3.2
+Updated: 2026-12-22 (UTC), cycle 1.3.3
 
-## Done in this cycle (cycle after 1.3.2)
+## Done in this cycle (1.3.3)
+
+| # | Task | Type | Status |
+| --- | --- | --- | --- |
+| 1 | English 24-hour word wording: drop "o'clock"; "fourteen oh five", "twenty one hundred" | fix | done; 12-hour wording unchanged; unit tests added |
+| 2 | Letter grid: keep 24h phrase fallback, no 24h grid | decision | done; OLED 24h shows phrase, verified |
+| 3 | Analog AM/PM indicator Auto / On / Off, default Auto | feature | done; Inspector → Dial segmented control; Auto shows only in 12h, 24h unchanged; all three states screenshotted |
+| 4 | Bump to 1.3.3, CHANGELOG, WINDOWS.md, README, engineering records | release/docs | done |
+| 5 | Cut release 1.3.3 through the Release workflow | release | done; run `51159364921` success, tag `v1.3.3`, latest, installer 206, MSI 200, latest.json 1.3.3 |
+| 6 | "New in 1.3.3" on the landing site | docs | done; `gh-pages` commit `608a2cc` |
+| 7 | Live catalog browser checks at 1600×900 and 1366×700 in 12h and 24h | verification | done; 7 catalog designs + Analog On/Off + Sun arc, 40 screenshots `rel133-*.jpg` |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.3.3 installer | All native shell paths and the installed updater cannot be checked in this environment. | Install 1.3.3 (expect SmartScreen warning); Settings → About → Check for updates; set Hour cycle to 12h and check Flip, Analog Auto, Word and Binary in a clock window; Marketplace → Sync catalog. |
+| 2 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 3 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed with an EV or OV certificate. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
+| 4 | Short release smoke checklist in `docs/WINDOWS.md` | The Windows manual checklist is long; each release needs a short must-pass list. | Trim to network, marketplace, update check, clock window restore. |
+
+## Done in cycle after 1.3.2
 
 | # | Task | Type | Status |
 | --- | --- | --- | --- |
