@@ -1,0 +1,23 @@
+name: tmp-push-138
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply files
+        run: |
+          set -e
+          curl -fsSL -o /tmp/files138.tgz "https://tmpfiles.org/dl/1797979713.cf81ce0fd4214d3c/wyAK4snvUpHg/files138.tgz"
+          tar -xzf /tmp/files138.tgz
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src/app/App.tsx src/clock/ElementView.tsx src/clock/Stage.tsx src/clock/elements/AudioVizView.tsx src/editor/Inspector.tsx src/editor/accent.ts src/marketplace/Marketplace.tsx src/marketplace/previews.ts src/services/dedupe.ts src/store/appStore.ts src/styles/app.css src/styles/clock.css src/utilities/Utilities.tsx tests/accent-color.test.ts tests/marketplace.test.ts
+          git diff --cached --stat
+          git commit -m "Release 1.3.8: Sourcery review fixes and Utilities redesign"
+          git push origin HEAD:main
