@@ -26,7 +26,6 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 ## Download
 
 - **Windows installer**: [latest release](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest) (`Fullscreen.Clock_1.0.0_x64-setup.exe` or the `.msi`).
-- **Web app**: <https://fullscreen-clock-uanaoy.freebuff.site> (always the newest version).
 - **Source and releases**: <https://github.com/Nom-nom-hub/fullscreen-clock>.
 - Installed Windows apps update themselves from inside the app (Settings → About → Check for updates).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
