@@ -16,10 +16,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          REPO="Nom-nom-hub/fullscreen-clock"
           V="1.0.0"
           TAG="v$V"
-          BASE="https://github.com/Nom-nom-hub/fullscreen-clock/releases/download/$TAG"
-          gh release download "$TAG" -p "Fullscreen.Clock_${V}_x64-setup.exe.sig" -O setup.sig --clobber
+          BASE="https://github.com/$REPO/releases/download/$TAG"
+          gh release download "$TAG" -R "$REPO" -p "Fullscreen.Clock_${V}_x64-setup.exe.sig" -O setup.sig --clobber
           node -e "
             const fs = require('fs');
             const v = process.argv[1];
@@ -29,5 +30,5 @@ jobs:
             fs.writeFileSync('latest.json', JSON.stringify(manifest, null, 2));
           " "$V" "$BASE"
           cat latest.json
-          gh release upload "$TAG" latest.json --clobber
-          gh release edit "$TAG" --latest --draft=false
+          gh release upload "$TAG" latest.json -R "$REPO" --clobber
+          gh release edit "$TAG" -R "$REPO" --latest --draft=false
