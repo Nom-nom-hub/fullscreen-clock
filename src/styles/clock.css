@@ -311,6 +311,34 @@
   opacity: 0.5;
   padding-left: 0.3em;
 }
+.fsc-flip-period {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+}
+.fsc-flip-period-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.12em;
+  font-weight: inherit;
+  overflow: hidden;
+}
+.fsc-flip-period-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 50%;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.fsc-flip-period-text {
+  position: relative;
+  z-index: 1;
+  padding-left: 0.12em;
+}
 .flip-card {
   position: relative;
   perspective: 900px;
@@ -427,6 +455,11 @@
   margin-right: 0.6em;
   align-self: center;
 }
+.fsc-binary-period {
+  margin-top: 0;
+  margin-left: 0.7em;
+  opacity: 0.8;
+}
 .fsc-binary-rows {
   display: flex;
   align-items: center;
@@ -474,6 +507,14 @@
   text-align: center;
   transition: color 0.45s ease, text-shadow 0.45s ease;
 }
+.fsc-word-period {
+  font-size: 0.5em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  align-self: center;
+  margin-left: 0.15em;
+  opacity: 0.9;
+}
 
 /* ---------- Text elements ---------- */
 .fsc-line {
@@ -508,6 +549,12 @@
   align-items: baseline;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+.fsc-world-time .fsc-ampm {
+  margin-left: 0.18em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
 }
 .fsc-world-date {
   letter-spacing: 0.2em;

@@ -1,5 +1,23 @@
 # Daily log
 
+## 2026-12-22 — cycle after 1.3.2 (12-hour mode in every clock renderer)
+
+All times UTC.
+
+- Audited every clock renderer at App hour cycle 12h and 24h: Digital, Flip, World/Timezone rows, Analog, Word phrase, Word English letter grid, Binary, and Ambient widgets (Sun arc / Moon phase / Calendar month). Utility and progress views show no clock time.
+- Defects fixed:
+  - Flip Clock rendered nothing where its AM/PM label should be (`FlipClock.tsx` had a placeholder that always returned null). It now renders a split-flap AM/PM card at the end of the row in 12h (same card/flap colours and hinge line, sized to the digits); 24h output is unchanged and has no extra card.
+  - Digital Clock only showed AM/PM when the old per-element `ampm` toggle was on (default off in older elements such as Studio Rose). AM/PM is now always shown in 12h, never in 24h; the Inspector toggle was removed and defaults set `ampm: true`.
+  - Word Clock ignored the app hour cycle (`mode` was an element-only 12h/24h value, default 12h, and the mode control was hidden for English). `mode` now accepts App (`inherit`), 12h and 24h and defaults to App; stock presets and the 8 marketplace word clocks (Ambient, OLED families) store `inherit`. Phrase view adds a small AM/PM chip in 12h and none in 24h. The English letter grid is a 12h matrix; in 24h effective mode it falls back to the phrase. English 24h phrases now use 24-hour hour words; the 24h hour-word helper was fixed for teens (10–19 returned only the ones word) and the previous bug where 24h word time used the 12h hour was fixed for all languages.
+  - Binary Clock ignored the hour cycle and always encoded 0–23. It now has an Hour cycle control (App / 24h / 12h, default App), encodes 1–12 in 12h and 0–23 in 24h, and shows an AM/PM label in 12h only.
+  - Analog Clock has no AM/PM by nature. Added optional Inspector → Dial toggle "Show AM / PM indicator" (default off) that draws a small AM/PM label under the pivot; stock Analog Classic is unchanged. Documented how to tell morning from afternoon without it.
+  - World Clock rows already showed AM/PM in 12h and none in 24h; added an aria-label with the period and a styling rule. Date lines under clocks hold only the date (checked in markup and docs).
+  - Static "24H" preset labels in Midnight ("LOCAL TIME · 24H") and Terminal ("24H · LOCAL NODE") contradicted 12h mode; changed to "LOCAL TIME" and "LOCAL NODE" in the presets and their 8 marketplace files.
+- Tests: new `tests/twelve-hour.test.tsx` (12 tests) covers tokens, binary encoding for BCD/Binary 5, word phrases in 12h/24h and de, grid AM/PM lighting, and server-rendered markup of Digital, Flip, World Clock, Binary, Word (phrase/grid/de, explicit override), Analog indicator on/off, Sun arc times; `tests/hour-cycle.test.ts` now also asserts word-clock `mode: inherit` and binary-clock `hourCycle: inherit`; `vite.config.ts` test include accepts `.tsx`. Suite: 28 files / 290 tests.
+- Browser checks on the local production build (Chromium, `vite preview`), Clock Mode at 1600×900 and 1366×700, app hour cycle 12h and 24h: Digital (Minimal, Midnight, Terminal), Flip (Flip Studio), World rows (Futuristic), Analog (Analog Classic, plus a design with the indicator on), Word phrase (Ambient), Word grid (OLED), Binary (Terminal), Sun arc widget. In 12h every clock view showed an AM/PM cue (OLED lit only the PM cells: IT IS, PM, THREE, OCLOCK at 02:55; grid at 02:51 lit only P and M), in 24h none did, and no element overflowed the viewport. Word grid in 24h spoke "IT IS FIVE TO FIFTEEN" with no period. Sun arc: `5:55 AM` / `6:02 PM` in 12h, `05:55` / `18:02` in 24h. 35 screenshots: `docs/screenshots/hourcycle-*.jpg`.
+- Docs: `docs/WINDOWS.md` "Hour cycle and older designs" now includes a per-renderer 12h/24h table, analog/word limitations and owner choices; README test badge/count 290 and a verification bullet; engineering records updated.
+- Not done: no version bump or release this cycle. Nothing was run on a real Windows PC.
+
 ## 2026-12-22 — cycle 1.3.2 (patch release)
 
 All times UTC.

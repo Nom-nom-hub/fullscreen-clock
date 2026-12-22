@@ -68,7 +68,7 @@ export const TimezoneClockView = memo(function TimezoneClockView({ el, settings 
   return (
     <div className="fsc-world">
       <div className="fsc-world-city" style={em(0.2)}>{city}</div>
-      <div className="fsc-world-time">
+      <div className="fsc-world-time" aria-label={`${city} ${t.hour}${sep}${t.minute}${cfg.showSeconds ? `${sep}${t.second}` : ''}${!t.use24 ? ` ${t.ampm}` : ''}`}>
         {t.hour}
         <span className="fsc-sep">{sep}</span>
         {t.minute}

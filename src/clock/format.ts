@@ -201,11 +201,13 @@ export interface BinaryColumn {
   value: number;
 }
 
-export function binaryTime(parts: ZonedParts, showSeconds: boolean, representation: 'bcd' | 'binary-6' | 'binary-4' = 'bcd'): BinaryColumn[] {
+export function binaryTime(parts: ZonedParts, showSeconds: boolean, representation: 'bcd' | 'binary-6' | 'binary-5' | 'binary-4' = 'bcd', cycle: HourCycle = '24h'): BinaryColumn[] {
+  // 12-hour mode encodes the 1..12 hour; the caller shows the AM/PM label.
+  const hourValue = cycle === '12h' ? parts.hour % 12 || 12 : parts.hour;
   if (representation === 'bcd') {
     const cols: BinaryColumn[] = [
-      { label: 'H', bits: bcdBits(Math.floor(parts.hour / 10), 2), value: Math.floor(parts.hour / 10) },
-      { label: 'H', bits: bcdBits(parts.hour % 10, 4), value: parts.hour % 10 },
+      { label: 'H', bits: bcdBits(Math.floor(hourValue / 10), 2), value: Math.floor(hourValue / 10) },
+      { label: 'H', bits: bcdBits(hourValue % 10, 4), value: hourValue % 10 },
       { label: 'M', bits: bcdBits(Math.floor(parts.minute / 10), 3), value: Math.floor(parts.minute / 10) },
       { label: 'M', bits: bcdBits(parts.minute % 10, 4), value: parts.minute % 10 },
     ];
@@ -218,7 +220,7 @@ export function binaryTime(parts: ZonedParts, showSeconds: boolean, representati
   // Straight binary rows for hours / minutes (/ seconds) over N bits
   const bits = representation === 'binary-6' ? 6 : 5;
   const rows: BinaryColumn[] = [
-    { label: 'H', bits: toBits(parts.hour, bits), value: parts.hour },
+    { label: 'H', bits: toBits(hourValue, bits), value: hourValue },
     { label: 'M', bits: toBits(parts.minute, bits), value: parts.minute },
   ];
   if (showSeconds) rows.push({ label: 'S', bits: toBits(parts.second, bits), value: parts.second });
@@ -284,39 +286,43 @@ export interface WordTime {
 }
 
 export function timeInWords(lang: WordLanguage, hour24: number, minute: number, mode: '12h' | '24h' = '12h'): WordTime {
-  const { hourIndex, step } = roundToFive(hour24, minute);
+  const { hour24: roundedHour, hourIndex, step } = roundToFive(hour24, minute);
   const nextIndex = (hourIndex % 12) + 1;
-  const H = (idx: number) => (mode === '24h' ? hourWord24(lang, idx === 12 ? 0 : idx) : NUM_WORDS[lang][idx === 12 ? 0 : idx]);
-  const h12 = (idx: number) => NUM_WORDS[lang][idx === 12 ? 0 : idx];
+  const nextHour24 = (roundedHour + 1) % 24;
+  // 12-hour mode speaks the 1..12 hour ("two"); 24-hour mode speaks the 0..23 hour ("fourteen").
+  const Hcur = mode === '24h' ? hourWord24(lang, roundedHour) : NUM_WORDS[lang][hourIndex === 12 ? 0 : hourIndex];
+  const Hnext = mode === '24h' ? hourWord24(lang, nextHour24) : NUM_WORDS[lang][nextIndex === 12 ? 0 : nextIndex];
   const W = MIN_WORDS[lang];
   let text = '';
   let activeWords: string[] = [];
   if (lang === 'en') {
+    const hcur = Hcur.replace(/-/g, ' ');
+    const hnxt = Hnext.replace(/-/g, ' ');
     if (step === 0) {
-      text = `It is ${h12(hourIndex)} o’clock`;
-      activeWords = ['it', 'is', h12(hourIndex), 'o’clock'];
+      text = `It is ${hcur} o’clock`;
+      activeWords = ['it', 'is', ...hcur.split(' '), 'o’clock'];
     } else if (step <= 6) {
       const m = W[step];
-      text = step === 6 ? `It is half past ${h12(hourIndex)}` : `It is ${m} past ${h12(hourIndex)}`;
-      activeWords = ['it', 'is', ...m.replace(/-/g, ' ').split(' '), 'past', h12(hourIndex)];
+      text = step === 6 ? `It is half past ${hcur}` : `It is ${m} past ${hcur}`;
+      activeWords = ['it', 'is', ...m.replace(/-/g, ' ').split(' '), 'past', ...hcur.split(' ')];
     } else {
       const m = W[12 - step];
-      text = `It is ${m} to ${h12(nextIndex)}`;
-      activeWords = ['it', 'is', ...m.replace(/-/g, ' ').split(' '), 'to', h12(nextIndex)];
+      text = `It is ${m} to ${hnxt}`;
+      activeWords = ['it', 'is', ...m.replace(/-/g, ' ').split(' '), 'to', ...hnxt.split(' ')];
     }
     // "twenty-five" → "twenty five" for readability
     text = text.replace(/-/g, ' ');
   } else if (lang === 'de') {
-    const hrs = H(hourIndex);
-    const nxt = H(nextIndex);
+    const hrs = Hcur;
+    const nxt = Hnext;
     if (step === 0) text = `Es ist ${hrs} Uhr`;
     else if (step === 6) text = `Es ist halb ${nxt}`;
     else if (step < 6) text = `Es ist ${W[step]} nach ${hrs}`;
     else text = step === 7 ? `Es ist fünf nach halb ${nxt}` : `Es ist ${W[12 - step]} vor ${nxt}`;
     activeWords = text.toLowerCase().split(' ');
   } else if (lang === 'es') {
-    const hrs = mode === '24h' ? H(hourIndex) : NUM_WORDS.es[hourIndex === 12 ? 0 : hourIndex];
-    const nxt = NUM_WORDS.es[nextIndex === 12 ? 0 : nextIndex];
+    const hrs = Hcur;
+    const nxt = Hnext;
     const start = hourIndex === 1 ? 'Es la' : 'Son las';
     if (step === 0) text = `${start} ${hrs} en punto`;
     else if (step === 6) text = `${start} ${hrs} y media`;
@@ -324,30 +330,30 @@ export function timeInWords(lang: WordLanguage, hour24: number, minute: number, 
     else text = `${start} ${hrs} menos ${W[12 - step]}`;
     activeWords = text.toLowerCase().split(' ');
   } else if (lang === 'fr') {
-    const hrs = mode === '24h' ? H(hourIndex) : NUM_WORDS.fr[hourIndex === 12 ? 0 : hourIndex];
+    const hrs = Hcur;
     const start = hourIndex === 1 ? 'Il est' : 'Il est';
     if (step === 0) text = `${start} ${hrs} heure${hourIndex === 1 ? '' : 's'}`;
     else if (step === 6) text = `${start} ${hrs} heures et demie`;
     else if (step === 3) text = `${start} ${hrs} heures et quart`;
     else if (step === 9) text = `${start} ${hrs === 'une' ? 'une' : hrs} heures moins le quart`;
     else if (step < 6) text = `${start} ${hrs} heures ${W[step]}`;
-    else text = `${start} ${H(nextIndex)} heures moins ${W[12 - step]}`;
+    else text = `${start} ${Hnext} heures moins ${W[12 - step]}`;
     activeWords = text.toLowerCase().split(' ');
   } else if (lang === 'it') {
-    const hrs = mode === '24h' ? H(hourIndex) : NUM_WORDS.it[hourIndex === 12 ? 0 : hourIndex];
+    const hrs = Hcur;
     if (step === 0) text = `Sono le ${hrs} in punto`;
     else if (step === 6) text = `Sono le ${hrs} e mezza`;
     else if (step === 3) text = `Sono le ${hrs} e un quarto`;
     else if (step < 6) text = `Sono le ${hrs} e ${W[step]}`;
-    else text = `Sono le ${H(nextIndex)} meno ${W[12 - step]}`;
+    else text = `Sono le ${Hnext} meno ${W[12 - step]}`;
     activeWords = text.toLowerCase().split(' ');
   } else {
-    const hrs = mode === '24h' ? H(hourIndex) : NUM_WORDS.pt[hourIndex === 12 ? 0 : hourIndex];
+    const hrs = Hcur;
     if (step === 0) text = `São ${hrs} em ponto`;
     else if (step === 6) text = `São ${hrs} e meia`;
     else if (step === 3) text = `São ${hrs} e um quarto`;
     else if (step < 6) text = `São ${hrs} e ${W[step]}`;
-    else text = `São ${H(nextIndex)} menos ${W[12 - step]}`;
+    else text = `São ${Hnext} menos ${W[12 - step]}`;
     activeWords = text.toLowerCase().split(' ');
   }
   return { text, activeWords, hourIndex, step };
@@ -372,7 +378,16 @@ function hourWord24(lang: WordLanguage, hour: number): string {
     it: ['', '', 'venti', 'trenta', 'quaranta', 'cinquanta', 'sessanta', 'settanta', 'ottanta', 'novanta'],
     pt: ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'],
   };
+  const teensWords: Record<WordLanguage, string[]> = {
+    en: ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'],
+    de: ['zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'],
+    es: ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve'],
+    fr: ['dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'],
+    it: ['dieci', 'undici', 'dodici', 'tredici', 'quattordici', 'quindici', 'sedici', 'diciassette', 'diciotto', 'diciannove'],
+    pt: ['dez', 'onze', 'doze', 'treze', 'catorze', 'quinze', 'dezasseis', 'dezassete', 'dezoito', 'dezanove'],
+  };
   if (hour < 10) return onesWords[lang][hour] || 'zero';
+  if (hour >= 10 && hour < 20) return teensWords[lang][hour - 10];
   if (hour === 20 && (lang === 'fr' || lang === 'it')) return lang === 'fr' ? 'vingt' : 'venti';
   if (lang === 'de') {
     if (ones === 0) return tensWords.de[tens];
@@ -414,7 +429,7 @@ const HOUR_WORDS = ['TWELVE', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEV
 const MINUTE_WORDS = ['OCLOCK', 'FIVE', 'TEN', 'QUARTER', 'TWENTY', 'TWENTYFIVE', 'HALF'];
 
 /** Which letter cells are lit in the English word grid at a given time. Keys: "row-col". */
-export function englishWordGrid(hour24: number, minute: number): { active: Set<string>; period: 'AM' | 'PM' | '24' } {
+export function englishWordGrid(hour24: number, minute: number, cycle: HourCycle = '12h'): { active: Set<string>; period: 'AM' | 'PM' | '24' } {
   const active = new Set<string>();
   const add = (word: string, rowOverride?: number, minCol?: number, maxCol?: number) => {
     const cell = GRID_WORDS[word];
@@ -425,8 +440,9 @@ export function englishWordGrid(hour24: number, minute: number): { active: Set<s
   add('IT');
   add('IS');
   const { hourIndex, step, hour24: roundedHour } = roundToFive(hour24, minute);
-  const period: 'AM' | 'PM' | '24' = hour24 < 12 ? 'AM' : 'PM';
-  add(period, 0, period === 'AM' ? 7 : 9, period === 'AM' ? 8 : 10);
+  // The grid has an AM/PM row. In 24-hour mode the period letters stay dark.
+  const period: 'AM' | 'PM' | '24' = cycle === '24h' ? '24' : hour24 < 12 ? 'AM' : 'PM';
+  if (period !== '24') add(period, 0, period === 'AM' ? 7 : 9, period === 'AM' ? 8 : 10);
   const addHour = (idx: number) => {
     const word = HOUR_WORDS[idx % 12];
     if (word === 'FIVE') {

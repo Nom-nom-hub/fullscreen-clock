@@ -249,7 +249,7 @@
           "showPeriod": true,
           "highlightColor": "#7fdcf0",
           "inactiveColor": "#1d1d1d",
-          "mode": "12h",
+          "mode": "inherit",
           "uppercase": true
         },
         "animation": {

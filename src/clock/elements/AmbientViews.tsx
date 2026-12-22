@@ -9,7 +9,7 @@ function hourCycle24(settings: Settings): boolean {
   return settings.time?.hourCycle !== '12h';
 }
 
-function minutesToClock(min: number | null, settings: Settings): string {
+export function minutesToClock(min: number | null, settings: Settings): string {
   if (min === null || !Number.isFinite(min)) return '--:--';
   const total = Math.round(((min % 1440) + 1440) % 1440);
   const h24 = Math.floor(total / 60) % 24;

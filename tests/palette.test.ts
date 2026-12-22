@@ -89,7 +89,7 @@ describe('adaptDesignToTheme', () => {
     expect(clock.position).toEqual(orig.position);
     expect(clock.size).toEqual(orig.size);
     const note = light.elements.find((e) => e.id === 'midnight-note')!;
-    expect(note.config.text).toBe('LOCAL TIME · 24H');
+    expect(note.config.text).toBe('LOCAL TIME');
     expect(note.style.fontFamily).toBe('sans');
     expect(light.name).toBe('Midnight');
     expect(light.id).toBe(midnight.id);

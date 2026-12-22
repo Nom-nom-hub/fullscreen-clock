@@ -59,7 +59,6 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
       { key: 'showSeconds', label: 'Seconds', type: 'toggle', section: 'Time' },
       { key: 'showMilliseconds', label: 'Milliseconds', type: 'toggle', section: 'Time', when: (c) => !!c.showSeconds },
       { key: 'leadingZero', label: 'Leading zero', type: 'toggle', section: 'Time' },
-      { key: 'ampm', label: 'Show AM / PM', type: 'toggle', section: 'Time', when: (c) => c.hourCycle !== '24h' },
       { key: 'separator', label: 'Separator', type: 'text', section: 'Time' },
       { key: 'separatorBlink', label: 'Blink separator', type: 'toggle', section: 'Time' },
       { key: 'digitSpacing', label: 'Digit spacing', type: 'slider', min: -0.08, max: 0.3, step: 0.005, section: 'Typography' },
@@ -92,6 +91,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
       { key: 'secondMode', label: 'Seconds', type: 'segmented', options: opt('stepped', 'Stepped', 'smooth', 'Smooth'), section: 'Motion', when: (c) => c.secondHand !== 'none' },
       { key: 'direction', label: 'Rotation', type: 'segmented', options: opt('cw', 'Clockwise', 'ccw', 'Counter'), section: 'Motion' },
       { key: 'shadow', label: 'Hand shadow', type: 'toggle', section: 'Motion' },
+      { key: 'showPeriod', label: 'Show AM / PM indicator', type: 'toggle', section: 'Dial' },
     ],
   },
   'flip-clock': {
@@ -114,6 +114,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     description: 'Binary-coded time in BCD columns or binary rows.',
     fields: [
       TZ,
+      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time' },
       { key: 'representation', label: 'Representation', type: 'segmented', options: opt('bcd', 'BCD', 'binary-5', 'Binary 5', 'binary-6', 'Binary 6'), section: 'Time' },
       { key: 'showSeconds', label: 'Seconds', type: 'toggle', section: 'Time' },
       { key: 'showLabels', label: 'Column labels', type: 'toggle', section: 'Time' },
@@ -131,9 +132,8 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     fields: [
       { key: 'language', label: 'Language', type: 'select', options: opt('en', 'English', 'de', 'Deutsch', 'es', 'Español', 'fr', 'Français', 'it', 'Italiano', 'pt', 'Português'), section: 'Words' },
       { key: 'display', label: 'Display', type: 'segmented', options: opt('phrase', 'Phrase', 'grid', 'Letter grid'), section: 'Words', when: () => true },
-      { key: 'mode', label: 'Hour cycle', type: 'segmented', options: opt('12h', '12h', '24h', '24h'), section: 'Times', when: (c) => c.language !== 'en' },
+      { key: 'mode', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '12h', '12h', '24h', '24h'), section: 'Time' },
       TZ,
-      { key: 'showPeriod', label: 'Show AM / PM', type: 'toggle', section: 'Words', when: (c) => c.display === 'grid' },
       { key: 'highlightColor', label: 'Highlight', type: 'color', section: 'Words' },
       { key: 'inactiveColor', label: 'Inactive', type: 'color', section: 'Words' },
       { key: 'uppercase', label: 'Uppercase', type: 'toggle', section: 'Words', when: (c) => c.display === 'phrase' },

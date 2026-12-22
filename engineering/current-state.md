@@ -1,6 +1,6 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.2 release
+Updated: 2026-12-22 (UTC), cycle after 1.3.2 (12-hour mode in every renderer)
 
 ## Release and repository
 
@@ -17,12 +17,19 @@ Updated: 2026-12-22 (UTC), cycle 1.3.2 release
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit` | pass |
-| `npx vitest run` | 27 files, 278 tests pass |
+| `npx vitest run` | 28 files, 290 tests pass |
 | `npm run build` | pass |
 | `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
-| README top badge | GitHub Pages website badge kept; tests badge 278 |
+| README top badge | GitHub Pages website badge kept; tests badge 290 |
+
+## 12-hour mode in every renderer (cycle after 1.3.2)
+
+- One rule: in 12-hour mode every view that shows a clock time shows an AM/PM cue; in 24-hour mode no view shows AM or PM.
+- Digital: AM/PM always in 12h (old per-element toggle removed); Flip: new split-flap AM/PM card in 12h, 24h layout unchanged; World Clock rows: AM/PM in 12h, none in 24h, dates carry no time; Binary: Hour cycle App/24h/12h, encodes 1–12 in 12h, AM/PM label in 12h; Word: `mode` App/12h/24h, phrase adds AM/PM chip in 12h, 24h phrase uses 24-hour hour words, English grid falls back to phrase in 24h; Analog: always a 12h dial, optional "Show AM / PM indicator" (default off); Ambient Sun arc: sunrise/sunset follow the cycle.
+- Presets and the 8 marketplace word clocks use `mode: "inherit"`; preset/marketplace "24H" static labels replaced with cycle-neutral text.
+- Tests: 28 files / 290 tests (`tests/twelve-hour.test.tsx` added). Screenshots: `docs/screenshots/hourcycle-*.jpg` (35 files, 1600×900 and 1366×700, 12h and 24h). `docs/WINDOWS.md` has the renderer table and owner choices.
 
 ## Shipped in 1.3.2
 

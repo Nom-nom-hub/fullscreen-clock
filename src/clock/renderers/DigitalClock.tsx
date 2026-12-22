@@ -22,7 +22,8 @@ export const DigitalClock = memo(function DigitalClock({ el, settings }: Props) 
   const hourColor = cfg.hourColor || undefined;
   const minuteColor = cfg.minuteColor || undefined;
   const secondColor = cfg.secondColor || undefined;
-  const showAmPm = !!cfg.ampm && cycle === '12h';
+  // 12-hour time always carries an AM/PM cue; 24-hour time never does.
+  const showAmPm = cycle === '12h';
   const spacing = typeof cfg.digitSpacing === 'number' ? cfg.digitSpacing : 0;
 
   return (

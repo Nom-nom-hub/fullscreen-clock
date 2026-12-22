@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { DesignElement, Settings } from '../../schema/types';
-import { binaryTime } from '../format';
+import { binaryTime, resolveHourCycle } from '../format';
 import { useTimeTick } from '../hooks';
 import { getZonedParts } from '../time';
 
@@ -15,7 +15,9 @@ export const BinaryClock = memo(function BinaryClock({ el, settings }: Props) {
   const now = useTimeTick(1000);
   const parts = getZonedParts(now, cfg.timezone);
   const rep = cfg.representation === 'binary-5' || cfg.representation === 'binary-6' ? cfg.representation : 'bcd';
-  const cols = binaryTime(parts, showSeconds, rep);
+  const cycle = resolveHourCycle(cfg.hourCycle, settings.time.hourCycle);
+  const cols = binaryTime(parts, showSeconds, rep, cycle);
+  const period = cycle === '12h' ? (parts.hour < 12 ? 'AM' : 'PM') : null;
   const dot = Math.max(6, Number(cfg.dotSize) || 26);
   const gap = Math.max(0, Number(cfg.gap) || 10);
   const on = cfg.onColor || '#7df9c7';
@@ -39,6 +41,7 @@ export const BinaryClock = memo(function BinaryClock({ el, settings }: Props) {
             </div>
           ))}
         </div>
+        {period ? <span className="fsc-binary-label fsc-binary-period">{period}</span> : null}
       </div>
     );
   }
@@ -58,6 +61,7 @@ export const BinaryClock = memo(function BinaryClock({ el, settings }: Props) {
           </div>
         ))}
       </div>
+      {period ? <span className="fsc-binary-label fsc-binary-period">{period}</span> : null}
     </div>
   );
 });

@@ -696,7 +696,7 @@
           }
         },
         "config": {
-          "text": "LOCAL TIME · 24H",
+          "text": "LOCAL TIME",
           "textAlign": "center"
         },
         "animation": {

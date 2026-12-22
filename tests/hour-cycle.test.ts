@@ -16,6 +16,11 @@ function expectInherited(design: DesignLike, label: string) {
   for (const el of design.elements) {
     if (CLOCK_TYPES.has(el.type)) {
       expect(el.config.hourCycle, `${label} ${el.id}`).toBe('inherit');
+    } else if (el.type === 'word-clock') {
+      // Word clock keeps its historical `mode` key; "inherit" means it follows the app setting.
+      expect(el.config.mode, `${label} ${el.id}`).toBe('inherit');
+    } else if (el.type === 'binary-clock' && 'hourCycle' in el.config) {
+      expect(el.config.hourCycle, `${label} ${el.id}`).toBe('inherit');
     }
   }
 }

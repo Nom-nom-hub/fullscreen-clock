@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef } from 'react';
 import type { DesignElement, Gradient, Settings } from '../../schema/types';
 import { analogAngles } from '../format';
+import { useTimeTick } from '../hooks';
 import { gradientCss } from '../style';
 import { getZonedParts, timeService } from '../time';
 
@@ -20,6 +21,17 @@ function HandShape({ kind, len, tail, width, color }: { kind: string; len: numbe
   }
   // classic tapered baton
   return <polygon points={`${-width},${tail} 0,${-len} ${width},${tail}`} fill={color} />;
+}
+
+/** Optional small AM/PM text on the dial (between the pivot and the 6 numeral). */
+function AnalogPeriod({ tz, color }: { tz: string | undefined; color: string }) {
+  const now = useTimeTick(1000);
+  const parts = getZonedParts(now, tz);
+  return (
+    <text x={100} y={137} fill={color} fontSize={8.5} fontFamily="inherit" fontWeight={700} letterSpacing={0.9} textAnchor="middle" dominantBaseline="central">
+      {parts.hour < 12 ? 'AM' : 'PM'}
+    </text>
+  );
 }
 
 export const AnalogClock = memo(function AnalogClock({ el, settings }: Props) {
@@ -174,6 +186,7 @@ export const AnalogClock = memo(function AnalogClock({ el, settings }: Props) {
       {/* Pivot */}
       <circle cx="100" cy="100" r="5.4" fill={cfg.pivotColor || '#111111'} />
       <circle cx="100" cy="100" r={secondHand === 'none' ? 2.2 : 2} fill={secondHand === 'none' ? (cfg.hourColor || '#111111') : (cfg.secondColor || '#e5484d')} />
+      {cfg.showPeriod ? <AnalogPeriod tz={tz} color={cfg.numeralColor || cfg.tickColor || '#111111'} /> : null}
       {!clockwise ? null : null}
       {void settings}
     </svg>

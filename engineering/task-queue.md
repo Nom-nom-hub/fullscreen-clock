@@ -1,8 +1,26 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle 1.3.2
+Updated: 2026-12-22 (UTC), cycle after 1.3.2
 
-## Done in this cycle
+## Done in this cycle (cycle after 1.3.2)
+
+| # | Task | Type | Status |
+| --- | --- | --- | --- |
+| 1 | Audit every renderer at App 12h/24h; fix missing or wrong AM/PM cues | fix | done; Flip AM/PM card, Digital always AM/PM in 12h, Word follows App cycle + period, Binary hour cycle + label, Analog optional indicator, static "24H" labels removed |
+| 2 | Tests for each renderer's 12h/24h output; keep suite green | tests | done; `tests/twelve-hour.test.tsx` added, 28 files / 290 tests pass |
+| 3 | Browser checks at 1600×900 and 1366×700 in 12h and 24h | verification | done; 35 screenshots `docs/screenshots/hourcycle-*.jpg` |
+| 4 | Document renderer rules, limitations and owner choices in `docs/WINDOWS.md`; update engineering records and README | docs | done |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Owner decision on English 24-hour wording, 24h letter grid and default analog AM/PM indicator | Three choices left open on purpose | Pick wording ("It is fourteen o'clock" vs "fourteen hundred"); keep grid fallback or design a 24h grid; keep indicator off or on by default. |
+| 2 | Windows PC smoke test of the 1.3.2 installer | All native shell paths and the installed updater cannot be checked in this environment. | Install 1.3.2 (expect SmartScreen warning); set Settings → Time → Hour cycle to 12h and check Digital, Flip, World Clock, Binary, Word and Analog in a real clock window. |
+| 3 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 4 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed with an EV or OV certificate. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
+
+## Done in cycle 1.3.2
 
 | # | Task | Type | Status |
 | --- | --- | --- | --- |

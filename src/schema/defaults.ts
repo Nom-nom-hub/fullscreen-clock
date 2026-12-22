@@ -118,12 +118,12 @@ export function createElement(type: ElementType, config: Record<string, unknown>
   const base: Record<ElementType, { w: number; h: number; cfg: Record<string, unknown>; st: Partial<ElementStyle> }> = {
     'digital-clock': {
       w: 760, h: 190,
-      cfg: { hourCycle: 'inherit', showSeconds: true, showMilliseconds: false, leadingZero: true, hoursStyle: true, minutesStyle: true, secondsStyle: true, separator: ':', separatorBlink: false, separatorColor: null, ampm: false, digitSpacing: 0, timezone: 'local' },
+      cfg: { hourCycle: 'inherit', showSeconds: true, showMilliseconds: false, leadingZero: true, hoursStyle: true, minutesStyle: true, secondsStyle: true, separator: ':', separatorBlink: false, separatorColor: null, ampm: true, digitSpacing: 0, timezone: 'local' },
       st: { fontSize: 180, fontWeight: 600, letterSpacing: -0.02 },
     },
     'analog-clock': {
       w: 520, h: 520,
-      cfg: { timezone: 'local', dialColor: '#ffffff', dialGradient: null, borderColor: '#111111', borderWidth: 0, ticks: 'minor', tickColor: '#111111', numerals: 'arabic', numeralColor: '#111111', numeralSize: 34, hourHand: 'classic', minuteHand: 'classic', secondHand: 'needle', hourColor: '#111111', minuteColor: '#111111', secondColor: '#e5484d', pivotColor: '#111111', secondMode: 'stepped', direction: 'cw', shadow: true, tickCount: 60 },
+      cfg: { timezone: 'local', dialColor: '#ffffff', dialGradient: null, borderColor: '#111111', borderWidth: 0, ticks: 'minor', tickColor: '#111111', numerals: 'arabic', numeralColor: '#111111', numeralSize: 34, hourHand: 'classic', minuteHand: 'classic', secondHand: 'needle', hourColor: '#111111', minuteColor: '#111111', secondColor: '#e5484d', pivotColor: '#111111', secondMode: 'stepped', direction: 'cw', shadow: true, tickCount: 60, showPeriod: false },
       st: { color: '#111111' },
     },
     'flip-clock': {
@@ -133,12 +133,12 @@ export function createElement(type: ElementType, config: Record<string, unknown>
     },
     'binary-clock': {
       w: 320, h: 280,
-      cfg: { timezone: 'local', showSeconds: false, representation: 'bcd', onColor: '#7df9c7', offColor: 'rgba(255,255,255,0.08)', dotSize: 26, gap: 10, showLabels: true, labelColor: null, vertical: false },
+      cfg: { timezone: 'local', hourCycle: 'inherit', showSeconds: false, representation: 'bcd', onColor: '#7df9c7', offColor: 'rgba(255,255,255,0.08)', dotSize: 26, gap: 10, showLabels: true, labelColor: null, vertical: false },
       st: { fontSize: 14, fontWeight: 600 },
     },
     'word-clock': {
       w: 900, h: 300,
-      cfg: { language: 'en', display: 'phrase', timezone: 'local', showPeriod: true, highlightColor: '#ffb86b', inactiveColor: 'rgba(255,255,255,0.16)', mode: '12h', uppercase: true },
+      cfg: { language: 'en', display: 'phrase', timezone: 'local', highlightColor: '#ffb86b', inactiveColor: 'rgba(255,255,255,0.16)', mode: 'inherit', uppercase: true },
       st: { fontSize: 64, fontWeight: 500, letterSpacing: 0.02 },
     },
     date: {

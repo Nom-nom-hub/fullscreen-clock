@@ -114,8 +114,19 @@ export const FlipClock = memo(function FlipClock({ el, settings }: Props) {
             {cfg.showLabels ? <div className="fsc-flip-label">{labels[gi]}</div> : null}
           </div>
         ))}
+        {t.use24 ? null : (
+          // Split-flap AM/PM card: same card colours, hinge line and digit colour as the digits.
+          <div className="fsc-flip-period" aria-label={t.ampm} style={{ marginLeft: fs * 0.14 }}>
+            <div
+              className="flip-card fsc-flip-period-card"
+              style={{ ...vars, width: cardW * 1.15, height: cardH * 0.4, fontSize: fs * 0.2 }}
+            >
+              <span className="fsc-flip-period-top" style={{ background: flapColor }} aria-hidden="true" />
+              <span className="fsc-flip-period-text">{t.ampm}</span>
+            </div>
+          </div>
+        )}
       </div>
-      {t.use24 || !cfg.showLabels ? null : null}
     </div>
   );
 });

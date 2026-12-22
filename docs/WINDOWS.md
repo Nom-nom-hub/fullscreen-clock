@@ -54,10 +54,32 @@ The desktop shell enforces a Content Security Policy (`app.security.csp` in `src
 
 ## Hour cycle and older designs
 
-- From version 1.3.2 the stock presets and the marketplace designs store `hourCycle: "inherit"` on each clock element. Digital Clock, Flip Clock and World Clock elements then follow Settings → Time → Hour cycle, so a change there applies to every design that uses the default.
+- From version 1.3.2 the stock presets and the marketplace designs store `hourCycle: "inherit"` on each clock element. Clock elements then follow Settings → Time → Hour cycle, so a change there applies to every design that uses the default.
 - Designs that you already had before 1.3.2 keep their own stored switch. Old designs that were saved with only `format: "12h"` or `format: "24h"` are migrated to that explicit value (not "App"), and designs you copied or imported with an explicit 24h or 12h value keep it. This is on purpose: an existing design does not change its look after the update.
-- To make an element follow the app setting again: open the design in Studio, select the Digital Clock, Flip Clock or World Clock element on the canvas (or in Layers), open Inspector → Time → Hour cycle, and choose **App**. The options are App, 24h and 12h. Save the design. Clock Mode and the installed Windows app then use the Settings → Time → Hour cycle value for that element.
-- The same "Hour cycle" control is available for the Digital Clock and Flip Clock element types and for the World Clock element.
+- To make an element follow the app setting again: open the design in Studio, select the clock element on the canvas (or in Layers), open Inspector → Time → Hour cycle, and choose **App**. The options are App, 24h and 12h. Save the design. Clock Mode and the installed Windows app then use the Settings → Time → Hour cycle value for that element.
+
+### 12-hour and 24-hour mode in every renderer
+
+Settings → Time → Hour cycle is a single app setting, and every clock renderer now reads it. Rule: in 12-hour mode every view that shows a clock time also shows an AM/PM cue; in 24-hour mode no view shows AM or PM.
+
+| Renderer | 12-hour mode | 24-hour mode |
+| --- | --- | --- |
+| Digital Clock (also in Midnight, Terminal and other presets) | 1–12 hour, optional leading zero, AM/PM label after the digits (always shown in 12h; the old per-element "Show AM / PM" toggle was removed). | 0–23 hour, no AM/PM. |
+| Flip Clock | Split-flap digits for the 1–12 hour plus a small split-flap AM/PM card at the right end of the row, in the same card colour, top-flap tint and hinge style as the digits. | Same layout as before 12-hour support: digits only, no AM/PM card. |
+| World Clock rows (Futuristic, etc.) | 1–12 hour with a small AM/PM label after the time. The date line under the clock holds only the date; it never embeds a time or a period. | 0–23 hour, no AM/PM. |
+| Ambient Widgets (Sun arc, Moon phase, Calendar month) | Sun-arc sunrise and sunset times carry AM/PM (for example `5:55 AM`). Moon phase and calendar month show no clock time. | Sunrise and sunset without AM/PM (for example `05:55`). |
+| Binary Clock (BCD, Binary 5, Binary 6) | Encodes the 1–12 hour (midnight and noon = 12) and shows a small AM/PM label beside the dots. Choose Hour cycle → App / 24h / 12h in Inspector → Time. | Encodes the 0–23 hour, no AM/PM label. |
+| Word Clock (phrase mode) | Speaks the 1–12 hour ("It is five past three") and adds a small AM/PM chip in the highlight colour at the end of the phrase. | Speaks the 0–23 hour ("It is five past fifteen", "It is fourteen o'clock"; next hour rolls over at midnight) and adds no period. Choose Hour cycle → App / 12h / 24h in Inspector → Time. |
+| Word Clock (English letter grid, OLED) | Lights the words and the AM or PM letters in the top row. | The letter grid has no 24-hour row, so in 24-hour mode the clock speaks the 24-hour phrase instead (same words, no period). This is deliberate; see the owner decisions below. |
+| Analog Clock | The dial is always a 12-hour dial: hour hand position shows morning or afternoon only by context. In Inspector → Dial, turn on "Show AM / PM indicator" to draw a small AM/PM label between the pivot and the 6 numeral. It is off by default, so stock Analog Classic is unchanged. | The dial stays a 12-hour dial. If the AM/PM indicator is on, it still shows the real AM/PM (an analog dial cannot be read in 24 hours without a second hand or day/night ring). |
+
+How to tell morning from afternoon without a period: on a plain 12-hour analog dial you cannot, from the dial alone. Read the date line (today vs tomorrow), the progress ring or the sun arc, or turn on the optional AM/PM indicator. On the Word Clock phrase the 12-hour period chip is always shown; on the English letter grid the AM/PM row is always lit.
+
+Owner-facing choices left as they are (not guessed):
+
+- English 24-hour wording: "It is fourteen o'clock", "It is quarter to twenty one", "It is five past zero" follow the German 24-hour word clock pattern. If you prefer "fourteen hundred", "two fifteen PM" or a 24-hour-only phrase set, that is a copy decision.
+- The English letter grid is a 12-hour matrix (its top row spells AM and PM). In 24-hour mode it falls back to the phrase view; a separate 24-hour grid would be a new layout.
+- The analog AM/PM indicator is optional and off by default. Make it on-by-default only if you accept changing the stock Analog Classic look.
 
 ## Build requirements (Windows 10/11, x64)
 

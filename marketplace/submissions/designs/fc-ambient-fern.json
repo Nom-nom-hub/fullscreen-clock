@@ -336,7 +336,7 @@
           "showPeriod": true,
           "highlightColor": "#ffe1ab",
           "inactiveColor": "rgba(255,255,255,0.3)",
-          "mode": "12h",
+          "mode": "inherit",
           "uppercase": false
         },
         "animation": {

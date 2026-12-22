@@ -12,5 +12,5 @@ export default defineConfig({
   server: { host: '0.0.0.0', port: 3000, strictPort: true, allowedHosts: [...extraHosts, 'localhost', '127.0.0.1'] },
   preview: { host: '0.0.0.0', port: 3000, allowedHosts: [...extraHosts, 'localhost', '127.0.0.1'] },
   build: { target: 'es2021', outDir: 'dist', sourcemap: false },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'] },
+  test: { environment: 'node', include: ['tests/**/*.test.{ts,tsx}'] },
 });

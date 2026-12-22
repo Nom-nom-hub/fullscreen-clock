@@ -1,6 +1,42 @@
 # Quality report
 
-Cycle: 1.3.2, 2026-12-22 (UTC)
+## Cycle after 1.3.2 — 12-hour mode in every renderer (2026-12-22 UTC)
+
+Scope: local production build of the web app (`npm run build`, `dist` served by `vite preview`), Chromium, Clock Mode at 1600×900 and 1366×700 with Settings → Time → Hour cycle set to 12h and to 24h.
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | pass |
+| `vitest run` | 28 files, 290 tests pass (12 new in `tests/twelve-hour.test.tsx`) |
+| `npm run build` | pass |
+| Marketplace validator | 53 submissions valid; catalog 53 items; self-test pass |
+| Repo-wide search for internal host names | clean |
+| README badge | tests 290; website badge kept |
+
+### Renderer audit (12h / 24h)
+
+| Renderer | Before in 12h | After in 12h | 24h after |
+| --- | --- | --- | --- |
+| Digital | AM/PM only if the old toggle was on; default off in older elements | AM/PM always shown | no AM/PM |
+| Flip | no AM/PM at all (empty placeholder) | split-flap AM/PM card at end of row | unchanged digits-only layout |
+| World Clock rows | AM/PM shown; date line has no time | same, plus aria-label period | no AM/PM; date line has no time |
+| Analog | 12h dial, no period | optional "Show AM / PM indicator" (default off) draws AM/PM under the pivot | same (real AM/PM when indicator on) |
+| Word phrase | AM/PM only through letter grid; phrase had no period; followed element `mode`, not App | follows App cycle; AM/PM chip in 12h | 24h hour words, no period |
+| Word English grid | 24h mode still lit 12h words and AM/PM letters | AM/PM letters lit only for the real half-day | falls back to 24h phrase without period |
+| Binary | ignored App cycle; encoded 0–23 and showed no AM/PM | Hour cycle App/24h/12h; encodes 1–12; AM/PM label | encodes 0–23; no label |
+| Sun arc widget | followed cycle (untested) | sunrise/sunset carry AM/PM (e.g. `5:55 AM`) | no AM/PM (`05:55`) |
+| Moon phase / Calendar month | no clock time | no clock time | no clock time |
+
+Browser checks: Minimal, Midnight and Terminal (digital), Flip Studio, Futuristic (world rows), Analog Classic, Ambient (phrase), OLED (grid), Terminal (binary), Sun arc widget, and a design with the analog indicator on. DOM checks found zero period elements in every 24h view and no element overflow at either viewport. OLED grid at 02:55 lit only IT IS, PM, THREE, OCLOCK; 24h OLED showed the phrase "It is five to fifteen". Sun arc 12h: `5:55 AM`, `6:02 PM`, `Night`; 24h: `05:55`, `18:02`, `Night`. Screenshots: 35 files `docs/screenshots/hourcycle-*.jpg`.
+
+Docs: `docs/WINDOWS.md` renderer table, limitations and owner choices; README verification bullet and badge; engineering records.
+
+Owner decisions named: English 24-hour phrasing ("It is fourteen o'clock"; "quarter past zero"), English letter grid has no 24-hour form (phrase fallback), analog AM/PM indicator off by default.
+
+Not verified: real Windows PC (same list as below); no version bump or release this cycle.
+
+## Cycle 1.3.2 — release verification (2026-12-22 UTC)
+
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.2, live catalog and raw submissions on the live host, local production build of the web app (Chromium), GitHub Pages landing site.
 
 ## Release 1.3.2
@@ -45,7 +81,7 @@ First attempt (run `51147942676`) built the app but failed in "Publish release" 
 - `docs/WINDOWS.md`: section "Hour cycle and older designs" says older copied designs keep their stored switch and tells how to set an element back to "App" (Studio → select Digital Clock, Flip Clock or World Clock → Inspector → Time → Hour cycle → App).
 - README: release bullet at v1.3.2, new verification bullet, website badge kept, tests badge 278.
 
-Checks: `tsc --noEmit` pass, `vitest run` 27 files / 278 tests pass, `npm run build` pass, marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+Checks (cycle 1.3.2): `tsc --noEmit` pass, `vitest run` 27 files / 278 tests pass, `npm run build` pass, marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
 
 ## Not verified (Windows PC only)
 

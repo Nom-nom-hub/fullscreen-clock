@@ -161,7 +161,7 @@ const midnight = preset(
     el('utc-offset', { timezone: 'local' }, {
       fontFamily: 'sans', fontSize: 14, fontWeight: 600, letterSpacing: 0.22, textTransform: 'uppercase', color: 'rgba(226,234,255,0.34)', textAlign: 'left',
     }, { id: 'midnight-utc', name: 'UTC offset', x: 250, y: 1004, w: 220, h: 28, z: 2, anim: { type: 'fade', duration: 1000, delay: 700 } }),
-    el('text', { text: 'LOCAL TIME · 24H' }, {
+    el('text', { text: 'LOCAL TIME' }, {
       fontFamily: 'sans', fontSize: 14, fontWeight: 600, letterSpacing: 0.22, textTransform: 'uppercase', color: 'rgba(226,234,255,0.34)', textAlign: 'right',
     }, { id: 'midnight-note', name: 'Note', x: 1670, y: 1004, w: 260, h: 28, z: 2, anim: { type: 'fade', duration: 1000, delay: 700 } }),
   ]
@@ -376,7 +376,7 @@ const terminal = preset(
     el('progress', { shape: 'linear', metric: 'day', thickness: 2, trackColor: 'rgba(125,249,199,0.12)', cap: 'round', showLabel: true, labelColor: '#3ddc84', labelSize: 12 }, {
       fontFamily: 'mono', fontSize: 12, fontWeight: 600, letterSpacing: 0.14, color: '#7df9c7', textAlign: 'right',
     }, { id: 'terminal-progress', name: 'Day progress', x: 1430, y: 846, w: 420, h: 46, z: 2, anim: { type: 'fade', duration: 900, delay: 500 } }),
-    el('text', { text: '24H · LOCAL NODE' }, {
+    el('text', { text: 'LOCAL NODE' }, {
       fontFamily: 'mono', fontSize: 13, fontWeight: 500, letterSpacing: 0.2, textTransform: 'uppercase', color: 'rgba(125,249,199,0.45)', textAlign: 'right',
     }, { id: 'terminal-node', name: 'Node', x: 1640, y: 918, w: 320, h: 24, z: 2, anim: { type: 'fade', duration: 900, delay: 550 } }),
   ]
@@ -568,7 +568,7 @@ const ambient = preset(
       fontFamily: 'sans', fontSize: 15, fontWeight: 600, letterSpacing: 0.34, textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)', textAlign: 'center',
     }, { id: 'ambient-tz', name: 'Timezone', x: 960, y: 336, w: 480, h: 30, z: 2, anim: { type: 'fade', duration: 1200, delay: 100 } }),
     el('word-clock', {
-      language: 'en', display: 'phrase', timezone: 'local', showPeriod: true, highlightColor: '#ffe1ab', inactiveColor: 'rgba(255,255,255,0.3)', mode: '12h', uppercase: false,
+      language: 'en', display: 'phrase', timezone: 'local', showPeriod: true, highlightColor: '#ffe1ab', inactiveColor: 'rgba(255,255,255,0.3)', mode: 'inherit', uppercase: false,
     }, {
       fontFamily: 'sans', fontSize: 84, fontWeight: 300, letterSpacing: 0.005, lineHeight: 1.2, color: 'rgba(255,255,255,0.88)', textAlign: 'center',
       shadow: shadow({ x: 0, y: 12, blur: 40, color: 'rgba(8,6,30,0.55)' }),
@@ -607,7 +607,7 @@ const oled = preset(
       fontFamily: 'sans', fontSize: 12, fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', color: '#343434', textAlign: 'center',
     }, { id: 'oled-top', name: 'Label', x: 960, y: 134, w: 360, h: 22, z: 2, anim: { type: 'fade', duration: 1600, delay: 100 } }),
     el('word-clock', {
-      language: 'en', display: 'grid', timezone: 'local', showPeriod: true, highlightColor: '#e8c79a', inactiveColor: '#1d1d1d', mode: '12h', uppercase: true,
+      language: 'en', display: 'grid', timezone: 'local', showPeriod: true, highlightColor: '#e8c79a', inactiveColor: '#1d1d1d', mode: 'inherit', uppercase: true,
     }, {
       fontFamily: 'mono', fontSize: 68, fontWeight: 500, letterSpacing: 0.06, lineHeight: 1.0, color: '#1d1d1d', textAlign: 'center',
       glow: glow('#e8c79a', 14, 0.35),
