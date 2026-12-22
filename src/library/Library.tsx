@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StageSurface } from '../clock/Stage';
 import { Button, Icon, IconButton, Modal, Segmented, Select, TextInput, Toggle } from '../components/ui';
 import type { Design } from '../schema/types';
@@ -13,11 +13,51 @@ interface Props {
   onPresent: (design: Design, monitorId: number | null) => void;
 }
 
+/** Pauses a card's clock preview while it is offscreen or while the grid is being scrolled. */
+function CardPreview({ design, scrolling, children }: { design: Design; scrolling: boolean; children: ReactNode }) {
+  const app = useApp();
+  const holderRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = holderRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (rows) => setVisible(rows.some((r) => r.isIntersecting)),
+      { rootMargin: '160px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={holderRef} className="design-card-preview">
+      <StageSurface design={design} settings={app.settings} playing={visible && !scrolling} />
+      <span className="design-card-badge">{design.origin === 'builtin' ? 'Preset' : design.origin === 'imported' ? 'Imported' : 'My design'}</span>
+      {children}
+    </div>
+  );
+}
+
 export function Library({ onOpenStudio, onPresent }: Props) {
   const app = useApp();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'favorites' | string>('all');
   const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [scrolling, setScrolling] = useState(false);
+  const scrollTimer = useRef<number | null>(null);
+  const onPageScroll = () => {
+    if (scrollTimer.current === null) setScrolling(true);
+    if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current);
+    scrollTimer.current = window.setTimeout(() => {
+      scrollTimer.current = null;
+      setScrolling(false);
+    }, 140);
+  };
+  useEffect(() => () => {
+    if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current);
+  }, []);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [renameTarget, setRenameTarget] = useState<Design | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -184,7 +224,7 @@ export function Library({ onOpenStudio, onPresent }: Props) {
   };
 
   return (
-    <div className="page">
+    <div className={`page ${scrolling ? 'is-scrolling' : ''}`} onScroll={onPageScroll}>
       <div className="page-head">
         <div>
           <div className="page-eyebrow"><Icon name="sparkles" size={13} /> Local design library</div>
@@ -257,9 +297,7 @@ export function Library({ onOpenStudio, onPresent }: Props) {
                 }
               }}
             >
-              <div className="design-card-preview">
-                <StageSurface design={d} settings={app.settings} />
-                <span className="design-card-badge">{isBuiltin ? 'Preset' : d.origin === 'imported' ? 'Imported' : 'My design'}</span>
+              <CardPreview design={d} scrolling={scrolling}>
                 <button
                   type="button"
                   className={`design-card-fav ${isFav ? 'is-fav' : ''}`}
@@ -274,7 +312,7 @@ export function Library({ onOpenStudio, onPresent }: Props) {
                   <Button size="sm" icon="play" onClick={(e) => { e.stopPropagation(); presentFromCard(d); }}>Present</Button>
                   <Button size="sm" icon="monitor" onClick={(e) => { e.stopPropagation(); openDisplayDialog(d); }} title="Open on a chosen display with its own tone and window options">Display…</Button>
                 </div>
-              </div>
+              </CardPreview>
               <div className="design-card-body">
                 <div className="design-card-name"><span>{d.name}</span></div>
                 <div className="design-card-meta">{isBuiltin ? d.family : d.origin === 'imported' ? 'Imported design' : 'Custom design'} · {d.elements.length} {d.elements.length === 1 ? 'element' : 'elements'}</div>
