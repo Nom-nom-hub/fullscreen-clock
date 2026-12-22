@@ -1,2 +1,75 @@
-# fullscreen-clock
-Fullscreen Clock — a local-first clock design studio for Windows and the web. Tauri 2 + React + TypeScript.
+# Fullscreen Clock
+
+V1 of Fullscreen Clock: a local-first clock design app. It turns a screen into a fully customizable clock display. Three environments share one design system and one clock engine:
+
+- **Clock Mode**: borderless fullscreen display, with optional cursor hiding, dimming and always-on-top (desktop).
+- **Design Studio**: a real visual editor. Drag, resize, snap, align, distribute, layers, undo/redo, inspector, live preview on the same stage that Clock Mode uses.
+- **Design Library**: 12 built-in art-directed presets, plus your own designs, search, favorites, collections, import/export and per-display assignment.
+
+Live web build: <https://fullscreen-clock-uanaoy.freebuff.site>
+
+Windows source and releases: <https://github.com/Nom-nom-hub/fullscreen-clock>
+
+- Download the Windows installer from the latest release: <https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest>
+- Installed Windows apps update themselves from inside the app (Settings → About → Check for updates).
+- Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
+
+## What is in V1
+
+- **Five clock types**: digital (12h/24h, seconds, milliseconds, blinking separator), analog (smooth or stepped hands, 3 hand sets, 3 tick styles, arabic/roman/none numerals, gradients, shadows), flip, binary (BCD, 6-bit, 5-bit rows), word clock (letter grid, plus phrase mode in EN, DE, ES, FR, IT, PT).
+- **18 element types**: 5 clocks, date, timezone label, city label, UTC offset, world clock, progress (day/week/month/year/countdown), stopwatch, countdown, pomodoro, weather, text, divider, shape.
+- **Versioned JSON schema (v1)**: validation, migration of legacy shapes, safe import and export. Imports only ever run `JSON.parse` plus schema sanitising; no code is evaluated and unsafe asset URLs (for example `javascript:` or non-image data URLs) are removed.
+- **Backgrounds**: solid, gradient, image, video, six animated kinds, overlay, noise, vignette, scanlines.
+- **Per-element styling**: typography, color/gradient text, box, border, shadow, glow, outline, blur, fill, rotation, opacity, entry/loop animations.
+- **One time service**: a single loop aligned to real second boundaries, visibility-aware, with zoned time through `Intl` (DST-correct). Stopwatch, countdown and pomodoro use monotonic timers.
+- **Utilities**: stopwatch with laps, countdown, pomodoro, alarms, weather (degrades to an offline label when no network).
+- **Light and dark clocks**: the app has a dark and a light theme, and clocks follow it by default (“Clock theme: Match app”). You can also keep all clocks dark or all clocks light, and a button in the Clock Mode controls flips the tone for that session. Every design keeps its layout and accents in both tones: the engine inverts colour lightness, keeps hue and switches animated backgrounds to light bases. Image and video sources are never changed.
+- **In-app updates (Windows app)**: the app checks GitHub Releases for a newer signed release when it starts, and on demand in Settings → About. It downloads, verifies and installs the update, then offers a restart. Releases are built and signed by the Release workflow on GitHub Actions.
+- **Settings**: theme (dark or light), clock theme (match app, dark or light), environment, default design, time, appearance, performance, storage, importable fonts, shortcuts, weather, monitors, software updates.
+- **Storage**: `localStorage` in the browser; the desktop shell stores the same state JSON plus designs/settings/alarms in SQLite. Built-in presets are cloned from code at boot and are never stored or overwritten.
+
+## Architecture
+
+| Layer | Path | Role |
+| --- | --- | --- |
+| Schema | `src/schema/` | Types, defaults, validation/sanitising, migration, import/export |
+| Engine | `src/clock/` | Time zones, formatting, `TimeService`, stage scaling, backgrounds, element views, renderers |
+| Elements | `src/elements/` | Field definitions for the inspector per element type |
+| Services | `src/services/` | Timers, notifications, weather, monitor logic, Tauri bridge |
+| Stores | `src/store/` | `appStore` (designs, settings, alarms, collections), `editorStore` (draft, history) |
+| UI | `src/library`, `src/editor`, `src/utilities`, `src/settings`, `src/clock-mode`, `src/app` | Environments and app shell |
+| Components | `src/components/` | Custom design-system controls, icons, error boundary |
+| Presets | `src/presets/` | 12 built-in designs |
+| Desktop shell | `src-tauri/` | Tauri 2 + Rust: SQLite, monitors, clock windows, global shortcuts, tray, startup, notifications, exports |
+| Tests | `tests/` | Clock engine, schema, editor store, storage, desktop logic |
+
+Styling uses CSS variables with dark-first tokens and a light theme; every control (buttons, toggles, sliders, selects, colour fields, gradient editor, timezone picker, durations, modals) is a custom component.
+
+## Scripts
+
+- `npm run dev`: Vite dev server.
+- `npm run build`: typecheck and production build into `dist/`.
+- `npm test`: Vitest suite (109 tests).
+- `npm run tauri build`: Windows installer (MSI + NSIS) from `src-tauri/` on a Windows machine with Rust and the Tauri CLI. The Release workflow runs the same build on every new version.
+
+See `docs/WINDOWS.md` for the Windows shell, installer configuration and native behaviours. See `docs/UPDATES.md` for releases and in-app updates.
+
+## Verification status
+
+Verified on this Linux cloud machine, in a real browser (Chromium) at 1440×900 and 1024×720, against both the dev server and the deployed site:
+
+- Library, Studio, Utilities and Settings render without console or page errors, in dark and light theme.
+- Studio interactions: add element, drag, resize, undo/redo, 12h switch, rename, save, save-as-new, persistence across reload, export download, import of a valid design and of a hostile file (unknown element type, invalid time zone, script strings, `javascript:` image URL). The hostile file is sanitised and never runs code.
+- Clock Mode opens from Studio and from a direct clock URL, and Escape exits. Presets render correctly in Clock Mode.
+- Light and dark clocks: in Chromium at 1440×900, with the app in light theme the dark presets render as light clocks and the light Studio preset renders dark in dark theme. Viewed in Clock Mode: light-tone Midnight, Retro, Terminal, OLED, Ambient, Futuristic and Analog Classic, and dark-tone Studio. Also viewed: the Studio editor canvas with light-tone Midnight, and the Clock Mode tone button switching Midnight between light and dark. Unit tests cover the colour transform for all 12 presets.
+- Settings → Appearance shows the “Clock theme” control (Match app / Dark / Light); Settings → About shows the Software updates row and the web-build note in the browser.
+- `tsc --noEmit` passes; `npm run build` passes; 124 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
+
+Not verifiable here (needs a Windows machine with Rust):
+
+- Compiling and running `src-tauri/` and producing the MSI/NSIS installer.
+- Real tray icon and menu, global shortcuts, launch at sign-in, native notifications and system monitor enumeration.
+- Real multi-display layout and window placement across mixed DPI and unplugged displays. The placement rules are unit-tested in `tests/desktop.test.ts` and mirrored in Rust.
+- The in-app updater end to end: the Rust updater plugins, the Release workflow run and installing an update on a real Windows PC. The GitHub check, download, install and restart code paths in the app cannot run in a browser.
+
+In the browser, displays 2 and 3 are clearly labelled virtual preview slots; the browser cannot place windows on separate physical monitors.

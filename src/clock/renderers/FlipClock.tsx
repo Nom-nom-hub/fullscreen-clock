@@ -1,0 +1,103 @@
+import { memo, useEffect, useRef, useState } from 'react';
+import type { DesignElement, Settings } from '../../schema/types';
+import { clockGroups, digitalTokens, resolveHourCycle } from '../format';
+import { useTimeTick } from '../hooks';
+import { getZonedParts } from '../time';
+
+interface Props {
+  el: DesignElement;
+  settings: Settings;
+}
+
+interface CardVars extends React.CSSProperties {
+  '--flip-card': string;
+  '--flip-flap': string;
+  '--flip-digit': string;
+  '--flip-hinge': string;
+  '--flip-h': string;
+}
+
+const FlipDigit = memo(function FlipDigit({ value, vars, width, height, fontSize, duration }: { value: string; vars: CardVars; width: number; height: number; fontSize: number; duration: number }) {
+  const [state, setState] = useState({ cur: value, prev: value, flip: false });
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (value === state.cur) return;
+    setState({ cur: value, prev: state.cur, flip: true });
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setState((s) => ({ ...s, flip: false })), duration);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [value, state.cur, duration]);
+
+  const topValue = state.flip ? state.prev : state.cur;
+  return (
+    <div className="flip-card" style={{ ...vars, width, height, fontSize }}>
+      <div className="flip-half flip-top">
+        <span>{topValue}</span>
+      </div>
+      <div className="flip-half flip-bottom">
+        <span>{state.cur}</span>
+      </div>
+      {state.flip ? (
+        <>
+          <div className="flip-half flip-top flip-anim-top" style={{ animationDuration: `${duration / 2}ms` }}>
+            <span>{state.prev}</span>
+          </div>
+          <div className="flip-half flip-bottom flip-anim-bottom" style={{ animationDuration: `${duration / 2}ms`, animationDelay: `${duration / 2}ms` }}>
+            <span>{state.cur}</span>
+          </div>
+        </>
+      ) : null}
+      <div className="flip-hinge" />
+    </div>
+  );
+});
+
+export const FlipClock = memo(function FlipClock({ el, settings }: Props) {
+  const cfg = el.config as Record<string, any>;
+  const now = useTimeTick(1000);
+  const parts = getZonedParts(now, cfg.timezone);
+  const cycle = resolveHourCycle(cfg.hourCycle, settings.time.hourCycle);
+  const t = digitalTokens(parts, cycle, { leadingZero: true });
+  const showSeconds = !!cfg.showSeconds;
+  const groups = clockGroups(t, showSeconds);
+  const fs = el.style.fontSize;
+  const cardW = fs * 0.72;
+  const cardH = fs * 1.16;
+  const gap = Number(cfg.gap ?? 8);
+  const cardColor = cfg.cardColor || '#1c1d22';
+  const flapColor = cfg.flapColor || '#26272e';
+  const digitColor = cfg.digitColor || '#f5f1e8';
+  const hingeColor = cfg.hingeColor || 'rgba(0,0,0,0.5)';
+  const duration = 520;
+
+  const vars: CardVars = {
+    '--flip-card': cardColor,
+    '--flip-flap': flapColor,
+    '--flip-digit': digitColor,
+    '--flip-hinge': hingeColor,
+    '--flip-h': `${cardH}px`,
+  };
+
+  const labels = ['Hours', 'Minutes', 'Seconds'];
+
+  return (
+    <div className="fsc-flip" style={{ fontSize: fs * 0.12 }}>
+      <div className="fsc-flip-row" style={{ gap: fs * 0.16 }}>
+        {groups.map((g, gi) => (
+          <div className="fsc-flip-group" key={gi} style={{ gap: fs * 0.07 }}>
+            <div className="fsc-flip-cards" style={{ gap }}>
+              {g.split('').map((d, di) => (
+                <FlipDigit key={di} value={d} vars={vars} width={cardW} height={cardH} fontSize={fs * 0.84} duration={duration} />
+              ))}
+            </div>
+            {cfg.showLabels ? <div className="fsc-flip-label">{labels[gi]}</div> : null}
+          </div>
+        ))}
+      </div>
+      {t.use24 || !cfg.showLabels ? null : null}
+    </div>
+  );
+});

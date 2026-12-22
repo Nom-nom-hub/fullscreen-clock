@@ -1,0 +1,181 @@
+/**
+ * Bridge to the Tauri Windows shell. In the browser every function degrades gracefully
+ * so the whole app remains usable as a local-first web app.
+ */
+export interface MonitorInfo {
+  id: number;
+  name: string;
+  width: number;
+  height: number;
+  scaleFactor: number;
+  isPrimary: boolean;
+  x: number;
+  y: number;
+  virtual?: boolean;
+}
+
+export interface AppInfo {
+  version: string;
+  platform: string;
+  dataDir: string;
+  dbPath: string;
+}
+
+export async function getAppInfo(): Promise<AppInfo | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<AppInfo>('get_info');
+  } catch (e) {
+    console.warn('get_info failed', e);
+    return null;
+  }
+}
+
+export function isDesktop(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke: call } = await import('@tauri-apps/api/core');
+  return call<T>(cmd, args);
+}
+
+export async function listMonitors(): Promise<MonitorInfo[]> {
+  if (isDesktop()) {
+    try {
+      return await invoke<MonitorInfo[]>('list_monitors');
+    } catch (e) {
+      console.warn('list_monitors failed', e);
+    }
+  }
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const w = typeof window !== 'undefined' ? Math.round(window.screen.width * dpr) : 1920;
+  const h = typeof window !== 'undefined' ? Math.round(window.screen.height * dpr) : 1080;
+  // The browser exposes one real display. Two virtual slots let you try per-display assignments;
+  // they present in the same window. The Windows build uses real monitors.
+  return [
+    { id: 0, name: 'This display', width: w, height: h, scaleFactor: dpr, isPrimary: true, x: 0, y: 0 },
+    { id: 1, name: 'Display 2 (virtual preview)', width: 1920, height: 1080, scaleFactor: 1, isPrimary: false, x: 0, y: 0, virtual: true },
+    { id: 2, name: 'Display 3 (virtual preview)', width: 1920, height: 1080, scaleFactor: 1, isPrimary: false, x: 0, y: 0, virtual: true },
+  ];
+}
+
+export async function openClockWindow(designId: string | null, monitorId: number | null, displayKey?: string | null): Promise<string | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<string>('open_clock', { designId, monitorId, displayKey: displayKey ?? null });
+  } catch (e) {
+    console.warn('open_clock failed', e);
+    return null;
+  }
+}
+
+export async function closeClockWindow(label?: string | null): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('close_clock', { label: label ?? null });
+  } catch (e) {
+    console.warn('close_clock failed', e);
+  }
+}
+
+export async function setAlwaysOnTop(label: string, onTop: boolean): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('set_always_on_top', { label, onTop });
+  } catch (e) {
+    console.warn(e);
+  }
+}
+
+export async function setFullscreenDesktop(label: string, fullscreen: boolean, monitorId?: number | null): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('set_fullscreen', { label, fullscreen, monitorId: monitorId ?? null });
+  } catch (e) {
+    console.warn(e);
+  }
+}
+
+export async function setStartup(enabled: boolean): Promise<boolean> {
+  if (!isDesktop()) return false;
+  try {
+    await invoke('set_startup', { enabled });
+    return true;
+  } catch (e) {
+    console.warn('set_startup failed', e);
+    return false;
+  }
+}
+
+export async function registerGlobalShortcuts(openClock: string, showApp: string): Promise<boolean> {
+  if (!isDesktop()) return false;
+  try {
+    await invoke('register_global_shortcuts', { openClock, showApp });
+    return true;
+  } catch (e) {
+    console.warn('register_global_shortcuts failed', e);
+    return false;
+  }
+}
+
+export async function writeExport(filename: string, contents: string): Promise<string | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<string>('write_export', { filename, contents });
+  } catch (e) {
+    console.warn('write_export failed', e);
+    return null;
+  }
+}
+
+export async function backupDatabase(): Promise<string | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<string>('backup_database', { path: null });
+  } catch (e) {
+    console.warn('backup_database failed', e);
+    return null;
+  }
+}
+
+export async function showMainWindow(): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('show_main');
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function onDesktopEvent<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
+  if (!isDesktop()) return () => undefined;
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    const un = await listen<T>(event, (e) => handler(e.payload));
+    return un;
+  } catch {
+    return () => undefined;
+  }
+}
+
+/** Normalize an accelerator from the shortcut editor ("Mod+S") to a DOM KeyboardEvent check. */
+export function matchesAccel(e: KeyboardEvent, accel: string): boolean {
+  const parts = accel.split('+').map((p) => p.trim().toLowerCase()).filter(Boolean);
+  if (!parts.length) return false;
+  const key = parts[parts.length - 1];
+  const mods = new Set(parts.slice(0, -1));
+  const wantMod = mods.has('mod') || mods.has('ctrl') || mods.has('cmd') || mods.has('meta');
+  const wantShift = mods.has('shift');
+  const wantAlt = mods.has('alt');
+  const hasMod = e.ctrlKey || e.metaKey;
+  if (wantMod !== hasMod) return false;
+  if (wantShift !== e.shiftKey) return false;
+  if (wantAlt !== e.altKey) return false;
+  const k = e.key.toLowerCase();
+  if (key === 'delete') return k === 'delete';
+  if (key === 'space') return k === ' ' || k === 'spacebar';
+  if (key === 'enter') return k === 'enter';
+  if (key === 'escape') return k === 'escape';
+  return k === key;
+}

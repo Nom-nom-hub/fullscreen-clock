@@ -1,0 +1,472 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '../components/ui';
+import { Button, Modal } from '../components/ui';
+import { ClockMode } from '../clock-mode/ClockMode';
+import { DesignStudio } from '../editor/DesignStudio';
+import { Library, openDesignInStudio } from '../library/Library';
+import { Settings } from '../settings/Settings';
+import { Utilities } from '../utilities/Utilities';
+import { appStore, useApp } from '../store/appStore';
+import { editorStore, useEditor } from '../store/editorStore';
+import type { Design } from '../schema/types';
+import { registerStoredFonts } from '../storage/state';
+import { timeService } from '../clock/time';
+import { utilities } from '../services/timers';
+import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
+import { closeClockWindow, isDesktop, onDesktopEvent, openClockWindow, showMainWindow, listMonitors, type MonitorInfo } from '../services/desktop';
+import { assignedMonitorFor } from '../services/monitors';
+import { checkForUpdate } from '../services/updater';
+
+type Env = 'library' | 'studio' | 'utilities' | 'settings';
+
+const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+const isClockWindowUrl = urlParams.get('env') === 'clock';
+const urlDesignId = urlParams.get('design');
+const urlMonitorId = urlParams.get('monitor');
+
+interface ClockSession {
+  design: Design;
+  sourceId: string | null;
+  monitorId: number | null;
+  desktopWindow: boolean;
+  monitorName?: string;
+}
+
+let toastSeq = 0;
+
+export function App() {
+  const app = useApp();
+  const editor = useEditor();
+  const [env, setEnv] = useState<Env>('library');
+  const [clock, setClock] = useState<ClockSession | null>(null);
+  const [toasts, setToasts] = useState<(ToastEvent & { id: number })[]>([]);
+  const [pending, setPending] = useState<{ label: string; run: () => void } | null>(null);
+  const prevEnv = useRef<Env>('library');
+  const startupDone = useRef(false);
+  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+
+  /* ---------------- Boot ---------------- */
+  useEffect(() => {
+    void appStore.init();
+    void registerStoredFonts();
+  }, []);
+
+  useEffect(() => {
+    listMonitors().then(setMonitors);
+  }, [app.ready]);
+
+  /* ---------------- Apply appearance + performance settings ---------------- */
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = app.settings.theme;
+    root.dataset.reducedMotion = app.settings.reducedMotion ? 'true' : 'false';
+    root.style.setProperty('--ui-scale', String(app.settings.uiScale));
+    timeService.setFrameRateLimit(app.settings.frameRateLimit);
+  }, [app.settings.theme, app.settings.reducedMotion, app.settings.uiScale, app.settings.frameRateLimit]);
+
+  /* ---------------- First-run routing ---------------- */
+  useEffect(() => {
+    if (!app.ready || startupDone.current) return;
+    startupDone.current = true;
+    if (isClockWindowUrl) {
+      const d = appStore.getDesign(urlDesignId) ?? appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
+      if (d) {
+        setClock({ design: JSON.parse(JSON.stringify(d)), sourceId: d.id, monitorId: urlMonitorId ? Number(urlMonitorId) : null, desktopWindow: isDesktop() });
+      }
+      return;
+    }
+    const def = appStore.state.settings.defaultEnvironment;
+    if (def === 'studio') {
+      const d = appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
+      if (d) {
+        editorStore.open(d);
+        setEnv('studio');
+      }
+    } else if (def === 'clock') {
+      const d = appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
+      if (d) openClockInternal(d, null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.ready]);
+
+  /* ---------------- In-app updates (Windows app): silent check on launch ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl || !isDesktop()) return;
+    const t = window.setTimeout(() => {
+      void checkForUpdate().then((s) => {
+        if (s.stage === 'available' && s.version) {
+          toast({ title: `Update ${s.version} is available`, body: 'Open Settings → About to install it. Your designs stay as they are.', tone: 'info' });
+        }
+      });
+    }, 6000);
+    return () => window.clearTimeout(t);
+  }, [app.ready]);
+
+  /* ---------------- Timer events → notifications ---------------- */
+  useEffect(() => {
+    if (!app.ready) return;
+    const unsubTick = timeService.subscribe(() => utilities.tick(), 250);
+    const unsubEvents = utilities.onEvent((e) => {
+      if (e.kind === 'countdown-done') {
+        void notify('Countdown finished', 'Time is up.');
+        playAlarmSound('chime');
+      } else if (e.kind === 'pomodoro-done') {
+        if (e.phase === 'work') {
+          void notify('Focus session complete', 'Good work. Take a break.');
+          playAlarmSound('chime');
+        } else {
+          void notify('Break is over', 'Ready for the next focus session?');
+          playAlarmSound('beep');
+        }
+      }
+    });
+    return () => {
+      unsubTick();
+      unsubEvents();
+    };
+  }, [app.ready]);
+
+  /* ---------------- Alarms ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl) return;
+    const fired = new Set<string>();
+    const check = () => {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const hm = `${hh}:${mm}`;
+      const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+      for (const a of appStore.state.alarms) {
+        if (!a.enabled || a.time !== hm) continue;
+        if (a.days.length && !a.days.includes(now.getDay())) continue;
+        const fk = `${a.id}|${dayKey}|${hm}`;
+        if (fired.has(fk)) continue;
+        fired.add(fk);
+        void notify(`Alarm · ${a.label}`, `It is ${a.time}.`);
+        playAlarmSound(a.sound);
+        if (a.days.length === 0) appStore.updateAlarm(a.id, { enabled: false });
+      }
+      if (fired.size > 300) fired.clear();
+    };
+    const t = window.setInterval(check, 1000);
+    check();
+    return () => window.clearInterval(t);
+  }, [app.ready]);
+
+  /* ---------------- Toasts ---------------- */
+  useEffect(
+    () =>
+      onToast((t) => {
+        const id = ++toastSeq;
+        setToasts((cur) => [...cur.slice(-3), { ...t, id }]);
+        window.setTimeout(() => setToasts((cur) => cur.filter((x) => x.id !== id)), t.tone === 'error' ? 7000 : 4200);
+      }),
+    []
+  );
+
+  /* ---------------- Desktop tray / shortcut events ---------------- */
+  useEffect(() => {
+    if (isClockWindowUrl) return;
+    let cleanups: (() => void)[] = [];
+    let cancelled = false;
+    void onDesktopEvent<string>('navigate', (target) => {
+      if (cancelled) return;
+      if (target === 'clock') openDefaultClock();
+      if (target === 'studio') openDesignGuarded(appStore.state.settings.defaultDesignId ?? appStore.state.designs[0]?.id);
+      if (target === 'library') requestEnv('library');
+      if (target === 'settings') requestEnv('settings');
+      if (target === 'utilities') requestEnv('utilities');
+    }).then((un) => cleanups.push(un));
+    void onDesktopEvent<{ id: string }>('shortcut', (payload) => {
+      if (cancelled || !payload) return;
+      if (payload.id === 'open-clock') openDefaultClock();
+      if (payload.id === 'show-app') {
+        setClock(null);
+        void showMainWindow();
+      }
+    }).then((un) => cleanups.push(un));
+    return () => {
+      cancelled = true;
+      cleanups.forEach((fn) => fn());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ---------------- Navigation ---------------- */
+  const dirtyDraft = () => {
+    const st = editorStore.state;
+    return !!(st.design && st.dirty && env === 'studio');
+  };
+
+  const requestEnv = (next: Env) => {
+    if (next === env && !clock) return;
+    const run = () => {
+      if (next === 'studio' && !editorStore.state.design) {
+        const d = appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
+        if (d) editorStore.open(d);
+      }
+      setClock(null);
+      setEnv(next);
+    };
+    if (dirtyDraft()) setPending({ label: 'Switch view', run });
+    else run();
+  };
+
+  /* ---------------- Clock helpers ---------------- */
+  function openClockInternal(design: Design, monitorId: number | null) {
+    prevEnv.current = env;
+    if (isDesktop()) {
+      // Make sure the desktop window shows what the user sees (persist drafts first).
+      let designId = design.id;
+      const stored = appStore.getDesign(design.id);
+      if (!stored || JSON.stringify(stored) !== JSON.stringify(design)) {
+        const saved = appStore.saveDesign(design, { asNew: !stored || stored.origin === 'builtin', silent: true });
+        designId = saved.id;
+        if (editorStore.state.design && editorStore.state.sourceId === design.id && editorStore.state.dirty) editorStore.markSaved(saved);
+      }
+      void openClockWindow(designId, monitorId, monitorId !== null ? `monitor-${monitorId}` : null).then((label) => {
+        if (!label) {
+          // Desktop shell refused (or window creation failed): fall back to an in-window clock.
+          setClock({ design: JSON.parse(JSON.stringify(design)), sourceId: design.id, monitorId, desktopWindow: false });
+        } else {
+          toast({ title: 'Clock opened', body: monitorId !== null ? `Fullscreen clock started on ${monitors.find((m) => m.id === monitorId)?.name ?? `display ${monitorId + 1}`}. Esc closes it.` : 'Fullscreen clock started. Esc closes it.', tone: 'success' });
+        }
+      });
+      return;
+    }
+    // Browser: ask for native fullscreen inside the click gesture so it succeeds.
+    try {
+      if (!isClockWindowUrl && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        void document.documentElement.requestFullscreen().catch(() => undefined);
+      }
+    } catch {
+      /* ignore */
+    }
+    setClock({ design: JSON.parse(JSON.stringify(design)), sourceId: design.id, monitorId, desktopWindow: false });
+  }
+
+  const openDefaultClock = () => {
+    const d = appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
+    if (!d) return;
+    let monitorId: number | null = null;
+    if (isDesktop()) {
+      const hit = assignedMonitorFor(monitors, appStore.state.settings.monitors.assignments, d.id);
+      if (hit) monitorId = hit.id;
+    }
+    openClockInternal(d, monitorId);
+  };
+
+  const exitClock = useCallback(() => {
+    setClock(null);
+    if (isClockWindowUrl) {
+      if (!isDesktop()) window.location.href = window.location.pathname;
+      return;
+    }
+    setEnv(prevEnv.current);
+  }, []);
+
+  const openDesignGuarded = (id: string | undefined) => {
+    if (!id) return;
+    const d = appStore.getDesign(id);
+    if (!d) return;
+    if (editorStore.state.design && editorStore.state.dirty && editorStore.state.sourceId !== d.id) {
+      setPending({
+        label: `Open “${d.name}”`,
+        run: () => {
+          editorStore.open(d);
+          setClock(null);
+          setEnv('studio');
+        },
+      });
+      return;
+    }
+    editorStore.open(d);
+    setClock(null);
+    setEnv('studio');
+  };
+
+  /* ---------------- Render ---------------- */
+  const activeDesign = useMemo(() => app.designs.find((d) => d.id === app.settings.defaultDesignId) ?? app.designs[0], [app.designs, app.settings.defaultDesignId]);
+
+  if (!app.ready) {
+    return (
+      <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: 'var(--text-3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 600 }}>
+          <Icon name="clock" size={18} /> Loading Fullscreen Clock…
+        </div>
+      </div>
+    );
+  }
+
+  if (isClockWindowUrl) {
+    if (!clock) {
+      return (
+        <div className="clock-mode" style={{ display: 'grid', placeItems: 'center' }}>
+          <div className="clock-fallback">Design not found. Close this window and choose a design from the library.</div>
+        </div>
+      );
+    }
+    return (
+      <ClockMode
+        design={clock.design}
+        settings={app.settings}
+        desktopWindow={clock.desktopWindow}
+        onExit={exitClock}
+        onOpenEditor={
+          clock.desktopWindow
+            ? async () => {
+                const label = await import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().label).catch(() => null);
+                await closeClockWindow(label);
+                await showMainWindow();
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
+  const studioAvailable = !!editorStore.state.design;
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark"><Icon name="clock" size={20} /></div>
+          <div className="brand-text">
+            <span className="brand-name">Fullscreen Clock</span>
+            <span className="brand-sub">Clock design studio</span>
+          </div>
+        </div>
+        <nav className="nav" aria-label="Main">
+          <div className="nav-label">Workspace</div>
+          <button type="button" className={`nav-item ${env === 'library' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('library')} title="Design Library">
+            <Icon name="library" size={17} /> <span>Library</span>
+          </button>
+          <button type="button" className={`nav-item ${env === 'studio' && !clock ? 'is-active' : ''}`} onClick={() => (studioAvailable ? requestEnv('studio') : openDesignGuarded(appStore.state.settings.defaultDesignId ?? appStore.state.designs[0]?.id))} title="Design Studio">
+            <Icon name="studio" size={17} /> <span>Design Studio</span>
+          </button>
+          <button type="button" className={`nav-item ${env === 'utilities' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('utilities')} title="Utilities">
+            <Icon name="timer" size={17} /> <span>Utilities</span>
+          </button>
+          <div className="nav-label" style={{ marginTop: '0.6rem' }}>App</div>
+          <button type="button" className={`nav-item ${env === 'settings' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('settings')} title="Settings">
+            <Icon name="settings" size={17} /> <span>Settings</span>
+          </button>
+        </nav>
+        <div className="sidebar-foot">
+          <div className="storage-chip" title="Everything is stored on this device. No account, no cloud.">
+            <span className="dot" />
+            <span>Local-first · saved on this device</span>
+          </div>
+          <div className="theme-switch" role="group" aria-label="App theme">
+            <button type="button" className={app.settings.theme === 'dark' ? 'is-active' : ''} onClick={() => appStore.updateSettings({ theme: 'dark' })} aria-pressed={app.settings.theme === 'dark'}>
+              <Icon name="moon" size={14} /> <span>Dark</span>
+            </button>
+            <button type="button" className={app.settings.theme === 'light' ? 'is-active' : ''} onClick={() => appStore.updateSettings({ theme: 'light' })} aria-pressed={app.settings.theme === 'light'}>
+              <Icon name="sun" size={14} /> <span>Light</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="main">
+        {env === 'library' && !clock ? (
+          <Library
+            onOpenStudio={(id) => openDesignGuarded(id)}
+            onPresent={(design, monitorId) => openClockInternal(design, monitorId)}
+          />
+        ) : null}
+        {env === 'studio' && !clock ? (
+          <DesignStudio
+            onPresent={(design) => openClockInternal(design, null)}
+            onExit={() => requestEnv('library')}
+          />
+        ) : null}
+        {env === 'utilities' && !clock ? <Utilities /> : null}
+        {env === 'settings' && !clock ? <Settings onTestClock={(design, monitorId) => openClockInternal(design, monitorId)} /> : null}
+      </main>
+
+      {clock && !isClockWindowUrl ? (
+        <ClockMode
+          design={clock.design}
+          settings={app.settings}
+          desktopWindow={clock.desktopWindow}
+          monitorName={clock.monitorId !== null ? monitors.find((m) => m.id === clock.monitorId)?.name : undefined}
+          onExit={exitClock}
+          onOpenEditor={(id) => {
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+            setClock(null);
+            openDesignGuarded(id);
+          }}
+        />
+      ) : null}
+
+      <Modal
+        open={!!pending}
+        title="Save changes before leaving?"
+        onClose={() => setPending(null)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setPending(null)}>Cancel</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                const run = pending?.run;
+                setPending(null);
+                run?.();
+              }}
+            >
+              Discard changes
+            </Button>
+            <Button
+              variant="primary"
+              icon="save"
+              onClick={() => {
+                const d = editorStore.state.design;
+                const run = pending?.run;
+                setPending(null);
+                if (d) {
+                  if (!d.name.trim()) {
+                    toast({ title: 'Give your design a name first', tone: 'warn' });
+                    return;
+                  }
+                  const saved = appStore.saveDesign(d, { asNew: false });
+                  editorStore.markSaved(saved);
+                }
+                run?.();
+              }}
+            >
+              Save and continue
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          “{editorStore.state.design?.name}” has unsaved changes. Save them before {pending?.label.toLowerCase() ?? 'leaving'}, or discard them.
+        </p>
+      </Modal>
+
+      <div className="toasts" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast toast-${t.tone ?? 'info'}`} role="status">
+            <span className="toast-dot" />
+            <div style={{ minWidth: 0 }}>
+              <div className="toast-title">{t.title}</div>
+              {t.body ? <div className="toast-body">{t.body}</div> : null}
+            </div>
+            <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => setToasts((cur) => cur.filter((x) => x.id !== t.id))}>
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  // Unused guard so `activeDesign` remains available for future default-clock affordances.
+  void activeDesign;
+  void openDesignInStudio;
+  void editor;
+}
+
+export default App;

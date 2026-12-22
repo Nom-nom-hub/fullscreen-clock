@@ -1,0 +1,409 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { StageSurface } from '../clock/Stage';
+import { Button, Icon, IconButton, Modal, Select, TextInput } from '../components/ui';
+import type { Design } from '../schema/types';
+import { downloadText, exportBundle, exportDesign, importDesignText, safeFileName } from '../schema/io';
+import { appStore, useApp } from '../store/appStore';
+import { editorStore } from '../store/editorStore';
+import { toast } from '../services/notify';
+import { isDesktop, listMonitors, writeExport, type MonitorInfo } from '../services/desktop';
+
+interface Props {
+  onOpenStudio: (id: string) => void;
+  onPresent: (design: Design, monitorId: number | null) => void;
+}
+
+export function Library({ onOpenStudio, onPresent }: Props) {
+  const app = useApp();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'favorites' | string>('all');
+  const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [renameTarget, setRenameTarget] = useState<Design | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Design | null>(null);
+  const [collectionTarget, setCollectionTarget] = useState<Design | null>(null);
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [newCollectionOpen, setNewCollectionOpen] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    listMonitors().then((m) => alive && setMonitors(m));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const families = useMemo(() => {
+    const seen: string[] = [];
+    app.designs.forEach((d) => {
+      const f = d.origin === 'user' || d.origin === 'imported' ? 'My Designs' : d.family;
+      if (!seen.includes(f)) seen.push(f);
+    });
+    return seen;
+  }, [app.designs]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return app.designs.filter((d) => {
+      if (filter === 'favorites' && !app.favorites.includes(d.id)) return false;
+      if (filter !== 'all' && filter !== 'favorites') {
+        const fam = d.origin === 'user' || d.origin === 'imported' ? 'My Designs' : d.family;
+        if (fam !== filter) return false;
+      }
+      if (collectionId) {
+        const c = app.collections.find((x) => x.id === collectionId);
+        if (!c || !c.designIds.includes(d.id)) return false;
+      }
+      if (q && !`${d.name} ${d.family} ${d.description}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [app.designs, app.favorites, app.collections, query, filter, collectionId]);
+
+  const assignedMonitor = (designId: string): string => {
+    const hit = monitors.find((m) => app.settings.monitors.assignments[String(m.id)] === designId);
+    return hit ? String(hit.id) : '';
+  };
+
+  const assign = (designId: string, monitorKey: string) => {
+    // One design can be assigned to several displays; this picker sets the primary one.
+    for (const key of Object.keys(app.settings.monitors.assignments)) {
+      if (app.settings.monitors.assignments[key] === designId) appStore.assignMonitor(key, null);
+    }
+    if (monitorKey) appStore.assignMonitor(monitorKey, designId);
+  };
+
+  const presentFromCard = (d: Design) => {
+    const key = assignedMonitor(d.id);
+    onPresent(d, key === '' ? null : Number(key));
+  };
+
+  const exportOne = async (d: Design) => {
+    const text = exportDesign(d);
+    const name = safeFileName(d.name, 'json');
+    if (isDesktop()) {
+      const path = await writeExport(name, text);
+      if (path) {
+        toast({ title: 'Design exported', body: path, tone: 'success' });
+        return;
+      }
+    }
+    downloadText(name, text);
+    toast({ title: 'Design exported', body: `${name} downloaded`, tone: 'success' });
+  };
+
+  const exportAll = async () => {
+    const text = exportBundle({
+      designs: app.designs.filter((d) => d.origin !== 'builtin'),
+      alarms: app.alarms,
+      collections: app.collections,
+      settings: { ...app.settings, shortcuts: app.settings.shortcuts },
+    });
+    const name = safeFileName('fullscreen-clock-backup', 'json');
+    if (isDesktop()) {
+      const path = await writeExport(name, text);
+      if (path) {
+        toast({ title: 'Backup exported', body: path, tone: 'success' });
+        return;
+      }
+    }
+    downloadText(name, text);
+    toast({ title: 'Backup exported', body: 'Your designs, alarms and settings are in one file.', tone: 'success' });
+  };
+
+  const onImportFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      if (file.size > 8_000_000) throw new Error('File is too large (max 8 MB).');
+      const text = await file.text();
+      const res = importDesignText(text);
+      if (!res.ok) {
+        toast({ title: 'Import failed', body: res.error, tone: 'error' });
+        return;
+      }
+      const added = appStore.importDesigns(res.designs, res.kind === 'bundle');
+      toast({
+        title: `Imported ${added.length} ${added.length === 1 ? 'design' : 'designs'}`,
+        body: res.warnings.length ? `${added.map((d) => d.name).join(', ')} · ${res.warnings[0]}` : added.map((d) => d.name).join(', '),
+        tone: 'success',
+      });
+      setFilter('all');
+      setCollectionId(null);
+    } catch (e) {
+      toast({ title: 'Import failed', body: (e as Error).message, tone: 'error' });
+    }
+  };
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <div className="page-eyebrow"><Icon name="sparkles" size={13} /> Local design library</div>
+          <h1 className="page-title">Make every screen a clock.</h1>
+          <p className="page-sub">Twelve art-directed presets, ready to use or remix. Open one in Design Studio, present it fullscreen, or build your own from a blank canvas. Everything stays on this device.</p>
+        </div>
+        <div className="page-actions">
+          <Button icon="upload" onClick={() => importRef.current?.click()}>Import</Button>
+          <Button icon="download" onClick={() => void exportAll()}>Export backup</Button>
+          <Button variant="primary" icon="plus" onClick={() => {
+            const d = appStore.createBlankDesign('Untitled Design');
+            onOpenStudio(d.id);
+          }}>New design</Button>
+          <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void onImportFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+        </div>
+      </div>
+
+      <div className="lib-toolbar">
+        <div className="search">
+          <Icon name="search" size={15} />
+          <input className="input" type="search" placeholder="Search designs…" value={query} aria-label="Search designs" onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <div className="chips" role="group" aria-label="Filter designs">
+          <button type="button" className={`chip ${filter === 'all' ? 'is-active' : ''}`} onClick={() => { setFilter('all'); setCollectionId(null); }}>All <span style={{ opacity: 0.55 }}>{app.designs.length}</span></button>
+          <button type="button" className={`chip ${filter === 'favorites' ? 'is-active' : ''}`} onClick={() => { setFilter('favorites'); setCollectionId(null); }}>
+            <Icon name="star" size={12} filled={filter === 'favorites'} /> Favorites
+          </button>
+          <span className="chips-sep" />
+          {families.map((f) => (
+            <button type="button" key={f} className={`chip ${filter === f ? 'is-active' : ''}`} onClick={() => { setFilter(f); setCollectionId(null); }}>{f}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="collections-row">
+        <span style={{ fontSize: '0.7rem', color: 'var(--text-3)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700 }}>Collections</span>
+        {app.collections.map((c) => (
+          <button type="button" key={c.id} className={`chip chip-sm ${collectionId === c.id ? 'is-active' : ''}`} onClick={() => setCollectionId(collectionId === c.id ? null : c.id)}>
+            {c.name} <span style={{ opacity: 0.6 }}>{c.designIds.length}</span>
+          </button>
+        ))}
+        <button type="button" className="chip chip-sm" onClick={() => { setNewCollectionName(''); setNewCollectionOpen(true); }}>
+          <Icon name="plus" size={12} /> New collection
+        </button>
+        {collectionId ? (
+          <button type="button" className="chip chip-sm" onClick={() => { if (window.confirm('Delete this collection? Designs stay in the library.')) { appStore.deleteCollection(collectionId); setCollectionId(null); } }}>
+            <Icon name="trash" size={12} /> Delete collection
+          </button>
+        ) : null}
+      </div>
+
+      <div className="design-grid">
+        {visible.map((d) => {
+          const isFav = app.favorites.includes(d.id);
+          const isBuiltin = d.origin === 'builtin';
+          const assigned = assignedMonitor(d.id);
+          const monitor = monitors.find((m) => String(m.id) === assigned);
+          return (
+            <div
+              key={d.id}
+              className="design-card"
+              role="button"
+              tabIndex={0}
+              aria-label={`${d.name} design`}
+              onClick={() => onOpenStudio(d.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onOpenStudio(d.id);
+                }
+              }}
+            >
+              <div className="design-card-preview">
+                <StageSurface design={d} settings={app.settings} />
+                <span className="design-card-badge">{isBuiltin ? 'Preset' : d.origin === 'imported' ? 'Imported' : 'My design'}</span>
+                <button
+                  type="button"
+                  className={`design-card-fav ${isFav ? 'is-fav' : ''}`}
+                  aria-label={isFav ? `Remove ${d.name} from favorites` : `Add ${d.name} to favorites`}
+                  aria-pressed={isFav}
+                  onClick={(e) => { e.stopPropagation(); appStore.toggleFavorite(d.id); }}
+                >
+                  <Icon name="star" size={15} filled={isFav} />
+                </button>
+                <div className="design-card-hover">
+                  <Button variant="primary" size="sm" icon="studio" onClick={(e) => { e.stopPropagation(); onOpenStudio(d.id); }}>Edit in Studio</Button>
+                  <Button size="sm" icon="play" onClick={(e) => { e.stopPropagation(); presentFromCard(d); }}>Present</Button>
+                </div>
+              </div>
+              <div className="design-card-body">
+                <div className="design-card-name"><span>{d.name}</span></div>
+                <div className="design-card-meta">{isBuiltin ? d.family : d.origin === 'imported' ? 'Imported design' : 'Custom design'} · {d.elements.length} {d.elements.length === 1 ? 'element' : 'elements'}</div>
+                <div className="design-card-foot">
+                  <div className="design-card-actions">
+                    <IconButton label={isBuiltin ? 'Duplicate preset' : 'Duplicate design'} icon="copy" size="sm" onClick={(e) => { e.stopPropagation(); const c = appStore.duplicateDesign(d.id); if (c) toast({ title: 'Duplicated', body: c.name, tone: 'success' }); }} />
+                    <IconButton label="Export JSON" icon="download" size="sm" onClick={(e) => { e.stopPropagation(); void exportOne(d); }} />
+                    {!isBuiltin ? <IconButton label="Rename" icon="edit" size="sm" onClick={(e) => { e.stopPropagation(); setRenameTarget(d); setRenameValue(d.name); }} /> : null}
+                    {!isBuiltin ? <IconButton label="Delete" icon="trash" size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setDeleteTarget(d); }} /> : null}
+                    <IconButton label="Add to collection" icon="front" size="sm" onClick={(e) => { e.stopPropagation(); setCollectionTarget(d); }} />
+                  </div>
+                  <label className="monitor-pick" onClick={(e) => e.stopPropagation()}>
+                    <Icon name="monitor" size={13} />
+                    <select
+                      aria-label={`Display assignment for ${d.name}`}
+                      value={assigned}
+                      onChange={(e) => { e.stopPropagation(); assign(d.id, e.target.value); }}
+                    >
+                      <option value="">No display</option>
+                      {monitors.map((m) => (
+                        <option key={m.id} value={String(m.id)}>{m.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {monitor ? null : null}
+              </div>
+            </div>
+          );
+        })}
+        {visible.length === 0 ? (
+          <div className="empty-state">
+            <Icon name="search" size={26} />
+            <h4>No designs here yet</h4>
+            <p>{collectionId ? 'Add designs to this collection with the icon in each card footer.' : 'Try a different search or filter. You can also create a blank design or import one.'}</p>
+            <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); onOpenStudio(d.id); }}>New design</Button>
+          </div>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: '1.6rem' }} className="hint-box">
+        <Icon name="monitor" size={15} />
+        <div>
+          {isDesktop()
+            ? 'Multi-monitor: assign a design to a display above. Presets are always built-in and never overwritten. Pressing Present opens a borderless fullscreen clock on the assigned display.'
+            : 'In this browser preview you can assign designs to “This display” or to virtual displays 2 and 3. A virtual display presents in the same window. Real multi-monitor fullscreen runs in the Windows app.'}
+        </div>
+      </div>
+
+      {/* Rename modal */}
+      <Modal
+        open={!!renameTarget}
+        title="Rename design"
+        onClose={() => setRenameTarget(null)}
+        footer={
+          <>
+            <Button onClick={() => setRenameTarget(null)}>Cancel</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (renameTarget && appStore.renameDesign(renameTarget.id, renameValue)) {
+                  setRenameTarget(null);
+                }
+              }}
+            >
+              Rename
+            </Button>
+          </>
+        }
+      >
+        <TextInput value={renameValue} onChange={setRenameValue} maxLength={80} autoFocus ariaLabel="New design name" onKeyDown={(e) => {
+          if (e.key === 'Enter' && renameTarget) {
+            if (appStore.renameDesign(renameTarget.id, renameValue)) setRenameTarget(null);
+          }
+        }} />
+      </Modal>
+
+      {/* Delete modal */}
+      <Modal
+        open={!!deleteTarget}
+        title="Delete design?"
+        onClose={() => setDeleteTarget(null)}
+        footer={
+          <>
+            <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button
+              variant="danger"
+              icon="trash"
+              onClick={() => {
+                if (deleteTarget) {
+                  appStore.deleteDesign(deleteTarget.id);
+                  toast({ title: 'Design deleted', body: deleteTarget.name, tone: 'info' });
+                }
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          “{deleteTarget?.name}” will be removed from this device. This cannot be undone. Built-in presets are never deleted.
+        </p>
+      </Modal>
+
+      {/* Collections modal */}
+      <Modal open={!!collectionTarget} title={`Collections · ${collectionTarget?.name ?? ''}`} onClose={() => setCollectionTarget(null)}>
+        {app.collections.length === 0 ? (
+          <p style={{ marginTop: 0 }}>No collections yet. Create one to group designs for a room, a mood or a monitor.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {app.collections.map((c) => {
+              const inCol = !!collectionTarget && c.designIds.includes(collectionTarget.id);
+              return (
+                <div key={c.id} className="setting-row" style={{ padding: '0.45rem 0' }}>
+                  <div className="setting-row-text">
+                    <div className="setting-row-label">{c.name}</div>
+                    <div className="setting-row-desc">{c.designIds.length} {c.designIds.length === 1 ? 'design' : 'designs'}</div>
+                  </div>
+                  <Button size="sm" variant={inCol ? 'accentSoft' : 'default'} icon={inCol ? 'check' : 'plus'} onClick={() => collectionTarget && appStore.toggleInCollection(c.id, collectionTarget.id)}>
+                    {inCol ? 'Included' : 'Add'}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem' }}>
+          <TextInput value={newCollectionName} onChange={setNewCollectionName} placeholder="New collection name" maxLength={60} ariaLabel="New collection name" />
+          <Button
+            icon="plus"
+            onClick={() => {
+              if (!newCollectionName.trim()) return;
+              const c = appStore.createCollection(newCollectionName);
+              if (collectionTarget) appStore.toggleInCollection(c.id, collectionTarget.id);
+              setNewCollectionName('');
+              toast({ title: 'Collection created', body: c.name, tone: 'success' });
+            }}
+          >
+            Create
+          </Button>
+        </div>
+      </Modal>
+
+      {/* New collection modal */}
+      <Modal
+        open={newCollectionOpen}
+        title="New collection"
+        onClose={() => setNewCollectionOpen(false)}
+        footer={
+          <>
+            <Button onClick={() => setNewCollectionOpen(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (!newCollectionName.trim()) return;
+                const c = appStore.createCollection(newCollectionName);
+                setNewCollectionOpen(false);
+                setCollectionId(c.id);
+              }}
+            >
+              Create collection
+            </Button>
+          </>
+        }
+      >
+        <TextInput value={newCollectionName} onChange={setNewCollectionName} placeholder="e.g. Living room, Focus, Night" maxLength={60} autoFocus ariaLabel="Collection name" />
+      </Modal>
+    </div>
+  );
+}
+
+export function openDesignInStudio(id: string): boolean {
+  const d = appStore.getDesign(id);
+  if (!d) return false;
+  editorStore.open(d);
+  return true;
+}
+
+export { Select };

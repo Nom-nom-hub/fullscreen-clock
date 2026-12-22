@@ -1,0 +1,384 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Stage } from '../clock/Stage';
+import { adaptDesignToTheme, resolveClockTheme } from '../clock/palette';
+import { Icon } from '../components/ui';
+import { editorStore, useEditor } from '../store/editorStore';
+import { useApp } from '../store/appStore';
+import type { Design, DesignElement } from '../schema/types';
+import { ELEMENT_REGISTRY } from '../elements/registry';
+import { newId } from '../schema/defaults';
+
+type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+const MIN_SIZE = 16;
+
+function pointInElement(el: DesignElement, px: number, py: number): boolean {
+  const dx = px - el.position.x;
+  const dy = py - el.position.y;
+  const r = (-(el.rotation || 0) * Math.PI) / 180;
+  const rx = dx * Math.cos(r) - dy * Math.sin(r);
+  const ry = dx * Math.sin(r) + dy * Math.cos(r);
+  return Math.abs(rx) <= el.size.width / 2 && Math.abs(ry) <= el.size.height / 2;
+}
+
+export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
+  const state = useEditor();
+  const app = useApp();
+  const design = state.design;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(0.5);
+  const [dragging, setDragging] = useState(false);
+
+  const W = design?.canvas.width ?? 1920;
+  const H = design?.canvas.height ?? 1080;
+
+  useLayoutEffect(() => {
+    const node = wrapRef.current;
+    if (!node) return;
+    const compute = () => {
+      const r = node.getBoundingClientRect();
+      const f = Math.min((r.width - 76) / W, (r.height - 100) / H);
+      setFit(Math.max(0.04, Math.min(2, f)));
+    };
+    compute();
+    const ro = new ResizeObserver(compute);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [W, H]);
+
+  const scale = state.zoom === 0 ? fit : state.zoom;
+
+  // Ctrl + wheel zoom (non-passive listener so we can prevent browser zoom)
+  useEffect(() => {
+    const node = wrapRef.current;
+    if (!node) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      const cur = editorStore.state.zoom === 0 ? fit : editorStore.state.zoom;
+      const next = Math.max(0.1, Math.min(4, cur * (e.deltaY < 0 ? 1.1 : 0.9)));
+      editorStore.setZoom(next);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }, [fit]);
+
+  const toLogical = useCallback((clientX: number, clientY: number) => {
+    const rect = frameRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+  }, [scale]);
+
+  const hitTest = useCallback((px: number, py: number): DesignElement | null => {
+    const d = editorStore.state.design;
+    if (!d) return null;
+    const sorted = [...d.elements].sort((a, b) => b.z - a.z);
+    for (const el of sorted) {
+      if (!el.visible) continue;
+      if (pointInElement(el, px, py)) return el;
+    }
+    return null;
+  }, []);
+
+  /* -------------------- Drag & resize interaction -------------------- */
+
+  const beginDrag = (e: React.PointerEvent, primary: DesignElement) => {
+    const d = editorStore.state.design;
+    if (!d) return;
+    const snapshot = d;
+    const sel = editorStore.state.selectedIds;
+    const moving = d.elements.filter((el) => sel.includes(el.id) && !el.locked);
+    if (!moving.length) return;
+    const start = toLogical(e.clientX, e.clientY);
+    const orig = new Map(moving.map((el) => [el.id, { x: el.position.x, y: el.position.y }]));
+    const others = d.elements.filter((el) => el.visible && !sel.includes(el.id));
+    let moved = false;
+    setDragging(true);
+    editorStore.setGuides({ v: [], h: [] });
+
+    const onMove = (ev: PointerEvent) => {
+      const p = toLogical(ev.clientX, ev.clientY);
+      let dx = p.x - start.x;
+      let dy = p.y - start.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && !moved) return;
+      moved = true;
+      const o = orig.get(primary.id)!;
+      const snap = editorStore.state.snap;
+      const threshold = 8 / scale + 2;
+      const guides: { v: number[]; h: number[] } = { v: [], h: [] };
+      if (snap) {
+        // 1) grid
+        let nx = Math.round((o.x + dx) / 10) * 10;
+        let ny = Math.round((o.y + dy) / 10) * 10;
+        // 2) center + other element centers
+        const xCands: { v: number; guide: boolean }[] = [
+          { v: W / 2, guide: true },
+          ...others.map((el) => ({ v: el.position.x, guide: true })),
+          ...others.flatMap((el) => [
+            { v: el.position.x - el.size.width / 2 + primary.size.width / 2, guide: false },
+            { v: el.position.x + el.size.width / 2 - primary.size.width / 2, guide: false },
+          ]),
+        ];
+        const yCands: { v: number; guide: boolean }[] = [
+          { v: H / 2, guide: true },
+          ...others.map((el) => ({ v: el.position.y, guide: true })),
+          ...others.flatMap((el) => [
+            { v: el.position.y - el.size.height / 2 + primary.size.height / 2, guide: false },
+            { v: el.position.y + el.size.height / 2 - primary.size.height / 2, guide: false },
+          ]),
+        ];
+        let bestX: number | null = null;
+        let bestXd = threshold;
+        for (const c of xCands) {
+          const dist = Math.abs(o.x + dx - c.v);
+          if (dist < bestXd) {
+            bestXd = dist;
+            bestX = c.v;
+            if (c.guide) guides.v.push(c.v);
+          }
+        }
+        let bestY: number | null = null;
+        let bestYd = threshold;
+        for (const c of yCands) {
+          const dist = Math.abs(o.y + dy - c.v);
+          if (dist < bestYd) {
+            bestYd = dist;
+            bestY = c.v;
+            if (c.guide) guides.h.push(c.v);
+          }
+        }
+        if (bestX !== null) nx = bestX;
+        if (bestY !== null) ny = bestY;
+        dx = nx - o.x;
+        dy = ny - o.y;
+      }
+      editorStore.setGuides(guides);
+      for (const el of moving) {
+        const base = orig.get(el.id)!;
+        editorStore.updateElement(el.id, (cur) => ({ ...cur, position: { x: Math.round((base.x + dx) * 10) / 10, y: Math.round((base.y + dy) * 10) / 10 } }), { history: false });
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setDragging(false);
+      editorStore.setGuides({ v: [], h: [] });
+      if (moved) editorStore.pushSnapshot(snapshot);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const beginResize = (e: React.PointerEvent, handle: Handle, el: DesignElement) => {
+    const d = editorStore.state.design;
+    if (!d || el.locked) return;
+    const snapshot = d;
+    const start = toLogical(e.clientX, e.clientY);
+    const oL = el.position.x - el.size.width / 2;
+    const oT = el.position.y - el.size.height / 2;
+    const oR = el.position.x + el.size.width / 2;
+    const oB = el.position.y + el.size.height / 2;
+    const aspect = el.size.width / Math.max(1, el.size.height);
+    let changed = false;
+    setDragging(true);
+
+    const onMove = (ev: PointerEvent) => {
+      const p = toLogical(ev.clientX, ev.clientY);
+      const dx = p.x - start.x;
+      const dy = p.y - start.y;
+      let l = oL;
+      let t = oT;
+      let r = oR;
+      let b = oB;
+      if (handle.includes('w')) l = Math.min(oR - MIN_SIZE, oL + dx);
+      if (handle.includes('e')) r = Math.max(oL + MIN_SIZE, oR + dx);
+      if (handle.includes('n')) t = Math.min(oB - MIN_SIZE, oT + dy);
+      if (handle.includes('s')) b = Math.max(oT + MIN_SIZE, oB + dy);
+      if (ev.shiftKey) {
+        // Keep aspect ratio on corner handles
+        if (handle.length === 2) {
+          const w = r - l;
+          const h = b - t;
+          if (w / Math.max(1, h) > aspect) {
+            const nh = w / aspect;
+            if (handle.includes('n')) t = b - nh;
+            else b = t + nh;
+          } else {
+            const nw = h * aspect;
+            if (handle.includes('w')) l = r - nw;
+            else r = l + nw;
+          }
+        }
+      }
+      if (editorStore.state.snap) {
+        if (handle.includes('w')) l = Math.round(l / 10) * 10;
+        if (handle.includes('e')) r = Math.round(r / 10) * 10;
+        if (handle.includes('n')) t = Math.round(t / 10) * 10;
+        if (handle.includes('s')) b = Math.round(b / 10) * 10;
+      }
+      const width = Math.max(MIN_SIZE, Math.round(r - l));
+      const height = Math.max(MIN_SIZE, Math.round(b - t));
+      const x = Math.round((l + r) / 2);
+      const y = Math.round((t + b) / 2);
+      changed = true;
+      editorStore.updateElement(el.id, (cur) => ({ ...cur, position: { x, y }, size: { width, height } }), { history: false });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setDragging(false);
+      if (changed) editorStore.pushSnapshot(snapshot);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const onFramePointerDown = (e: React.PointerEvent) => {
+    if (state.preview || e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    const handle = target.dataset.handle as Handle | undefined;
+    if (handle) {
+      const sel = editorStore.selected();
+      if (sel.length === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        beginResize(e, handle, sel[0]);
+      }
+      return;
+    }
+    const p = toLogical(e.clientX, e.clientY);
+    const hit = hitTest(p.x, p.y);
+    if (!hit) {
+      editorStore.select(null);
+      return;
+    }
+    e.preventDefault();
+    if (e.shiftKey) {
+      editorStore.select(hit.id, true);
+      return;
+    }
+    const selected = editorStore.state.selectedIds;
+    if (!selected.includes(hit.id)) editorStore.select(hit.id);
+    if (hit.locked) return;
+    beginDrag(e, hit);
+  };
+
+  if (!design) return null;
+
+  const selectedEls = design.elements.filter((el) => state.selectedIds.includes(el.id));
+  const single = selectedEls.length === 1 ? selectedEls[0] : null;
+
+  return (
+    <div className="canvas-wrap" ref={wrapRef}>
+      <div className="canvas-hud">
+        {state.preview ? (
+          <span className="hud-pill is-accent hud-info"><Icon name="eye" size={13} /> Clean preview · canvas only</span>
+        ) : (
+          <span className="hud-pill hud-info"><Icon name="studio" size={13} /> Editing · drag to move, handles to resize</span>
+        )}
+        {single && !state.preview ? (
+          <span className="hud-pill hud-info">
+            {ELEMENT_REGISTRY[single.type].label} · {Math.round(single.size.width)} × {Math.round(single.size.height)}
+          </span>
+        ) : null}
+      </div>
+      <div className="canvas-hud-right">
+        {!state.preview ? (
+          <>
+            <button type="button" aria-label="Show grid" aria-pressed={state.showGrid} className={`hud-pill hud-tool ${state.showGrid ? 'is-accent' : ''}`} onClick={() => editorStore.setFlag('showGrid', !state.showGrid)} title="Show grid">
+              <Icon name="grid" size={14} />
+            </button>
+            <button type="button" aria-label="Show safe area" aria-pressed={state.showSafe} className={`hud-pill hud-tool ${state.showSafe ? 'is-accent' : ''}`} onClick={() => editorStore.setFlag('showSafe', !state.showSafe)} title="Show safe area">
+              <Icon name="fit" size={14} />
+            </button>
+            <button type="button" aria-label="Snap to grid and centers" aria-pressed={state.snap} className={`hud-pill hud-tool ${state.snap ? 'is-accent' : ''}`} onClick={() => editorStore.setFlag('snap', !state.snap)} title="Snap to grid and centers">
+              <Icon name="sparkles" size={14} />
+            </button>
+          </>
+        ) : null}
+        <button type="button" className="hud-pill hud-tool" onClick={() => editorStore.togglePreview()} title={state.preview ? 'Back to editing (Space)' : 'Clean preview (Space)'} aria-label={state.preview ? 'Back to editing' : 'Clean preview'}>
+          <Icon name={state.preview ? 'edit' : 'eye'} size={14} />
+        </button>
+        <button type="button" className="hud-pill is-accent" onClick={onPresent} title="Open the fullscreen clock (Ctrl+Enter)">
+          <Icon name="play" size={13} filled /> Present
+        </button>
+      </div>
+
+      <div
+        className="canvas-scroll"
+        onPointerDown={(e) => {
+          if (e.target === e.currentTarget && !state.preview) editorStore.select(null);
+        }}
+      >
+        <div
+          ref={frameRef}
+          className={`canvas-frame ${state.preview ? 'is-preview' : ''} ${dragging ? 'is-dragging' : ''}`}
+          style={{ width: W * scale, height: H * scale }}
+          onPointerDown={onFramePointerDown}
+          data-testid="canvas-frame"
+        >
+          <div style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'absolute', left: 0, top: 0 }}>
+            <Stage design={adaptDesignToTheme(design, resolveClockTheme(app.settings))} settings={app.settings} playing playKey={state.playKey}>
+              <div className="ed-overlay">
+                {state.showGrid && !state.preview ? <div className="ed-grid" /> : null}
+                {state.showSafe && !state.preview ? <div className="ed-safe" /> : null}
+                {!state.preview
+                  ? selectedEls.map((el) => {
+                      const isSingle = selectedEls.length === 1;
+                      const left = el.position.x - el.size.width / 2;
+                      const top = el.position.y - el.size.height / 2;
+                      return (
+                        <div
+                          key={el.id}
+                          className={`ed-box ${el.locked ? 'is-locked' : ''} ${isSingle ? '' : 'is-secondary'}`}
+                          style={{
+                            left,
+                            top,
+                            width: el.size.width,
+                            height: el.size.height,
+                            transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                            transformOrigin: 'center center',
+                          }}
+                        >
+                          {isSingle ? (
+                            <span className={`ed-tag ${el.locked ? 'is-locked' : ''}`}>
+                              {el.locked ? 'Locked · ' : ''}
+                              {el.name || ELEMENT_REGISTRY[el.type].label}
+                              {el.rotation ? ` · ${Math.round(el.rotation)}°` : ''}
+                            </span>
+                          ) : null}
+                          {isSingle && !el.locked
+                            ? HANDLES.map((h) => <span key={h} className="ed-handle" data-handle={h} />)
+                            : null}
+                        </div>
+                      );
+                    })
+                  : null}
+                {state.guides.v.map((x, i) => (
+                  <div key={`v${i}`} className="ed-guide is-v" style={{ left: x }} />
+                ))}
+                {state.guides.h.map((y, i) => (
+                  <div key={`h${i}`} className="ed-guide is-h" style={{ top: y }} />
+                ))}
+              </div>
+            </Stage>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Snapshot helper used by undo/redo keyboard handling in tests. */
+export function cloneDesign(d: Design): Design {
+  const c: Design = JSON.parse(JSON.stringify(d));
+  c.id = newId('snap') && c.id;
+  return c;
+}

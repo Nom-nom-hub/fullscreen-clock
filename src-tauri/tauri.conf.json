@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Fullscreen Clock",
+  "version": "1.0.0",
+  "identifier": "com.fullscreenclock.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:3000",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Fullscreen Clock",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 1040,
+        "minHeight": 680,
+        "center": true,
+        "resizable": true,
+        "visible": true,
+        "backgroundColor": "#0b0c0f"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob: https:; media-src 'self' asset: http://asset.localhost https: blob: data:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com; frame-src 'none'; object-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Turn any monitor into a fully customizable clock.",
+    "longDescription": "Fullscreen Clock turns any monitor into a beautiful, fully customizable clock display. Choose from art-directed presets, build your own designs in a visual editor, add world clocks, progress rings, countdowns, Pomodoro timers and alarms. Local-first: no account, no cloud, works offline.",
+    "copyright": "© 2026 Fullscreen Clock",
+    "publisher": "Fullscreen Clock",
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": "en-US"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ0OEUzNzNDOUE4QkQxMUIKUldRYjBZdWFQRGVPUkVvMDJwQ3JHVDRYRVZZcEU0MlhvYjhLRUF3K0RyckpmM0hCQy9wVHg3WncK",
+      "endpoints": [
+        "https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
