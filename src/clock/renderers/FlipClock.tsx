@@ -18,35 +18,53 @@ interface CardVars extends React.CSSProperties {
 }
 
 const FlipDigit = memo(function FlipDigit({ value, vars, width, height, fontSize, duration }: { value: string; vars: CardVars; width: number; height: number; fontSize: number; duration: number }) {
-  const [state, setState] = useState({ cur: value, prev: value, flip: false });
+  const [prev, setPrev] = useState(value);
+  const [cur, setCur] = useState(value);
+  const [flip, setFlip] = useState(false);
   const timer = useRef<number | null>(null);
 
+  // Start a flip when the digit changes. The timer lives in a ref and is not
+  // cleared by this effect's own re-run (setCur changes `cur`, which re-runs
+  // the effect); otherwise the flip state would never reset.
   useEffect(() => {
-    if (value === state.cur) return;
-    setState({ cur: value, prev: state.cur, flip: true });
+    if (value === cur) return;
+    setPrev(cur);
+    setCur(value);
+    setFlip(true);
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState((s) => ({ ...s, flip: false })), duration);
-    return () => {
-      if (timer.current) window.clearTimeout(timer.current);
-    };
-  }, [value, state.cur, duration]);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      setFlip(false);
+    }, duration);
+  }, [value, cur, duration]);
 
-  const topValue = state.flip ? state.prev : state.cur;
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  // Split-flap order: during a flip the old digit is shown at the bottom until
+  // the new bottom flap rises over it (second half), and the new digit is shown
+  // at the top as soon as the old top flap falls away (first half).
+  const baseTop = cur;
+  const baseBottom = flip ? prev : cur;
   return (
     <div className="flip-card" style={{ ...vars, width, height, fontSize }}>
       <div className="flip-half flip-top">
-        <span>{topValue}</span>
+        <span>{baseTop}</span>
       </div>
       <div className="flip-half flip-bottom">
-        <span>{state.cur}</span>
+        <span>{baseBottom}</span>
       </div>
-      {state.flip ? (
+      {flip ? (
         <>
           <div className="flip-half flip-top flip-anim-top" style={{ animationDuration: `${duration / 2}ms` }}>
-            <span>{state.prev}</span>
+            <span>{prev}</span>
           </div>
           <div className="flip-half flip-bottom flip-anim-bottom" style={{ animationDuration: `${duration / 2}ms`, animationDelay: `${duration / 2}ms` }}>
-            <span>{state.cur}</span>
+            <span>{cur}</span>
           </div>
         </>
       ) : null}
