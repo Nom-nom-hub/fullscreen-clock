@@ -14,6 +14,7 @@ type Tab = 'elements' | 'layers' | 'presets' | 'history';
 export function LeftPanel() {
   const [tab, setTab] = useState<Tab>('elements');
   const state = useEditor();
+  const app = useApp();
   const design = state.design;
   if (!design) return null;
   const layers = [...design.elements].sort((a, b) => b.z - a.z);
@@ -106,7 +107,7 @@ export function LeftPanel() {
                   }}
                 >
                   <span className="preset-thumb">
-                    <StageSurface design={p} settings={useApp().settings} />
+                    <StageSurface design={p} settings={app.settings} />
                   </span>
                   <span className="preset-row-info">
                     <span>{p.name}</span>
