@@ -4,6 +4,17 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.3.4 — 2026-12-22
+
+### Fixed
+
+- **Marketplace installs and your own parts now survive restarts and updates.** The desktop save code stored only designs, settings, alarms, collections and favorites, so marketplace install records and sources, plugin shaders, reusable components, version history and the backup timestamp were lost after a restart or an app update. The SQLite database now has a `state_extra` table (schema version 2) that keeps every other part of the saved state as one JSON value per top-level key. An existing 1.3.3 database is migrated on first open without losing its designs or settings. Rust unit tests cover the save/load round trip and the migration from the 1.3.3 schema, and the Release workflow now runs `cargo test` before the build.
+- **Edit in Studio from a clock now opens that design.** Present → Edit in Studio did nothing useful in a Windows clock window. The clock window now calls a new `open_in_studio` command: it raises the main window and sends it an `open-design` event with the design id, and the main window opens that design in Design Studio. In the browser, leaving fullscreen from Edit in Studio no longer flips the view back to the Library or the previous screen.
+
+### Notes
+
+- Older designs and saved state are kept. See `docs/WINDOWS.md`, "Saved state and Edit in Studio", for what the database stores and what was checked in this release.
+
 ## 1.3.3 — 2026-12-22
 
 ### Fixed

@@ -19,9 +19,9 @@ This folder holds the Tauri 2 desktop shell for Fullscreen Clock. The web app in
 
 ## Frontend ↔ backend commands
 
-`load_state`, `save_state`, `list_designs`, `get_design`, `upsert_design`, `delete_design`, `set_favorite`, `list_assets`, `delete_asset`, `backup_database`, `restore_database`, `get_shortcut_overrides`, `list_monitors`, `open_clock` (args `designId`, `monitorId`, `displayKey`, `theme`, `alwaysOnTop`), `close_clock`, `list_clock_windows`, `focus_clock`, `refresh_clock_windows`, `set_always_on_top`, `set_fullscreen`, `show_main`, `set_startup`, `get_startup`, `register_global_shortcuts`, `unregister_global_shortcuts`, `notify`, `write_export`, `save_asset`, `get_info`, `create_backup`, `list_backups`, `read_backup`, `delete_backup`.
+`load_state`, `save_state`, `list_designs`, `get_design`, `upsert_design`, `delete_design`, `set_favorite`, `list_assets`, `delete_asset`, `backup_database`, `restore_database`, `get_shortcut_overrides`, `list_monitors`, `open_clock` (args `designId`, `monitorId`, `displayKey`, `theme`, `alwaysOnTop`), `close_clock`, `list_clock_windows`, `focus_clock`, `refresh_clock_windows`, `set_always_on_top`, `set_fullscreen`, `show_main`, `open_in_studio` (arg `designId`; raises the main window and emits `open-design` with the id), `set_startup`, `get_startup`, `register_global_shortcuts`, `unregister_global_shortcuts`, `notify`, `write_export`, `save_asset`, `get_info`, `create_backup`, `list_backups`, `read_backup`, `delete_backup`.
 
-Events sent to the frontend: `shortcut` (`{ id: "open-clock" | "show-app" }`), `navigate` (`"studio" | "library" | "settings"`) and `system-resume` (no payload; sent after sleep/resume or a clock jump).
+Events sent to the frontend: `shortcut` (`{ id: "open-clock" | "show-app" }`), `navigate` (`"studio" | "library" | "settings"`), `open-design` (design id string; opens that design in Design Studio) and `system-resume` (no payload; sent after sleep/resume or a clock jump).
 
 ## Network access and CSP
 
@@ -39,6 +39,12 @@ The desktop shell enforces a Content Security Policy (`app.security.csp` in `src
 - `open_clock` with `theme` adds a fixed clock tone for that window. `alwaysOnTop: true` sets the window above other windows.
 - `refresh_clock_windows` re-places every clock window on its display and re-applies fullscreen. It runs after sleep/resume.
 - Saved layouts (which design, display, tone and always-on-top flag to reopen on launch) live in app settings on the frontend and are opened with `open_clock`.
+
+## Saved state and Edit in Studio
+
+- `save_state` writes designs, settings, alarms, collections, favorites and shortcut overrides into their own tables. Every other top-level part of the state — `marketplace` (install records, sources, shaders, catalogs), `components`, `history`, `lastBackupAt` and future keys — is stored in the `state_extra` table as one JSON value per key. `load_state` merges those keys back, so marketplace installs, your own reusable components, plugin shaders, version history and the backup timestamp survive restarts and app updates.
+- Schema version 2 adds `state_extra`. On first open of a 1.3.3 database (schema version 1) the shell runs `CREATE TABLE IF NOT EXISTS state_extra` and sets `PRAGMA user_version = 2`; existing designs and settings stay in place. The tests in `src-tauri/src/db.rs` cover the save/load round trip with a marketplace install record, the migration from a v1 database, and a migration from a full 1.3.3 database followed by save, close, reopen and load. The Release workflow runs `cargo test --manifest-path src-tauri/Cargo.toml --lib` before building the installers, so the Rust tests also run in CI on the Windows runner.
+- Edit in Studio from a clock window: the button calls `open_in_studio(designId)`. The shell raises the main window, emits `open-design` with the id to the main window, and the clock window closes. The main window opens that design in Design Studio. In the browser, Edit in Studio marks the clock as leaving on purpose before it leaves fullscreen, so the `fullscreenchange` handler does not run the normal clock exit and flip the view back.
 
 ## Automatic backups
 
@@ -128,6 +134,8 @@ These items need real Windows hardware and cannot be verified on Linux:
 8. **Notifications and alarms**: create an alarm one minute ahead, confirm the native toast and sound.
 9. **Export/backup**: export a design and check `Documents\FullscreenClock\Exports\`; create and restore a database backup.
 10. **Escape hatch**: with a clock fullscreen on every monitor, confirm ESC or `Alt+F4` closes only that clock window and the hub stays available.
+11. **Saved state (1.3.4)**: install a marketplace design, create a reusable component, make a History version and close the app. Relaunch: the install record, component, history and backup timestamp are still there. Update from 1.3.3 with existing designs and settings: the database migrates to schema version 2 and the designs stay intact.
+12. **Edit in Studio (1.3.4)**: open a clock window with Present or `open_clock`, then press Edit in Studio. The main window comes to the front, Design Studio opens the same design, and the clock window closes.
 
 ## What was not verified on the Linux cloud machine
 
