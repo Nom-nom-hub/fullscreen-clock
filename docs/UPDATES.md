@@ -20,7 +20,7 @@ The web build at <https://fullscreen-clock-uanaoy.freebuff.site> always shows th
    - `src-tauri/Cargo.toml` (`version`)
 2. Commit and push the change to `main`.
 3. On GitHub, open **Actions > Release > Run workflow** on `main`. You can also push a tag `vX.Y.Z` to start the same workflow.
-4. The workflow builds the NSIS installer, the MSI and the update files on a Windows runner. It makes a release `vX.Y.Z` and attaches `latest.json`, the installers and their `.sig` files.
+4. The workflow builds the NSIS installer, the MSI and the update files on a Windows runner. It makes a release `vX.Y.Z` and attaches `latest.json`, the installers and their `.sig` files. The upload tool changes spaces in asset names to dots, so the assets are named `Fullscreen.Clock_<version>_x64-setup.exe` and the URL in `latest.json` uses that dotted name.
 5. Installed apps see the new release on the next check.
 
 The workflow needs two secrets. `GITHUB_TOKEN` is provided by GitHub. `TAURI_SIGNING_PRIVATE_KEY` holds the updater private key. Add it under **Settings > Secrets and variables > Actions** in the repository.
@@ -32,6 +32,6 @@ The updater key pair was made with `tauri signer generate`. The public key is in
 ## Limits
 
 - The app installer is not code-signed yet. Windows SmartScreen shows a warning when someone runs the installer for the first time.
-- On Windows the updater installs the NSIS setup file (`Fullscreen Clock_<version>_x64-setup.exe`). The NSIS install mode is per-user, so Windows shows no administrator prompt.
+- On Windows the updater installs the NSIS setup file (asset name `Fullscreen.Clock_<version>_x64-setup.exe`). The NSIS install mode is per-user, so Windows shows no administrator prompt.
 - A release must stay published and marked **latest** for the update check to find it. Draft and pre-release builds are ignored by `releases/latest`.
-- The updater could not be built or tested on the Linux cloud machine that wrote the code. The first real check is the Release workflow run and an install on a Windows 10 or 11 PC.
+- The release workflow built and signed the v1.0.0 installers and manifest, and the manifest and asset URLs answer with HTTP 200. The in-app update flow itself is not yet tested on a real Windows 10 or 11 PC.
