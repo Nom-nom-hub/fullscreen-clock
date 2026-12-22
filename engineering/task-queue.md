@@ -1,24 +1,25 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle after 1.3.1
+Updated: 2026-12-22 (UTC), cycle 1.3.2
 
 ## Done in this cycle
 
 | # | Task | Type | Status |
 | --- | --- | --- | --- |
-| 1 | Review 48 themed marketplace designs in a local production build: Sync (53 items), install a spread, view each in Clock Mode at 1600×900 | verification | done; layout, legibility, bounds, glow and shadow acceptable |
-| 2 | Fix palette defect in studio, oled, retro, ambient, minimalist-white (same colours in 4 palettes) | defect | fixed in 20 submission JSONs; re-viewed via contact sheets and Clock Mode |
-| 3 | Retro bottom-line contrast and Ambient halo opacity | polish | done; re-viewed |
-| 4 | Description grammar "in a indigo" → "in an indigo"; rebuild catalog | fix | done; catalog 53 items, validator 53 valid, self-test pass |
-| 5 | Alt+click / repeat-click cycling through stacked elements on the Studio canvas | feature + tests | done; 7 new tests, verified in Chromium on the local production build |
-| 6 | Merge remote PR #4 (`hourCycle: inherit`, presets) and `041ca7f` into this cycle's work | sync | done; designs normalised, `tests/hour-cycle.test.ts` passes |
-| 7 | Save final screenshots under `docs/screenshots` (`mkt-*.jpg`, `studio-stack-altclick.jpg`), update README and engineering records | docs | done |
+| 1 | Bump version to 1.3.2 and add the CHANGELOG 1.3.2 section | release | done; `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` at 1.3.2 |
+| 2 | Cut release 1.3.2 through the Release workflow | release | done; tag `v1.3.2`, installer, MSI, `.sig` files, `latest.json`; marked latest, not draft, not pre-release |
+| 3 | Verify the live catalog serves the corrected palettes | verification | done; 53 items, 51 designs fetched, 5 families × 4 distinct palettes, 45 hour-cycle values all `inherit` |
+| 4 | Sync the live catalog in a local production build, install Studio Rose and OLED Fern, screenshot Clock Mode | verification | done; 53 items synced, both installed, corrected colours shown at 1600×900 |
+| 5 | "New in 1.3.2" on the landing site and in CHANGELOG.md | docs | done; `gh-pages` commit `c2541a5`, live page checked |
+| 6 | Note in `docs/WINDOWS.md` on older copied designs and per-element hour cycle "App" | docs | done |
+| 7 | Release workflow: publish from an existing tag, log the publish step | fix | done; first run failed at Publish, second run succeeded |
+| 8 | Update README and engineering records; keep house rules | docs | done; repo-wide search for internal host names clean, website badge kept |
 
 ## Next (ordered by value)
 
 | # | Task | Why | First step |
 | --- | --- | --- | --- |
-| 1 | Windows PC smoke test of the 1.3.1 installer | The CSP fix and all native shell paths cannot be checked in this environment. | Install 1.3.1; open Marketplace → Sync catalog → install one item; add a third-party HTTPS catalog; open a second clock window; run Check for updates. |
+| 1 | Windows PC smoke test of the 1.3.2 installer | All native shell paths and the installed updater cannot be checked in this environment. | Install 1.3.2 (expect SmartScreen warning); Settings → About → Check for updates; Marketplace → Sync catalog → install Studio Rose and OLED Fern; add a third-party HTTPS catalog; open a second clock window; set Settings → Time → Hour cycle to 12h and confirm stock and marketplace clocks follow it. |
 | 2 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
-| 3 | Release the marketplace palette fixes and stacked-click cycling (next patch release) | 27 corrected submission files, rebuilt catalog and the canvas change are on `main` but not in a release; the live catalog still has the identical palettes. | Bump version, add changelog entry, run the Release workflow, then Sync the catalog from the installed app to confirm the corrected palettes end to end. |
+| 3 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed with an EV or OV certificate. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
 | 4 | Short release smoke checklist in `docs/WINDOWS.md` | The Windows manual checklist is long; each release needs a short must-pass list. | Trim to network, marketplace, update check, clock window restore. |

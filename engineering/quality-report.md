@@ -1,41 +1,55 @@
 # Quality report
 
-Cycle: after 1.3.1, 2026-12-22 (UTC)
-Scope: repository `Nom-nom-hub/fullscreen-clock` `main` (at PR #4 `f5ac185` plus this cycle's changes), local production build of the web app (Chromium).
+Cycle: 1.3.2, 2026-12-22 (UTC)
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.2, live catalog and raw submissions on the live host, local production build of the web app (Chromium), GitHub Pages landing site.
 
-## Marketplace themed designs (53 items)
+## Release 1.3.2
 
-| Area | Result |
+| Check | Result |
 | --- | --- |
-| Catalog sync on local build | Official catalog synced, 53 items. |
-| Installed spread | 12 designs installed: Minimal Fern, Midnight Lagoon, Studio Indigo, Luxury Rose, Retro Fern, Flip Studio Lagoon, Analog Classic Indigo, Ambient Rose, Terminal Fern, Futuristic Lagoon, OLED Indigo, Minimalist White Indigo. |
-| Clock Mode 1600×900 | Clock and date inside the canvas; text legible; glow and shadow read well on every viewed design. No family was removed. |
-| Palettes | **Failed** in five families: studio, oled, retro, ambient, minimalist-white had the same colours in all four palettes (fern, lagoon, indigo, rose). **Fixed** in 20 submission JSONs; contact sheets for each family confirm four distinct palettes now. Screenshots `docs/screenshots/mkt-fc-*.jpg` (17 designs, including fixed variants). |
-| Contrast and glow tweaks | Retro bottom line changed to dark ink for contrast over the orange glow; Ambient halo opacity 0.2 → 0.34. Re-viewed. |
-| Grammar | "in a indigo" → "in an indigo" in 12 descriptions. |
-| Catalog and validator | Catalog rebuilt, 53 items; validator 53 valid; self-test pass. |
+| Version | 1.3.2 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; `CHANGELOG.md` 1.3.2 section added |
+| Tag | `v1.3.2` exists (commit `f6c014f`) |
+| Release workflow | Run `51150078339` on `windows-latest` completed with success; installer, MSI, `.sig` files and `latest.json` published |
+| Latest | `releases/latest` → `v1.3.2`, not draft, not pre-release |
+| `latest.json` | HTTP 200, `"version": "1.3.2"`, signed installer URL for `v1.3.2` |
+| Installer URL | HTTP 206 to a range request (1024 bytes) |
+| MSI URL | HTTP 200 (3,592,192 bytes) |
+| Release page | HTTP 200 |
 
-## Studio stacked-element click cycling
+First attempt (run `51147942676`) built the app but failed in "Publish release" because `gh release create --target <sha>` was called when tag `v1.3.2` already existed. Fixed in `.github/workflows/release.yml` (`d2e4b29`): publish from the existing tag with `--verify-tag`, log the publish step. Second run succeeded.
 
-| Area | Result |
+## Live catalog check (live host, not local files)
+
+| Check | Result |
 | --- | --- |
-| Alt+click | Cycles through overlapping elements under the pointer, topmost first, wraps. Verified in Chromium: Main clock → Shape → Main clock on a shape placed over the Minimal Fern clock. |
-| Repeat click | Second click on the same spot without movement steps down the stack and wraps (Shape → Main clock → Shape; then Main clock → Shape again with 2 elements). |
-| Drag | Press and drag on the selected element moves it and does not cycle (clock left 510 → 750 logical px). An early pointer-down cycle variant moved the wrong element; found in the browser check and fixed by cycling on pointer-up. |
-| Plain click on a single element | Unchanged: selects the element and starts drag as before; toggling selected state is identical to the previous logic. |
-| Selection reset | Click on empty canvas clears selection; next click selects the topmost element. |
-| Tests | `tests/stack-pick.test.ts`, 7 tests: order, hidden elements, rotation, single element, wrap, start from non-member, Canvas wiring. |
-| Screenshot | `docs/screenshots/studio-stack-altclick.jpg`. |
+| Live catalog | `marketplace/catalog.json`, generatedAt 2026-12-22T18:54:33Z, 53 items: 51 designs, 2 plugins |
+| Raw submissions | 51/51 design JSONs fetched from the live host; byte-identical (MD5) to the fixed local files |
+| Studio palettes | 4 of 4 distinct (fern, lagoon, indigo, rose) |
+| OLED palettes | 4 of 4 distinct |
+| Retro palettes | 4 of 4 distinct |
+| Ambient palettes | 4 of 4 distinct |
+| Minimalist White palettes | 4 of 4 distinct |
+| Hour cycle | 45 `"hourCycle"` values in the live designs, all `"inherit"` |
 
-Checks: `tsc --noEmit` pass, `vitest run` 27 files / 278 tests pass, `npm run build` pass, marketplace validator pass (53 submissions), catalog build 53 items, validator self-test pass, repo-wide search for internal host names clean, README website badge present.
+## Local production build (Chromium)
 
-## Not verified
+- Marketplace → Sync catalog fetched the live catalog: "53 items · updated just now".
+- Installed Studio Rose and OLED Fern from the live catalog; local state held both designs.
+- Clock Mode at 1600×900: Studio Rose shows the rose accent rule, rose progress bar and warm dark background; OLED Fern shows the green glowing word clock and green rule. Text and date sit inside the canvas and are legible. Screenshots `docs/screenshots/rel132-studio-rose.jpg`, `docs/screenshots/rel132-oled-fern.jpg`.
+- No console or page error during sync, install and Clock Mode.
 
-- Nothing was run on a Windows PC. The installed 1.3.1 app was not opened: Marketplace sync in the desktop webview (CSP fix), tray, shortcuts, native clock windows, restore at launch, sleep/resume, updater UI and installed-app screensaver remain unverified on Windows.
-- Palette fixes were verified with the corrected designs injected into local state; the pushed catalog still needs one sync on a host (or the installed app) to confirm the same result end to end.
+## Docs and site
+
+- Landing site (`gh-pages` commit `c2541a5`): live page has "New in 1.3.2" with three cards (marketplace palettes fixed, click through stacked elements, hour cycle follows your setting) and version 1.3.2 in the hero, feature text and download copy.
+- `CHANGELOG.md`: 1.3.2 section covers the palette fixes, stacked-click cycling and the hour-cycle fix.
+- `docs/WINDOWS.md`: section "Hour cycle and older designs" says older copied designs keep their stored switch and tells how to set an element back to "App" (Studio → select Digital Clock, Flip Clock or World Clock → Inspector → Time → Hour cycle → App).
+- README: release bullet at v1.3.2, new verification bullet, website badge kept, tests badge 278.
+
+Checks: `tsc --noEmit` pass, `vitest run` 27 files / 278 tests pass, `npm run build` pass, marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+
+## Not verified (Windows PC only)
+
+- Nothing was run on a real Windows PC.
+- The installed 1.3.2 app was not opened: installer run and SmartScreen warning (installers are not code-signed), Marketplace sync and install in the desktop webview, tray, shortcuts, native clock windows and multi-monitor placement, window restore at launch, sleep/resume, updater UI receiving 1.3.2, installed-app screensaver.
 - Real microphone input for audio visualizers.
 - Studio → History restore in a browser (unit-tested only).
-
-## Release status
-
-- Latest published release remains v1.3.1 (no release in this cycle). The marketplace palette fixes, the canvas cycling change and the remote PR #4 hour-cycle change are on `main` and wait for the next release.
