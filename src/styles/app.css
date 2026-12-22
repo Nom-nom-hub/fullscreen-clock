@@ -2252,6 +2252,18 @@ html[data-text-size='large'] {
 .mkt-toolbar {
   margin-bottom: 0.9rem;
 }
+.mkt-toolbar .search {
+  flex: 1 1 18rem;
+  min-width: 14rem;
+}
+.mkt-toolbar .select {
+  flex: 0 1 13rem;
+  width: auto;
+  min-width: 10rem;
+}
+.mkt-toolbar .select select {
+  width: 100%;
+}
 .mkt-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
