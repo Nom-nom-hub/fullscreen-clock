@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Fullscreen Clock — Turn any screen into a clock</title>
-  <meta name="description" content="A premium, local-first clock design platform for Windows. Twelve art-directed presets, a real visual studio, every screen in your house running its own clock." />
+  <meta name="description" content="A premium, local-first clock design platform for Windows. Twelve art-directed presets, a real visual studio, timeline animation, shader backgrounds, audio visualizers and a marketplace, with every screen in your house running its own clock." />
   <meta property="og:title" content="Fullscreen Clock" />
   <meta property="og:description" content="Turn any screen into a fully customizable clock." />
   <meta property="og:image" content="assets/clock-dark.jpg" />
@@ -26,6 +26,7 @@
       <span class="brand-text">Fullscreen Clock</span>
     </a>
     <nav class="nav-links" aria-label="Sections">
+      <a href="#new">New in 1.3</a>
       <a href="#features">Features</a>
       <a href="#presets">Presets</a>
       <a href="#download">Download</a>
@@ -48,7 +49,7 @@
         <div class="hero-date" id="hero-date">&nbsp;</div>
       </div>
 
-      <p class="hero-kicker reveal">A premium clock design platform for Windows</p>
+      <p class="hero-kicker reveal">A premium clock design platform for Windows · Version 1.3.1</p>
       <h1 class="hero-tagline reveal">Turn any screen into a clock<br /><span>worth staring at.</span></h1>
       <div class="hero-actions reveal">
         <a class="btn btn-primary" href="#download">
@@ -65,9 +66,69 @@
     <!-- STATS -->
     <section class="stats reveal" aria-label="At a glance">
       <div class="stat"><strong>5</strong><span>clock types</span></div>
-      <div class="stat"><strong>18</strong><span>element types</span></div>
+      <div class="stat"><strong>22</strong><span>element types</span></div>
       <div class="stat"><strong>12</strong><span>art-directed presets</span></div>
       <div class="stat"><strong>0</strong><span>accounts required</span></div>
+    </section>
+
+    <!-- WHAT'S NEW -->
+    <section class="section" id="new">
+      <div class="section-head reveal">
+        <span class="eyebrow">New in 1.3</span>
+        <h2>The clock became a canvas.<br /><span class="dim">Now with a marketplace.</span></h2>
+      </div>
+
+      <div class="bento">
+        <article class="card card-wide reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="17" r="2" fill="currentColor"/></svg>
+          </div>
+          <h3>Timeline animation</h3>
+          <p>A Timeline panel edits keyframes for any element: X, Y, scale, rotation and opacity over time. Scrub the playhead, preview on the canvas, and let the timeline play in Clock Mode.</p>
+          <div class="tags"><span>Keyframes</span><span>Preview</span><span>Plays in Clock Mode</span></div>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l2.2 5.6L20 10l-5.8 1.4L12 17l-2.2-5.6L4 10l5.8-1.4L12 3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </div>
+          <h3>Shader backgrounds &amp; effects</h3>
+          <p>WebGL backgrounds: aurora, plasma, waves, ripple and nebula. Write your own GLSL in a validated editor. Add chromatic, glitch, VHS, bloom or pixel effects to any element.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="8" height="14" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/></svg>
+          </div>
+          <h3>Variants &amp; transitions</h3>
+          <p>Save the canvas as a variant, then rotate the base design and its variants in Clock Mode. Each one has its own hold time. Eight transitions, including glitch, flip and wipe, cover variant swaps and clock entry.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="7" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M14 17h7m-3.5-3.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <h3>Components, widgets &amp; SVG</h3>
+          <p>Group selected elements into a reusable component and insert it from the Elements tab. Add moon phase, sun arc and month calendar widgets, or a sanitised SVG graphic.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 14v-4m4 8V6m4 12V4m4 14v-8m4 10V8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <h3>Audio visualizers</h3>
+          <p>Bars, wave, ring and pulse react to an opt-in microphone, or to a built-in demo signal when no microphone is available. Add one to any design and place it anywhere.</p>
+        </article>
+
+        <article class="card card-full reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 7l8-4 8 4-8 4-8-4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 7v10l8 4 8-4V7M12 11v10" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          </div>
+          <h3>Marketplace</h3>
+          <p>Install designs, shader packs, widgets and components from the official catalog, or add any compatible third-party repository by its HTTPS catalog link. Items install on this device; plugins add shaders to the Studio shader list and components to the Elements tab. No account needed.</p>
+          <div class="tags"><span>Official catalog</span><span>Third-party sources</span><span>Offline cache</span><span>Install &amp; uninstall</span></div>
+        </article>
+      </div>
     </section>
 
     <!-- FEATURES -->
@@ -100,7 +161,7 @@
             <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           </div>
           <h3>World clocks &amp; elements</h3>
-          <p>Dates, city labels, timezone offsets, world clocks, day and week progress, stopwatch, countdown, pomodoro, weather, dividers, shapes and text.</p>
+          <p>Dates, city labels, timezone offsets, world clocks, day and week progress, stopwatch, countdown, pomodoro, weather, dividers, shapes and text, plus ambient widgets, audio visualizers, SVG graphics and reusable components.</p>
         </article>
 
         <article class="card reveal">
@@ -140,7 +201,7 @@
             <svg viewBox="0 0 24 24" fill="none"><path d="M5 19V5m0 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9 15l3-4 2.5 2L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
           <h3>Fast, quiet, yours</h3>
-          <p>One shared time engine ticks on real second boundaries. Stopwatch, countdown and pomodoro use monotonic timers. An optional overlay shows FPS, frame time, memory and DOM nodes if you like numbers. High contrast, larger text, keyboard hints and reduced motion are built in. It updates itself from inside the app when a new signed release is out.</p>
+          <p>One shared time engine ticks on real second boundaries. Stopwatch, countdown and pomodoro use monotonic timers. An optional overlay shows FPS, frame time, memory and DOM nodes if you like numbers. High contrast, larger text, keyboard hints and reduced motion are built in. It updates itself from inside the app when a new signed release is out. Version 1.3.1 fixes the Presets tab crash, the Weather settings shortcut, Marketplace scrolling and Marketplace downloads in the installed app.</p>
         </article>
       </div>
     </section>
@@ -188,7 +249,7 @@
       <div class="download-panel reveal">
         <span class="eyebrow">Windows 10 · Windows 11</span>
         <h2>Put a clock on it.</h2>
-        <p class="download-copy">Download the installer, run it once, and your screen becomes whatever time you want it to be. It checks for updates by itself from then on. The app is free and the source is open.</p>
+        <p class="download-copy">Download the installer, run it once, and your screen becomes whatever time you want it to be. Version 1.3.1 includes the creative tools, the marketplace and the latest fixes. It checks for updates by itself from then on. The app is free and the source is open.</p>
         <div class="download-actions">
           <a class="btn btn-primary btn-large" href="https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -212,6 +273,7 @@
     <div class="footer-links">
       <a href="https://github.com/Nom-nom-hub/fullscreen-clock" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/Nom-nom-hub/fullscreen-clock/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/Nom-nom-hub/fullscreen-clock/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
       <a href="#top">Back to top</a>
     </div>
   </footer>
