@@ -46,6 +46,14 @@ The desktop shell enforces a Content Security Policy (`app.security.csp` in `src
 - Schema version 2 adds `state_extra`. On first open of a 1.3.3 database (schema version 1) the shell runs `CREATE TABLE IF NOT EXISTS state_extra` and sets `PRAGMA user_version = 2`; existing designs and settings stay in place. The tests in `src-tauri/src/db.rs` cover the save/load round trip with a marketplace install record, the migration from a v1 database, and a migration from a full 1.3.3 database followed by save, close, reopen and load. The Release workflow runs `cargo test --manifest-path src-tauri/Cargo.toml --lib` before building the installers, so the Rust tests also run in CI on the Windows runner.
 - Edit in Studio from a clock window: the button calls `open_in_studio(designId)`. The shell raises the main window, emits `open-design` with the id to the main window, and the clock window closes. The main window opens that design in Design Studio. In the browser, Edit in Studio marks the clock as leaving on purpose before it leaves fullscreen, so the `fullscreenchange` handler does not run the normal clock exit and flip the view back.
 
+## Duplicate cleanup on load (1.3.5)
+
+- Older versions could save the same marketplace item more than once, with names like "Aurora Bokeh" and "Aurora Bokeh 2". On load, `src/services/dedupe.ts` groups library designs by base name (the name without a trailing number, lower case) plus a content fingerprint (all fields except `id`, `name`, `createdAt`, `updatedAt`, `origin` and `presetKey`). A group needs at least two designs to be merged.
+- The kept copy is picked in this order: a copy whose id is in a marketplace install record's `designIds`, then a copy without a number suffix, then the oldest copy. Every other copy is removed.
+- References to a removed copy are rewritten to the kept copy: favorites, collection `designIds`, `settings.defaultDesignId`, monitor assignments in `settings.monitors.assignments`, and marketplace install records (`designIds`). Duplicate ids in those lists are removed. Content that differs — even with the same base name — is never merged.
+- On install, `installMarketplaceItem` checks the library for a design with the same base name and the same fingerprint. If one exists, it adopts that copy, restores the item's name and adds its id to the new install record, so no "Name 2" copy is created.
+- `tests/merged-code-guard.test.ts` fails the suite if `src/services/dedupe.ts`, its wiring in `src/store/appStore.ts`, the `state_extra` schema or the Rust tests are missing. This keeps an old snapshot or docs push from silently removing merged code.
+
 ## Automatic backups
 
 - Every automatic or manual state backup is a JSON file in `%APPDATA%\com.fullscreenclock.app\backups\`, named `backup-<unix millis>-<reason>.json` (`reason` is `auto`, `manual`, `pre-restore` or `pre-import`).
@@ -136,6 +144,7 @@ These items need real Windows hardware and cannot be verified on Linux:
 10. **Escape hatch**: with a clock fullscreen on every monitor, confirm ESC or `Alt+F4` closes only that clock window and the hub stays available.
 11. **Saved state (1.3.4)**: install a marketplace design, create a reusable component, make a History version and close the app. Relaunch: the install record, component, history and backup timestamp are still there. Update from 1.3.3 with existing designs and settings: the database migrates to schema version 2 and the designs stay intact.
 12. **Edit in Studio (1.3.4)**: open a clock window with Present or `open_clock`, then press Edit in Studio. The main window comes to the front, Design Studio opens the same design, and the clock window closes.
+13. **Duplicate cleanup (1.3.5)**: with an older library that shows "Name" and "Name 2" copies of one marketplace design, relaunch after updating. The Library shows one copy, a favorite or monitor assignment on the duplicate still points at it, and reinstalling the item keeps one copy with the item's name.
 
 ## What was not verified on the Linux cloud machine
 
