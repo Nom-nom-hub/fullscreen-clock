@@ -54,6 +54,44 @@ export interface AppState {
   components: ReusableComponent[];
   /** Marketplace sources, installed items, plugin shaders and cached catalogs. */
   marketplace: MarketplaceData;
+  /** Revision of the saved snapshot this state was loaded from. */
+  revision: number;
+  /** One-time state migrations that have already run. */
+  migrations: string[];
+}
+
+export const HOUR_CYCLE_MIGRATION = 'hour-cycle-inherit-installs';
+const HOUR_CYCLE_ELEMENT_TYPES = new Set(['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock']);
+
+/**
+ * One-time switch of installed marketplace clocks from a fixed 12h/24h cycle to "inherit".
+ * Only the hour-cycle key changes; other edits in those designs stay as they are.
+ */
+export function migrateInstalledHourCycles(
+  designs: Design[],
+  installed: InstalledMarketplaceItem[],
+  alreadyDone: boolean
+): { designs: Design[]; changed: boolean } {
+  if (alreadyDone) return { designs, changed: false };
+  const installedIds = new Set(installed.flatMap((it) => it.designIds ?? []));
+  let changed = false;
+  const out = designs.map((design) => {
+    if (!installedIds.has(design.id)) return design;
+    let designChanged = false;
+    const elements = design.elements.map((el) => {
+      const cfg = el.config as Record<string, unknown>;
+      let key: 'hourCycle' | 'mode' | null = null;
+      if (HOUR_CYCLE_ELEMENT_TYPES.has(el.type) && (cfg.hourCycle === '12h' || cfg.hourCycle === '24h')) key = 'hourCycle';
+      else if (el.type === 'word-clock' && (cfg.mode === '12h' || cfg.mode === '24h')) key = 'mode';
+      if (!key) return el;
+      designChanged = true;
+      return { ...el, config: { ...cfg, [key]: 'inherit' } };
+    });
+    if (!designChanged) return design;
+    changed = true;
+    return { ...design, elements };
+  });
+  return { designs: changed ? out : designs, changed };
 }
 
 const cloneDesign = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -167,6 +205,8 @@ export class AppStore {
     recoveredFromBackup: false,
     components: [],
     marketplace: emptyMarketplaceData(),
+    revision: 0,
+    migrations: [],
   };
   private listeners = new Set<() => void>();
   private saveTimer: number | null = null;
@@ -204,12 +244,29 @@ export class AppStore {
       lastBackupAt: s.lastBackupAt,
       components: s.components,
       marketplace: s.marketplace,
+      revision: s.revision,
+      migrations: s.migrations,
     };
   }
 
   async persistNow() {
+    const payload = this.buildPersisted();
     try {
-      await activeAdapter().save(this.buildPersisted());
+      const result = await activeAdapter().save(payload);
+      if (!result || typeof result !== 'object') return;
+      if (result.saved) {
+        this.state = { ...this.state, revision: result.revision };
+        return;
+      }
+      // Another window saved a newer snapshot. Reload it instead of overwriting it.
+      const loaded = await activeAdapter().load();
+      if (loaded && isPersistedStateShaped(loaded)) {
+        const refreshed = this.stateFromPersisted(loaded, cloneBuiltins());
+        this.state = { ...this.state, ...refreshed, revision: typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : result.revision };
+        this.listeners.forEach((cb) => cb());
+        this.syncRuntimeRegistries();
+        toast({ title: 'Reloaded newer saved data', body: 'Another window saved changes. This window now shows the newest data.', tone: 'warn' });
+      }
     } catch {
       toast({ title: 'Could not save changes', body: 'Local storage is full or unavailable. Export a backup first.', tone: 'error' });
     }
@@ -247,7 +304,7 @@ export class AppStore {
 
   /** Turn a persisted payload into clean state (built-ins are always reloaded from code). */
   private stateFromPersisted(loaded: PersistedState, builtins: Design[]): Omit<AppState, 'ready' | 'storageName' | 'recoveredFromBackup'> {
-    const userDesigns: Design[] = [];
+    let userDesigns: Design[] = [];
     for (const raw of Array.isArray(loaded.designs) ? loaded.designs : []) {
       const res = validateDesign(raw);
       if (res.ok && res.design && res.design.origin !== 'builtin') {
@@ -272,6 +329,13 @@ export class AppStore {
       history = remapped.history;
       marketplace.installed = remapped.installed ?? marketplace.installed;
     }
+    const migrations = (Array.isArray(loaded.migrations) ? loaded.migrations : []).filter((m): m is string => typeof m === 'string');
+    const hourCycleDone = migrations.includes(HOUR_CYCLE_MIGRATION);
+    const migrated = migrateInstalledHourCycles(userDesigns, marketplace.installed, hourCycleDone);
+    if (!hourCycleDone) {
+      userDesigns = migrated.designs;
+      migrations.push(HOUR_CYCLE_MIGRATION);
+    }
     const ids = new Set([...builtins, ...userDesigns].map((d) => d.id));
     favorites = favorites.filter((id) => ids.has(id));
     const alarms = (Array.isArray(loaded.alarms) ? loaded.alarms : []).filter((a) => a && typeof a.id === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time));
@@ -285,6 +349,8 @@ export class AppStore {
       lastBackupAt: typeof loaded.lastBackupAt === 'number' && Number.isFinite(loaded.lastBackupAt) ? loaded.lastBackupAt : null,
       components: sanitiseComponents(loaded.components),
       marketplace,
+      revision: typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : 0,
+      migrations,
     };
   }
 
@@ -342,12 +408,15 @@ export class AppStore {
         recoveredFromBackup: false,
         components: [],
         marketplace: emptyMarketplaceData(),
+        revision: 0,
+        migrations: [],
       };
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
       return;
     }
     const fromLoaded = this.stateFromPersisted(loaded, builtins);
+    const migratedNow = !Array.isArray(loaded.migrations) || !loaded.migrations.includes(HOUR_CYCLE_MIGRATION);
     if (recovered && fromLoaded.lastBackupAt === null) fromLoaded.lastBackupAt = Date.now();
     this.state = {
       ready: true,
@@ -361,7 +430,7 @@ export class AppStore {
       toast({ title: 'Recovered from backup', body: 'The saved state was unreadable. The newest backup was restored.', tone: 'warn' });
     }
     this.listeners.forEach((cb) => cb());
-    if (recovered) void this.persistNow();
+    if (recovered || migratedNow) void this.persistNow();
   }
 
   /* ----- Backups and recovery ----- */
@@ -418,6 +487,8 @@ export class AppStore {
       }
       const builtins = cloneBuiltins();
       const restored = this.stateFromPersisted(payload, builtins);
+      // A restored backup replaces the database on purpose: base it on the current revision.
+      restored.revision = this.state.revision;
       if (restored.lastBackupAt === null) restored.lastBackupAt = Date.now();
       this.state = { ...this.state, ...restored, recoveredFromBackup: false };
       this.dirtySinceBackup = false;

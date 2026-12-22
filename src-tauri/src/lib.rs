@@ -111,6 +111,8 @@ pub fn run() {
             commands::windows::set_fullscreen,
             commands::windows::show_main,
             commands::windows::open_in_studio,
+            commands::windows::take_pending_open_design,
+            commands::windows::clear_pending_open_design,
             // windows integration
             commands::startup::set_startup,
             commands::startup::get_startup,

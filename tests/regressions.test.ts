@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { goToSettings, takeSettingsSection } from '../src/services/navigate';
+import { goToSettings, isSettingsNavigate, rememberSettingsSection, settingsSectionFromDetail, takeSettingsSection } from '../src/services/navigate';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8').replace(/\r\n/g, '\n');
@@ -62,8 +62,10 @@ describe('cross-page navigation (PR #2: Utilities > Weather settings)', () => {
       document.addEventListener('fsc:navigate', listener);
       try {
         goToSettings('weather');
-        expect(seen).toEqual(['settings']);
-        expect(got).toEqual(['settings']);
+        expect(seen).toEqual(['settings:weather']);
+        expect(got).toEqual(['settings:weather']);
+        expect(settingsSectionFromDetail('settings:weather')).toBe('weather');
+        expect(isSettingsNavigate('settings:weather')).toBe(true);
         expect(takeSettingsSection()).toBe('weather');
         // The handoff is consumed once.
         expect(takeSettingsSection()).toBeNull();
@@ -85,13 +87,59 @@ describe('cross-page navigation (PR #2: Utilities > Weather settings)', () => {
     const app = read('src/app/App.tsx');
     expect(app).toContain("document.addEventListener('fsc:navigate'");
     expect(app).toContain("requestEnv('settings')");
+    expect(app).toContain('rememberSettingsSection(requested)');
     const settings = read('src/settings/Settings.tsx');
     expect(settings).toContain('takeSettingsSection()');
-    expect(settings).toContain("detail.startsWith('settings:')");
+    expect(settings).toContain('settingsSectionFromDetail(detail)');
     expect(settings).toContain("{ id: 'weather', label: 'Weather'");
     const utilities = read('src/utilities/Utilities.tsx');
     expect(utilities).toContain("goToSettings('weather')");
     expect(utilities).toContain('Weather settings');
+  });
+
+  it('a direct settings:<section> event carries the requested section and lets Settings consume it', () => {
+    withFakeDocument(() => {
+      rememberSettingsSection(settingsSectionFromDetail('settings:weather'));
+      expect(takeSettingsSection()).toBe('weather');
+      // Re-entering Settings after the handoff never opens a stale section.
+      expect(takeSettingsSection()).toBeNull();
+      expect(isSettingsNavigate('settings')).toBe(true);
+      expect(isSettingsNavigate('library')).toBe(false);
+    });
+  });
+});
+
+describe('Edit in Studio and clock windows (PR #6)', () => {
+  it('a desktop clock window asks the main window before closing only its own window', () => {
+    const clock = read('src/clock-mode/ClockMode.tsx');
+    expect(clock).not.toContain('closeClockWindow().catch');
+    expect(clock).toContain('if (left === false) return;');
+    const app = read('src/app/App.tsx');
+    const openBlock = app.slice(app.indexOf('const asked = await openInStudio(id);'), app.indexOf('if (label) await closeClockWindow(label);'));
+    expect(openBlock.length).toBeGreaterThan(0);
+    expect(app).toContain('const asked = await openInStudio(id);');
+    expect(app).toContain('if (label) await closeClockWindow(label);');
+    // The labelled close happens after the request is sent.
+    expect(app.indexOf('const asked = await openInStudio(id);')).toBeLessThan(app.indexOf('if (label) await closeClockWindow(label);'));
+  });
+
+  it('requests survive a loading main window and pending designs', () => {
+    const windows = read('src-tauri/src/commands/windows.rs');
+    const state = read('src-tauri/src/state.rs');
+    const lib = read('src-tauri/src/lib.rs');
+    expect(state).toContain('pending_open_design');
+    expect(windows).toContain('pub fn take_pending_open_design');
+    expect(windows).toContain('pub fn clear_pending_open_design');
+    expect(lib).toContain('commands::windows::take_pending_open_design');
+    expect(lib).toContain('commands::windows::clear_pending_open_design');
+    const desk = read('src/services/desktop.ts');
+    expect(desk).toContain("invoke<string | null>('take_pending_open_design')");
+    const app = read('src/app/App.tsx');
+    expect(app).toContain('pendingOpenRef');
+    expect(app).toContain('takePendingOpenDesign()');
+    expect(app).toContain('clearPendingOpenDesign()');
+    expect(app).toContain('if (!appStore.getDesign(id)) return;');
+    expect(app).toContain('if (app.ready) tryOpenPendingRef.current();');
   });
 });
 

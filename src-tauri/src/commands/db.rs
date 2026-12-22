@@ -13,10 +13,17 @@ pub fn load_state(state: State<'_, AppState>) -> Result<Option<String>, String> 
     db::load_state_impl(&conn)
 }
 
+#[derive(serde::Serialize)]
+pub struct SaveStateResult {
+    saved: bool,
+    revision: i64,
+}
+
 #[tauri::command]
-pub fn save_state(state: State<'_, AppState>, json: String) -> Result<(), String> {
+pub fn save_state(state: State<'_, AppState>, json: String) -> Result<SaveStateResult, String> {
     let mut conn = state.conn.lock().map_err(|_| lock_err())?;
-    db::save_state_impl(&mut conn, &json)
+    let (saved, revision) = db::save_state_impl(&mut conn, &json)?;
+    Ok(SaveStateResult { saved, revision })
 }
 
 #[tauri::command]

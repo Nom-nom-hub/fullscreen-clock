@@ -1,8 +1,9 @@
 //! Clock window management: borderless fullscreen, multi-monitor placement.
 //! Clock windows use labels `clock-<n>`. The main window is never closed from here.
 
+use crate::state::{lock_err, AppState};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// One open clock window. Built from the window URL (`?design=…&monitor=…&theme=…`).
 #[derive(Debug, Clone, Serialize)]
@@ -289,11 +290,30 @@ pub fn show_main(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Called from a clock window's "Edit in Studio": bring the main window forward and
-/// tell it which design to open in Design Studio.
+/// Called from a clock window's "Edit in Studio": bring the main window forward,
+/// store the request until the main window takes it, and emit a live event.
 #[tauri::command]
 pub fn open_in_studio(app: AppHandle, design_id: String) -> Result<(), String> {
+    if design_id.trim().is_empty() {
+        return Err("Design id is missing.".to_string());
+    }
     show_main_window(&app);
+    let state = app.state::<AppState>();
+    *state.pending_open_design.lock().map_err(|_| lock_err())? = Some(design_id.clone());
     app.emit_to("main", "open-design", design_id).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Reads and clears the stored "open in Studio" request (main window startup handshake).
+#[tauri::command]
+pub fn take_pending_open_design(state: State<'_, AppState>) -> Option<String> {
+    state.pending_open_design.lock().ok().and_then(|mut guard| guard.take())
+}
+
+/// Clears the stored request after the main window received the live event.
+#[tauri::command]
+pub fn clear_pending_open_design(state: State<'_, AppState>) {
+    if let Ok(mut guard) = state.pending_open_design.lock() {
+        *guard = None;
+    }
 }

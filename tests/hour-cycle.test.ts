@@ -40,6 +40,11 @@ describe('hour cycle follows the app setting', () => {
     }
   });
 
+  it('marketplace starter template leaves the hour cycle to the app setting', () => {
+    const pkg = JSON.parse(readFileSync(join(root, 'marketplace', 'templates', 'design-submission.json'), 'utf8')) as { design: DesignLike };
+    expectInherited(pkg.design, 'design-submission.json');
+  });
+
   it('inherit resolves to the app setting and explicit choices still win', () => {
     expect(resolveHourCycle('inherit', '12h')).toBe('12h');
     expect(resolveHourCycle(undefined, '12h')).toBe('12h');

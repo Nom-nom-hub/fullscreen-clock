@@ -13,6 +13,8 @@ pub struct AppState {
     pub shortcuts: Mutex<Vec<(Shortcut, String)>>,
     /// Set to true when the user chooses Quit, so the main window may close.
     pub quitting: AtomicBool,
+    /// "Edit in Studio" request stored until the main window is ready to receive it.
+    pub pending_open_design: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -22,6 +24,7 @@ impl AppState {
             db_path,
             shortcuts: Mutex::new(Vec::new()),
             quitting: AtomicBool::new(false),
+            pending_open_design: Mutex::new(None),
         }
     }
 }

@@ -17,7 +17,8 @@ interface Props {
   desktopWindow?: boolean;
   monitorName?: string;
   onExit: () => void;
-  onOpenEditor?: (designId: string) => void;
+  /** Returns false when the app deferred the switch (for example to ask about unsaved changes). */
+  onOpenEditor?: (designId: string) => boolean | void | Promise<boolean | void>;
 }
 
 export function ClockMode({ design, settings, desktopWindow = false, monitorName, onExit, onOpenEditor }: Props) {
@@ -85,16 +86,28 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
     onExit();
   }, [desktopWindow, onExit]);
 
-  // Opening the editor leaves clock mode on purpose: mark it so the fullscreen
-  // change that follows does not run the normal exit and flip the view back.
+  // Opening the editor leaves clock mode on purpose. The app shell decides what happens;
+  // a desktop clock window is asked to open Studio before it closes its own window.
   const openEditor = useCallback(() => {
     if (!onOpenEditor) return;
-    exiting.current = true;
-    if (desktopWindow || isDesktop()) {
-      void closeClockWindow().catch(() => undefined).finally(() => onOpenEditor(design.id));
+    const result = onOpenEditor(design.id);
+    if (desktopWindow) {
+      // The app shell sends the request to the main window, then closes this clock window.
+      void Promise.resolve(result);
       return;
     }
-    onOpenEditor(design.id);
+    const finish = (left: boolean | void) => {
+      if (left === false) return; // The app asked for confirmation; keep the clock usable.
+      exiting.current = true;
+      if (typeof document !== 'undefined' && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => undefined);
+      }
+    };
+    if (result && typeof (result as Promise<boolean | void>).then === 'function') {
+      void (result as Promise<boolean | void>).then(finish);
+    } else {
+      finish(result as boolean | void);
+    }
   }, [desktopWindow, onOpenEditor, design.id]);
 
   const wake = useCallback(() => {

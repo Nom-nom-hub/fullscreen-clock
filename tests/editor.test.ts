@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { editorStore } from '../src/store/editorStore';
 import { BUILTIN_PRESETS } from '../src/presets';
 import { createDesign } from '../src/schema/defaults';
+import { planOpenDesign } from '../src/services/openDesign';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const d = () => editorStore.state.design!;
@@ -298,5 +299,22 @@ describe('preview and saving', () => {
     expect(editorStore.state.design).toBeNull();
     expect(editorStore.state.past).toEqual([]);
     expect(editorStore.state.dirty).toBe(false);
+  });
+});
+
+describe('opening the clock design in Studio never discards a dirty draft (PR #6)', () => {
+  it('opens clean editors and keeps an unsaved draft of the same design', () => {
+    editorStore.open(createDesign('Draft'));
+    const id = editorStore.state.design!.id;
+    expect(planOpenDesign(editorStore.state, id)).toBe('open');
+    editorStore.addElement('text');
+    expect(editorStore.state.dirty).toBe(true);
+    // Same source id: keep the draft instead of replacing it with the saved copy.
+    expect(planOpenDesign(editorStore.state, id)).toBe('keep-draft');
+    // Different design: ask the user first.
+    expect(planOpenDesign(editorStore.state, 'other-design')).toBe('confirm');
+    editorStore.markSaved({ ...editorStore.state.design!, updatedAt: '2026-12-22T00:00:00Z' });
+    expect(editorStore.state.dirty).toBe(false);
+    expect(planOpenDesign(editorStore.state, id)).toBe('open');
   });
 });

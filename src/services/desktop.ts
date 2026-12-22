@@ -255,6 +255,27 @@ export async function openInStudio(designId: string): Promise<boolean> {
   }
 }
 
+/** Reads and clears a design request stored by the shell while the main window was loading. */
+export async function takePendingOpenDesign(): Promise<string | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<string | null>('take_pending_open_design');
+  } catch (e) {
+    console.warn('take_pending_open_design failed', e);
+    return null;
+  }
+}
+
+/** Clears the stored design request after the main window received the live event. */
+export async function clearPendingOpenDesign(): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('clear_pending_open_design');
+  } catch (e) {
+    console.warn('clear_pending_open_design failed', e);
+  }
+}
+
 export async function onDesktopEvent<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
   if (!isDesktop()) return () => undefined;
   try {
