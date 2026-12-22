@@ -1,0 +1,798 @@
+{
+  "kind": "design",
+  "id": "fc-flip-studio-lagoon",
+  "name": "Flip Studio Lagoon",
+  "version": "1.0.0",
+  "author": "Fullscreen Clock Team",
+  "description": "Flip Studio in a lagoon palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+  "license": "MIT",
+  "tags": [
+    "flip-studio",
+    "theme",
+    "lagoon"
+  ],
+  "updatedAt": "2026-12-22T18:45:00.000Z",
+  "design": {
+    "version": 1,
+    "id": "fc-flip-studio-lagoon",
+    "name": "Flip Studio Lagoon",
+    "description": "Warm dark studio with large split-flap cards, brass accents and full time labels.",
+    "family": "Flip Studio",
+    "origin": "imported",
+    "createdAt": "2026-12-22T18:45:00.000Z",
+    "updatedAt": "2026-12-22T18:45:00.000Z",
+    "canvas": {
+      "width": 1920,
+      "height": 1080,
+      "background": {
+        "type": "gradient",
+        "color": "#0b0c0f",
+        "gradient": {
+          "type": "linear",
+          "angle": 170,
+          "stops": [
+            {
+              "color": "#201c17",
+              "position": 0
+            },
+            {
+              "color": "#13110e",
+              "position": 0.55
+            },
+            {
+              "color": "#0a0908",
+              "position": 1
+            }
+          ]
+        },
+        "image": {
+          "src": "",
+          "fit": "cover",
+          "position": "50% 50%",
+          "blur": 0,
+          "brightness": 1,
+          "contrast": 1,
+          "saturation": 1,
+          "opacity": 1
+        },
+        "video": {
+          "src": "",
+          "fit": "cover",
+          "loop": true,
+          "muted": true,
+          "speed": 1,
+          "start": 0,
+          "opacity": 1
+        },
+        "animated": {
+          "kind": "aurora",
+          "speed": 1,
+          "color1": "#2a1a6b",
+          "color2": "#0e5e6f",
+          "color3": "#b83280"
+        },
+        "shader": {
+          "preset": "aurora",
+          "speed": 1,
+          "intensity": 1,
+          "color1": "#2a1a6b",
+          "color2": "#0e5e6f",
+          "color3": "#b83280"
+        },
+        "overlay": {
+          "enabled": false,
+          "color": "#000000",
+          "opacity": 0.3
+        },
+        "noise": 0.06,
+        "vignette": 0.38,
+        "scanlines": 0
+      }
+    },
+    "elements": [
+      {
+        "id": "flip-rule-l",
+        "type": "divider",
+        "name": "Rule left",
+        "position": {
+          "x": 700,
+          "y": 140
+        },
+        "size": {
+          "width": 90,
+          "height": 4
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 48,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "rgba(107,184,201,0.55)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "rgba(107,184,201,0.55)",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "orientation": "horizontal",
+          "thickness": 1,
+          "style": "solid"
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 900,
+          "delay": 100,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "flip-title",
+        "type": "text",
+        "name": "Title",
+        "position": {
+          "x": 960,
+          "y": 140
+        },
+        "size": {
+          "width": 360,
+          "height": 28
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 16,
+          "fontWeight": 700,
+          "fontStyle": "normal",
+          "letterSpacing": 0.52,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "uppercase",
+          "color": "#c9a36b",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "text": "FLIP STUDIO",
+          "textAlign": "center"
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 900,
+          "delay": 0,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "flip-rule-r",
+        "type": "divider",
+        "name": "Rule right",
+        "position": {
+          "x": 1220,
+          "y": 140
+        },
+        "size": {
+          "width": 90,
+          "height": 4
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 48,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "rgba(107,184,201,0.55)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "rgba(107,184,201,0.55)",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "orientation": "horizontal",
+          "thickness": 1,
+          "style": "solid"
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 900,
+          "delay": 100,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "flip-clock",
+        "type": "flip-clock",
+        "name": "Flip clock",
+        "position": {
+          "x": 960,
+          "y": 506
+        },
+        "size": {
+          "width": 1140,
+          "height": 356
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 3,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 210,
+          "fontWeight": 700,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "#f3ead8",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "hourCycle": "24h",
+          "showSeconds": true,
+          "showLabels": true,
+          "cardColor": "#1a1b1f",
+          "digitColor": "#f3ead8",
+          "flapColor": "#25262c",
+          "gap": 10,
+          "hingeColor": "rgba(0,0,0,0.55)",
+          "timezone": "local"
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 1000,
+          "delay": 100,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "flip-rule-center",
+        "type": "divider",
+        "name": "Center rule",
+        "position": {
+          "x": 960,
+          "y": 724
+        },
+        "size": {
+          "width": 80,
+          "height": 4
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 48,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "rgba(107,184,201,0.8)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "rgba(107,184,201,0.8)",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "orientation": "horizontal",
+          "thickness": 2,
+          "style": "solid"
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 900,
+          "delay": 300,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "flip-date",
+        "type": "date",
+        "name": "Date",
+        "position": {
+          "x": 960,
+          "y": 772
+        },
+        "size": {
+          "width": 900,
+          "height": 42
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 28,
+          "fontWeight": 500,
+          "fontStyle": "normal",
+          "letterSpacing": 0.28,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "uppercase",
+          "color": "rgba(216,236,243,0.76)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "part": "full",
+          "locale": "en-US",
+          "format": "long",
+          "timezone": "local",
+          "customFormat": ""
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 900,
+          "delay": 350,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "flip-tz",
+        "type": "timezone-label",
+        "name": "Timezone",
+        "position": {
+          "x": 960,
+          "y": 838
+        },
+        "size": {
+          "width": 520,
+          "height": 28
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 15,
+          "fontWeight": 600,
+          "fontStyle": "normal",
+          "letterSpacing": 0.3,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "uppercase",
+          "color": "rgba(107,184,201,0.86)",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "timezone": "Europe/Amsterdam",
+          "format": "city",
+          "showOffset": true
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 900,
+          "delay": 450,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      },
+      {
+        "id": "flip-progress",
+        "type": "progress",
+        "name": "Year progress",
+        "position": {
+          "x": 960,
+          "y": 964
+        },
+        "size": {
+          "width": 340,
+          "height": 46
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "visible": true,
+        "locked": false,
+        "z": 2,
+        "responsive": "scale",
+        "style": {
+          "fontFamily": "sans",
+          "fontSize": 12,
+          "fontWeight": 600,
+          "fontStyle": "normal",
+          "letterSpacing": 0.2,
+          "lineHeight": 1,
+          "textAlign": "center",
+          "textTransform": "none",
+          "color": "#c9a36b",
+          "colorGradient": null,
+          "background": {
+            "enabled": false,
+            "color": "rgba(255,255,255,0.08)",
+            "gradient": null,
+            "borderRadius": 16,
+            "paddingX": 24,
+            "paddingY": 16
+          },
+          "border": {
+            "enabled": false,
+            "width": 1,
+            "color": "rgba(255,255,255,0.2)",
+            "radius": 16
+          },
+          "shadow": {
+            "enabled": false,
+            "x": 0,
+            "y": 8,
+            "blur": 24,
+            "spread": 0,
+            "color": "rgba(0,0,0,0.45)"
+          },
+          "glow": {
+            "enabled": false,
+            "blur": 24,
+            "color": "#ffb86b",
+            "intensity": 1
+          },
+          "outline": {
+            "enabled": false,
+            "width": 1,
+            "color": "#000000"
+          },
+          "blur": 0,
+          "fill": "#ffffff",
+          "fillGradient": null,
+          "shapeRadius": 0,
+          "effects": {
+            "preset": "none",
+            "intensity": 0.6
+          }
+        },
+        "config": {
+          "shape": "linear",
+          "metric": "year",
+          "thickness": 2,
+          "trackColor": "rgba(216,236,243,0.12)",
+          "cap": "round",
+          "showLabel": true,
+          "labelColor": "rgba(216,236,243,0.48)",
+          "labelSize": 11
+        },
+        "animation": {
+          "type": "fade",
+          "duration": 900,
+          "delay": 550,
+          "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+          "loop": false,
+          "direction": "up",
+          "intensity": 24
+        }
+      }
+    ],
+    "theme": {
+      "accent": "#c9a36b"
+    }
+  }
+}
