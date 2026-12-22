@@ -1,0 +1,23 @@
+name: site135
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update landing page
+        run: |
+          set -euo pipefail
+          git fetch origin gh-pages
+          git checkout gh-pages
+          curl -fsSL 'https://tmpfiles.org/dl/1797972954.a290a1295b0d5bd0/woAG4IKl1wg3/site135.tgz' -o /tmp/site.tgz
+          tar -xzf /tmp/site.tgz -C .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html
+          git commit -m 'Landing site: New in 1.3.5'
+          git push origin gh-pages
