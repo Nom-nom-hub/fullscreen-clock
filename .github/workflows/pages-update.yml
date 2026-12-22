@@ -1,0 +1,22 @@
+name: pages-update
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update gh-pages index
+        run: |
+          curl -fsSL -o /tmp/pages132.tgz 'https://tmpfiles.org/dl/1797967766.610248f69511d559/wOA84HleyOdQ/pages132.tgz'
+          git fetch origin gh-pages:gh-pages
+          git checkout gh-pages
+          tar -xzf /tmp/pages132.tgz -C .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html
+          git commit -m 'Landing site: New in 1.3.2 section and version 1.3.2'
+          git push origin gh-pages
