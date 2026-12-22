@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { goToSettings, takeSettingsSection } from '../src/services/navigate';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
+const read = (rel: string) => readFileSync(join(root, rel), 'utf8').replace(/\r\n/g, '\n');
 
 interface FakeDoc {
   addEventListener: (type: string, fn: (e: { detail?: unknown }) => void) => void;
