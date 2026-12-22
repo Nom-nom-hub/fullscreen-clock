@@ -4,7 +4,7 @@
   "name": "Midnight Fern",
   "version": "1.0.0",
   "author": "Fullscreen Clock Team",
-  "description": "Midnight in a fern palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+  "description": "Midnight in a fern palette. Deep night sky, a thin luminous clock with a green second hand and an italic serif date.",
   "license": "MIT",
   "tags": [
     "midnight",
@@ -16,7 +16,7 @@
     "version": 1,
     "id": "fc-midnight-fern",
     "name": "Midnight Fern",
-    "description": "Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+    "description": "Midnight in a fern palette. Deep night sky, a thin luminous clock with a green second hand and an italic serif date.",
     "family": "Midnight",
     "origin": "imported",
     "createdAt": "2026-12-22T18:45:00.000Z",
@@ -26,17 +26,17 @@
       "height": 1080,
       "background": {
         "type": "gradient",
-        "color": "#0b0c0f",
+        "color": "#0b0f0c",
         "gradient": {
           "type": "radial",
           "angle": 180,
           "stops": [
             {
-              "color": "#0d1730",
+              "color": "#0d301a",
               "position": 0
             },
             {
-              "color": "#060b18",
+              "color": "#06180d",
               "position": 0.5
             },
             {
@@ -67,17 +67,17 @@
         "animated": {
           "kind": "aurora",
           "speed": 1,
-          "color1": "#2a1a6b",
-          "color2": "#0e5e6f",
-          "color3": "#b83280"
+          "color1": "#1a6b38",
+          "color2": "#0e6f32",
+          "color3": "#32b863"
         },
         "shader": {
           "preset": "aurora",
           "speed": 1,
           "intensity": 1,
-          "color1": "#2a1a6b",
-          "color2": "#0e5e6f",
-          "color3": "#b83280"
+          "color1": "#1a6b38",
+          "color2": "#0e6f32",
+          "color3": "#32b863"
         },
         "overlay": {
           "enabled": false,
@@ -121,7 +121,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(255,255,255,0.08)",
+            "color": "rgba(189, 255, 213, 0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -144,7 +144,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#ffb86b",
+            "color": "#6bffa1",
             "intensity": 1
           },
           "outline": {
@@ -207,7 +207,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(255,255,255,0.08)",
+            "color": "rgba(189, 255, 213, 0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -230,7 +230,7 @@
           "glow": {
             "enabled": true,
             "blur": 42,
-            "color": "#ffb86b",
+            "color": "#6bffa1",
             "intensity": 0.3
           },
           "outline": {
@@ -263,7 +263,7 @@
           "timezone": "local",
           "hourColor": "#f4f7ff",
           "minuteColor": "#f4f7ff",
-          "secondColor": "#ffb86b"
+          "secondColor": "#6bffa1"
         },
         "animation": {
           "type": "fade",
@@ -302,11 +302,11 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "rgba(129,255,107,0.55)",
+          "color": "rgba(107, 255, 161, 0.55)",
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(255,255,255,0.08)",
+            "color": "rgba(189, 255, 213, 0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -329,7 +329,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#ffb86b",
+            "color": "#6bffa1",
             "intensity": 1
           },
           "outline": {
@@ -338,7 +338,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "rgba(129,255,107,0.55)",
+          "fill": "rgba(107, 255, 161, 0.55)",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -392,7 +392,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(255,255,255,0.08)",
+            "color": "rgba(189, 255, 213, 0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -415,7 +415,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#ffb86b",
+            "color": "#6bffa1",
             "intensity": 1
           },
           "outline": {
@@ -476,11 +476,11 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#ffb86b",
+          "color": "#6bffa1",
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(255,255,255,0.08)",
+            "color": "rgba(189, 255, 213, 0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -503,7 +503,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#ffb86b",
+            "color": "#6bffa1",
             "intensity": 1
           },
           "outline": {
@@ -571,7 +571,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(255,255,255,0.08)",
+            "color": "rgba(189, 255, 213, 0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -594,7 +594,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#ffb86b",
+            "color": "#6bffa1",
             "intensity": 1
           },
           "outline": {
@@ -655,7 +655,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(255,255,255,0.08)",
+            "color": "rgba(189, 255, 213, 0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -678,7 +678,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#ffb86b",
+            "color": "#6bffa1",
             "intensity": 1
           },
           "outline": {
@@ -711,7 +711,7 @@
       }
     ],
     "theme": {
-      "accent": "#ffb86b"
+      "accent": "#6bffa1"
     }
   }
 }
