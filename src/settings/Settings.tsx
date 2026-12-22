@@ -5,6 +5,7 @@ import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
 import { appStore, useApp } from '../store/appStore';
 import { downloadText, exportBundle, importDesignText, safeFileName } from '../schema/io';
 import { toast } from '../services/notify';
+import { takeSettingsSection } from '../services/navigate';
 import {
   closeClockWindow,
   focusClockWindow,
@@ -44,7 +45,10 @@ interface Props {
 
 export function Settings({ onTestClock }: Props) {
   const app = useApp();
-  const [section, setSection] = useState<SectionId>('general');
+  const [section, setSection] = useState<SectionId>(() => {
+    const requested = takeSettingsSection();
+    return requested && SECTIONS.some((x) => x.id === requested) ? (requested as SectionId) : 'general';
+  });
   const s = app.settings;
 
   useEffect(() => {

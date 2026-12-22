@@ -326,6 +326,18 @@ export function App() {
     else run();
   };
 
+  /* ---------------- Cross-page navigation requests ---------------- */
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail === 'settings' || (typeof detail === 'string' && detail.startsWith('settings:'))) {
+        requestEnv('settings');
+      }
+    };
+    document.addEventListener('fsc:navigate', handler);
+    return () => document.removeEventListener('fsc:navigate', handler);
+  });
+
   /* ---------------- Clock helpers ---------------- */
   function openClockInternal(design: Design, monitorId: number | null) {
     prevEnv.current = env;
