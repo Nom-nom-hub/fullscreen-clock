@@ -4,14 +4,14 @@
 
 **Turn any screen into a fully customizable clock.**
 
-[![Website](https://img.shields.io/badge/website-fullscreen--clock%20site-E8A05A?style=flat-square)](https://nom-nom-hub.github.io/fullscreen-clock/)
+[![Website](https://img.shields.io/badge/website-open%20in%20browser-E8A05A?style=flat-square&logo=githubpages&logoColor=white)](https://nom-nom-hub.github.io/fullscreen-clock/)
 [![Latest release](https://img.shields.io/github/v/release/Nom-nom-hub/fullscreen-clock?style=flat-square&label=release&color=E8A05A)](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest)
 [![Release build](https://img.shields.io/github/actions/workflow/status/Nom-nom-hub/fullscreen-clock/release.yml?style=flat-square&label=release%20build)](https://github.com/Nom-nom-hub/fullscreen-clock/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows11&logoColor=white)](#download)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/tests-251%20passing-3FA66B?style=flat-square)](#verification-status)
+[![Tests](https://img.shields.io/badge/tests-259%20passing-3FA66B?style=flat-square)](#verification-status)
 
 <img src="docs/screenshots/clock-dark.jpg" alt="Fullscreen Clock in Clock Mode, dark tone" width="100%" />
 
@@ -107,7 +107,7 @@ Styling uses CSS variables with dark-first tokens and a light theme; every contr
 
 - `npm run dev`: Vite dev server.
 - `npm run build`: typecheck and production build into `dist/`.
-- `npm test`: Vitest suite (251 tests).
+- `npm test`: Vitest suite (259 tests, plus the marketplace validator self-test through `node marketplace/scripts/selftest.mjs`).
 - `npm run tauri build`: Windows installer (MSI + NSIS) from `src-tauri/` on a Windows machine with Rust and the Tauri CLI. The Release workflow runs the same build on every new version.
 
 See `docs/WINDOWS.md` for the Windows shell, installer configuration and native behaviours. See `docs/UPDATES.md` for releases and in-app updates.
@@ -123,7 +123,13 @@ Verified on this Linux cloud machine, in a real browser (Chromium) at 1440×900 
 - Settings → Appearance shows the “Clock theme” control (Match app / Dark / Light); Settings → About shows the Software updates row and the web-build note in the browser.
 - Professional foundation (v1.2.0): Settings → Storage ("Back up now" created a backup and listed it), Settings → Display (per-display design, tone, always-on-top and clock window controls), Library "Display…" dialog (display, tone, always-on-top, save as clock window), Studio → History ("Save version" created a manual version), the performance overlay (FPS, frame time, memory, DOM nodes) and the high-contrast attribute toggle were viewed in Chromium on the dev build. The screensaver overlay, real multi-window placement, sleep/resume and backup recovery were checked by unit tests, not on a Windows PC.
 - Creative expansion and marketplace (v1.3.0), viewed in Chromium on the dev build and the deployed site: Studio shows the Timeline panel, Variants section, new element categories (Ambient Widget, SVG Graphic, Audio Visualizer, Component) and the Components list; an Ambient Widget element was added to a design and rendered. The Marketplace page synced the official catalog (5 items), installed all four installable items (three designs and two plugins) and recorded them in local state; the installed designs appeared in the Library. Clock Mode rendered the installed Aurora Grid design with its WebGL shader background canvas, the Ambient Moon design with its moon-phase widget and a reusable component (3 nested elements), and Flip Noir with its sanitized SVG ornament.
-- `tsc --noEmit` passes; `npm run build` passes; 251 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
+- Creative tools round, viewed in Chromium on the deployed site: Timeline with two tracks (X and Rotation) moved `minimal-clock` in Preview (left 510 → 552 → 785 px, rotation 0° → 28°) and in Clock Mode (left 558 → 828 → 909 px). Effect presets chromatic, glitch, VHS, bloom and pixel each set `data-fx` and computed filter/text-shadow on a text element, and none clears.
+- Variant rotation on the deployed site, with per-variant durations 3 s / 5 s / 3 s, base duration 4 s, Glitch transition 900 ms: Clock Mode cycled base → Variant 1 → Variant 2 → Variant 3 → base with the configured holds (≈4 s, 3 s, 5 s, 3 s) and `fsc-tr-glitch` on every swap. Two defects were found and fixed first: no UI control for variant duration, and a hard-coded 60 s base duration (now `design.baseDurationSec`, 3..86400 s).
+- Custom shader editor: valid GLSL applied ("Shader saved"); invalid GLSL (a `for` loop) showed the validation alert, kept the draft and left the preview running; a second valid shader cleared the error. Saving a design now re-validates custom GLSL with `sanitizeShaderGlsl`.
+- Audio visualizers: Bars, Wave, Ring and Pulse each drew a canvas with changing pixels from the demo signal. The microphone button showed the "Microphone unavailable · using demo signal" fallback in headless Chromium; real microphone input stays unverified.
+- Components: Shift+click selected two elements, the Component toolbar button saved "Test Lockup" (`cmp-…`), it appeared under Elements → Components, and Insert added a component element with 2 nested children. Screenshots from this round are in `docs/screenshots/creative-*.png` and `creative-*.jpg`.
+- Marketplace anti-bloat: the validator rejects duplicate display names (normalised, so case and punctuation do not hide a copy) and design names that reuse a built-in preset name. `npm test` now runs the validator over the real submissions and the validator self-test.
+- `tsc --noEmit` passes; `npm run build` passes; 259 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
 
 Checked by the GitHub Release workflow on a Windows runner:
 

@@ -120,6 +120,7 @@ At least one of `shaders`, `components` or `designs` must be present. On install
 - Plugins: up to 8 designs, 8 shaders and 8 components. Shader ids match `^[a-z0-9][a-z0-9-]{1,40}$`, component ids match `^cmp-[a-z0-9][a-z0-9-]{1,40}$`.
 - Shaders: 20..6000 characters, define `void main()` and write `gl_FragColor`, no `#`, no `for`, `while`, `sampler`, `texture`, `texture2D`, `discard`, `uniform`, `varying`, `attribute` or `precision`. This guarantees bounded GPU work: the app supplies the uniform header.
 - Global uniqueness: package ids, inner design ids, shader ids and component ids are unique across the whole marketplace.
+- Anti-bloat names: package, design, shader and component display names must be unique across the marketplace, compared after dropping case and punctuation. A design name must not reuse a built-in preset name (Minimal, Midnight, Studio, Luxury, Retro, Terminal, Futuristic, Analog Classic, Flip Studio, Ambient, OLED, Minimalist White).
 
 Run locally:
 

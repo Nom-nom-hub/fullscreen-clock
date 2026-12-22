@@ -1347,6 +1347,20 @@ button.hud-pill:hover {
   gap: 0.25rem;
 }
 
+.variant-duration {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+  font-size: 0.68rem;
+  color: var(--text-3);
+}
+
+.variant-duration .numinput {
+  width: 5.6rem;
+  flex: 0 0 auto;
+}
+
 .variant-actions {
   display: flex;
   align-items: center;

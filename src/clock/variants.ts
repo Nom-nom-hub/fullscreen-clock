@@ -28,7 +28,10 @@ export function variantLabel(design: Design, index: number): string {
 
 /** How long variant `index` stays on screen when variants rotate. */
 export function variantDurationMs(design: Design, index: number): number {
-  if (index <= 0) return DEFAULT_BASE_VARIANT_MS;
+  if (index <= 0) {
+    const baseSec = design.baseDurationSec;
+    return Number.isFinite(baseSec) && (baseSec as number) > 0 ? Math.max(3000, Math.round((baseSec as number) * 1000)) : DEFAULT_BASE_VARIANT_MS;
+  }
   const v = design.variants?.[index - 1];
   const sec = v && Number.isFinite(v.durationSec) ? v.durationSec : 60;
   return Math.max(3000, Math.round(sec * 1000));

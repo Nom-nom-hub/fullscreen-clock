@@ -31,6 +31,7 @@ node marketplace/scripts/selftest.mjs
 ## Rules
 
 - Ids are unique across the whole marketplace: package ids, plugin design ids, shader ids and component ids.
+- Display names are unique across the whole marketplace (case and punctuation are ignored), and a design may not reuse the name of a built-in preset. No entries that duplicate an existing capability.
 - A package file is at most 400 KB. A design has 1 to 120 elements. A plugin has at most 8 designs, 8 shaders and 8 components.
 - Only data is accepted. Packages must not contain scripts, inline event handlers, `javascript:` links or `data:text/html` links. SVG markup is sanitised by the app again on import.
 - Custom shaders are WebGL1 fragment shader bodies with `void main()` that write `gl_FragColor`. They must not use preprocessor lines, loops (`for`, `while`), texture sampling, `uniform`, `varying` or `attribute`. The app adds its own header with `u_resolution`, `u_time`, `u_intensity`, `u_c1`, `u_c2` and `u_c3`.

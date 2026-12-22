@@ -793,6 +793,17 @@ function VariantsManager({ design }: { design: Design }) {
     setRenameText('');
   };
 
+  const setVariantDuration = (v: DesignVariant, seconds: number) => {
+    const durationSec = Math.max(3, Math.min(86_400, Math.round(Number.isFinite(seconds) ? seconds : 60)));
+    if (durationSec === v.durationSec) return;
+    setVariants(variants.map((x) => (x.id === v.id ? { ...x, durationSec } : x)), `variant-duration:${v.id}`);
+  };
+
+  const setBaseDuration = (seconds: number) => {
+    const baseDurationSec = Math.max(3, Math.min(86_400, Math.round(Number.isFinite(seconds) ? seconds : 60)));
+    editorStore.update((d) => ({ ...d, baseDurationSec }), { coalesceKey: 'variant-base-duration' });
+  };
+
   return (
     <Section title="Variants" icon="copy" defaultOpen={variants.length > 0}>
       <div className="variant-tools">
@@ -824,9 +835,21 @@ function VariantsManager({ design }: { design: Design }) {
                 ) : (
                   <>
                     <span className="variant-name">{v.name}</span>
-                    <span className="variant-meta">{v.elements.length} {v.elements.length === 1 ? 'element' : 'elements'} · {v.durationSec}s</span>
+                    <span className="variant-meta">{v.elements.length} {v.elements.length === 1 ? 'element' : 'elements'}</span>
                   </>
                 )}
+                <label className="variant-duration" title="How long this variant stays on screen when variants rotate">
+                  <span>Show for</span>
+                  <NumberInput
+                    value={v.durationSec}
+                    min={3}
+                    max={86_400}
+                    step={1}
+                    suffix="s"
+                    ariaLabel={`Duration for ${v.name}`}
+                    onChange={(val) => setVariantDuration(v, val)}
+                  />
+                </label>
               </div>
               <div className="variant-actions">
                 <Button size="sm" variant="ghost" icon="play" onClick={() => applyVariant(v)} title={`Load “${v.name}” into the canvas`}>Apply</Button>
@@ -838,6 +861,19 @@ function VariantsManager({ design }: { design: Design }) {
           ))}
         </div>
       )}
+      {variants.length > 0 ? (
+        <Field label="Base duration" hint="How long the main canvas shows before the first variant in clock rotation.">
+          <NumberInput
+            value={design.baseDurationSec ?? 60}
+            min={3}
+            max={86_400}
+            step={1}
+            suffix="s"
+            ariaLabel="Base duration in seconds"
+            onChange={setBaseDuration}
+          />
+        </Field>
+      ) : null}
       <div className="ins-toggle-row" style={{ marginTop: 6 }}>
         <span>Rotate variants in clock</span>
         <Toggle

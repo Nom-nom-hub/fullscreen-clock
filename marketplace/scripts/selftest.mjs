@@ -169,6 +169,24 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// Anti-bloat: duplicate display names and built-in preset names (via temp directory)
+const nameDir = mkdtempSync(join(tmpdir(), 'fsc-market-names-'));
+try {
+  mkdirSync(join(nameDir, 'designs'), { recursive: true });
+  mkdirSync(join(nameDir, 'plugins'), { recursive: true });
+  const named = (id, name) => { const p = baseDesign({ id, name }); p.id = id; p.name = name; return p; };
+  writeFileSync(join(nameDir, 'designs', 'design-a.json'), JSON.stringify(named('design-a', 'Night Bloom')));
+  writeFileSync(join(nameDir, 'designs', 'design-b.json'), JSON.stringify(named('design-b', 'night  bloom!')));
+  const res = validateAll(nameDir);
+  expect(res.errors.some((e) => /duplicate design name "night  bloom!"/.test(e)), `duplicate design names rejected${res.errors.some((e) => /duplicate design name/.test(e)) ? '' : ' -> ' + res.errors.slice(0, 3).join(' | ')}`);
+
+  writeFileSync(join(nameDir, 'designs', 'design-c.json'), JSON.stringify(named('design-c', 'Midnight')));
+  const res2 = validateAll(nameDir);
+  expect(res2.errors.some((e) => /duplicates a built-in preset name/.test(e)), 'built-in preset names rejected');
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+
 if (failures > 0) {
   console.error(`SELFTEST FAILED: ${failures} check(s) failed`);
   process.exit(1);

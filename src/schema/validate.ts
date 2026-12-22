@@ -31,6 +31,7 @@ import type {
 import { SCHEMA_VERSION } from './types';
 import { isValidTimeZone } from '../clock/time';
 import { sanitizeSvg } from '../services/svg';
+import { sanitizeShaderGlsl } from '../services/shaderCode';
 
 export interface ValidationResult {
   ok: boolean;
@@ -132,7 +133,7 @@ export function sanitizeBackground(v: unknown): Background {
       color2: color(shader.color2, d.shader.color2),
       color3: color(shader.color3, d.shader.color3),
       pluginShaderId: typeof shader.pluginShaderId === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/i.test(shader.pluginShaderId) ? shader.pluginShaderId : undefined,
-      glsl: typeof shader.glsl === 'string' ? cleanText(shader.glsl, '', 8000) : undefined,
+      glsl: typeof shader.glsl === 'string' ? (sanitizeShaderGlsl(shader.glsl) ?? undefined) : undefined,
     },
     overlay: { enabled: bool(overlay.enabled, false), color: color(overlay.color, '#000000'), opacity: num(overlay.opacity, 0.3, 0, 1) },
     noise: num(v.noise, 0, 0, 1),
@@ -425,6 +426,7 @@ export function validateDesign(input: unknown): ValidationResult {
     const variants = sanitizeVariants(input.variants);
     if (variants && variants.length) design.variants = variants;
     if (input.variantMode === 'rotate' || input.variantMode === 'off') design.variantMode = input.variantMode;
+    if (input.baseDurationSec !== undefined) design.baseDurationSec = Math.round(num(input.baseDurationSec, 60, 3, 86_400));
     if (isObj(input.transition)) design.transition = sanitizeTransition(input.transition);
     if (rawEls.length > 300) warnings.push('Only the first 300 elements were imported.');
     return { ok: errors.length === 0, design, errors, warnings };

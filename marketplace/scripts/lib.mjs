@@ -14,6 +14,50 @@ export const SHADER_ID_RE = /^[a-z0-9][a-z0-9-]{1,40}$/;
 export const COMPONENT_ID_RE = /^cmp-[a-z0-9][a-z0-9-]{1,40}$/;
 export const DEFAULT_UPDATED_AT = '2026-01-01T00:00:00.000Z';
 
+/** Names shipped as built-in presets. A marketplace item may not reuse one of these names. */
+export const BUILTIN_DESIGN_NAMES = [
+  'Minimal', 'Midnight', 'Studio', 'Luxury', 'Retro', 'Terminal', 'Futuristic', 'Analog Classic',
+  'Flip Studio', 'Ambient', 'OLED', 'Minimalist White',
+];
+
+/** Normalise a display name for duplicate checks: lowercase, letters and digits only. */
+export function normalizeName(name) {
+  return isStr(name) ? name.toLowerCase().replace(/[^a-z0-9]+/g, '') : '';
+}
+
+/**
+ * Anti-bloat rule: no two contributions may share a display name, and no design may reuse a built-in preset name.
+ * Checks package names, inner design names, shader names and component names.
+ */
+export function collectNameConflicts(packages) {
+  const errors = [];
+  const builtin = new Set(BUILTIN_DESIGN_NAMES.map(normalizeName));
+  const owners = new Map();
+  const claim = (rawName, owner, kind) => {
+    const norm = normalizeName(rawName);
+    if (!norm) return;
+    if (kind === 'design' && builtin.has(norm)) {
+      errors.push(`${owner}: ${kind} name "${rawName}" duplicates a built-in preset name`);
+      return;
+    }
+    const prev = owners.get(norm);
+    if (prev && prev.owner !== owner) errors.push(`duplicate ${kind} name "${rawName}" used by both ${prev.owner} and ${owner}`);
+    else owners.set(norm, { owner, kind, rawName });
+  };
+  for (const { pkg } of packages) {
+    const owner = `${pkg.kind} package "${pkg.id}"`;
+    claim(pkg.name, owner, pkg.kind === 'design' ? 'design' : 'package');
+    if (pkg.kind === 'design') {
+      if (isObj(pkg.design)) claim(pkg.design.name, owner, 'design');
+      continue;
+    }
+    if (Array.isArray(pkg.designs)) for (const d of pkg.designs) if (isObj(d)) claim(d.name, owner, 'design');
+    if (Array.isArray(pkg.shaders)) for (const sh of pkg.shaders) if (isObj(sh)) claim(sh.name, owner, 'shader');
+    if (Array.isArray(pkg.components)) for (const c of pkg.components) if (isObj(c)) claim(c.name, owner, 'component');
+  }
+  return errors;
+}
+
 export const ELEMENT_TYPES = new Set([
   'digital-clock', 'analog-clock', 'flip-clock', 'binary-clock', 'word-clock', 'date', 'timezone-label', 'city-label',
   'utc-offset', 'timezone-clock', 'progress', 'stopwatch', 'countdown', 'pomodoro', 'weather', 'text', 'divider', 'shape',
@@ -335,6 +379,8 @@ export function validateAll(dir = SUBMISSIONS_DIR) {
   const valid = results.filter((r) => r.errors.length === 0 && r.pkg);
   const globalErrors = collectGlobalIds(valid);
   for (const e of globalErrors) errors.push(`submissions: ${e}`);
+  const nameErrors = collectNameConflicts(valid);
+  for (const e of nameErrors) errors.push(`submissions: ${e}`);
   if (files.length === 0) errors.push('submissions: no submission files found under marketplace/submissions/designs or /plugins');
   return { errors, results };
 }

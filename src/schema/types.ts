@@ -243,6 +243,8 @@ export interface Design {
   variants?: DesignVariant[];
   /** Rotate through the base design and its variants while the clock plays. */
   variantMode?: 'off' | 'rotate';
+  /** Seconds the base design stays on screen when variants rotate (3..86400, default 60). */
+  baseDurationSec?: number;
   /** Default transition for variant swaps and clock entry. */
   transition?: Transition;
 }

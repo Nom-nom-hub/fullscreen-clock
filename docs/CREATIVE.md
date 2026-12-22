@@ -41,7 +41,10 @@ interface TimelineKeyframe {
 - `design.variants` holds up to 12 `DesignVariant` objects. Variant 0 is the base design itself;
   variant `i` (`1..n`) replaces `elements`, optionally `background` and `accent`.
 - `variantMode: 'rotate'` makes Clock Mode cycle through the base design and all variants.
-  Each variant stays for its `durationSec` (base: 60 s). `src/clock/variants.ts` has the helpers
+  Each variant stays for its `durationSec` (clamped to 3..3600 s by the validator); the base design
+  stays for `design.baseDurationSec` (optional, 3..86400 s, default 60 s). In Studio → Canvas &
+  background → Variants, every variant has a "Show for" field and the base has a "Base duration"
+  field. `src/clock/variants.ts` has the helpers
   (`variantCount`, `applyVariant`, `variantDurationMs`, `variantTransition`).
 - `Transition` (`none | crossfade | slide | zoom | blur | wipe | flip | glitch`, duration, easing)
   is used on variant swaps and on clock entry. A variant's own `transition` overrides the
