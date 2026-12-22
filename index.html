@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fullscreen Clock — Turn any screen into a clock</title>
+  <meta name="description" content="A premium, local-first clock design platform for Windows. Twelve art-directed presets, a real visual studio, every screen in your house running its own clock." />
+  <meta property="og:title" content="Fullscreen Clock" />
+  <meta property="og:description" content="Turn any screen into a fully customizable clock." />
+  <meta property="og:image" content="assets/clock-dark.jpg" />
+  <meta name="theme-color" content="#07080a" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="nav" id="top">
+    <a class="brand" href="#top" aria-label="Fullscreen Clock home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><rect x="2" y="2" width="28" height="28" rx="8" stroke="currentColor" stroke-width="2"/><path d="M16 9v8l5 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-text">Fullscreen Clock</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#presets">Presets</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/Nom-nom-hub/fullscreen-clock" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <a class="nav-cta" href="#download">Get it</a>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-meta" aria-hidden="true">
+        <span class="hero-city" id="hero-tz">YOUR TIME</span>
+        <span class="hero-progress"><span class="hero-progress-label" id="hero-pct">0%</span><span class="hero-bar"><i id="hero-bar"></i></span></span>
+      </div>
+
+      <div class="hero-clock" aria-label="Current time">
+        <div class="hero-time" id="hero-time">--:--</div>
+        <div class="hero-rule"></div>
+        <div class="hero-date" id="hero-date">&nbsp;</div>
+      </div>
+
+      <p class="hero-kicker reveal">A premium clock design platform for Windows</p>
+      <h1 class="hero-tagline reveal">Turn any screen into a clock<br /><span>worth staring at.</span></h1>
+      <div class="hero-actions reveal">
+        <a class="btn btn-primary" href="#download">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Nom-nom-hub/fullscreen-clock" target="_blank" rel="noopener">View source</a>
+      </div>
+      <p class="hero-note reveal">Free and open source · Local-first · No account, no subscription</p>
+
+      <div class="hero-fade" aria-hidden="true"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="stats reveal" aria-label="At a glance">
+      <div class="stat"><strong>5</strong><span>clock types</span></div>
+      <div class="stat"><strong>18</strong><span>element types</span></div>
+      <div class="stat"><strong>12</strong><span>art-directed presets</span></div>
+      <div class="stat"><strong>0</strong><span>accounts required</span></div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="section-head reveal">
+        <span class="eyebrow">What is inside</span>
+        <h2>Two months of screens in one app.<br /><span class="dim">Built to feel like a design studio.</span></h2>
+      </div>
+
+      <div class="bento">
+        <article class="card card-wide reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 16V8m4 8V8m4 8v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <h3>Design Studio</h3>
+          <p>A real visual editor. Drag, resize, snap, align, distribute, layers, undo and redo, a full inspector and a live canvas that is the exact same stage Clock Mode uses.</p>
+          <div class="tags"><span>Drag &amp; snap</span><span>Layers</span><span>Undo / redo</span><span>Live preview</span></div>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h3>Five clock languages</h3>
+          <p>Digital, analog, flip, binary and word clock. Twelve-hour or twenty-four, seconds, milliseconds, smooth or stepped hands, roman numerals.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <h3>World clocks &amp; elements</h3>
+          <p>Dates, city labels, timezone offsets, world clocks, day and week progress, stopwatch, countdown, pomodoro, weather, dividers, shapes and text.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="4" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="8" y="14" width="8" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/></svg>
+          </div>
+          <h3>Every screen, its own clock</h3>
+          <p>Assign a design, tone and always-on-top flag per display. Open independent clock windows. They come back exactly where you left them.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l8 4v5c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V7l8-4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h3>It remembers everything</h3>
+          <p>Automatic backups every fifteen minutes, a design version history, and safe recovery when a file goes bad. Nothing you made gets lost.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+          <h3>Screensaver &amp; burn-in care</h3>
+          <p>After an idle time, the screen drifts into a slowly moving clock or a clean black panel. Any key brings it back.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v2m0 12v2M4 12h2m12 0h2M6.3 6.3l1.4 1.4m8.6 8.6l1.4 1.4m0-11.4l-1.4 1.4M7.7 16.3l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/></svg>
+          </div>
+          <h3>Light and dark, by design</h3>
+          <p>Every preset keeps its layout and accents in both tones. Match Windows, or lock everything dark or light.</p>
+        </article>
+
+        <article class="card card-wide reveal">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M5 19V5m0 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9 15l3-4 2.5 2L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h3>Fast, quiet, yours</h3>
+          <p>One shared time engine ticks on real second boundaries. Stopwatch, countdown and pomodoro use monotonic timers. An optional overlay shows FPS, frame time, memory and DOM nodes if you like numbers. High contrast, larger text, keyboard hints and reduced motion are built in. It updates itself from inside the app when a new signed release is out.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- SCREENSHOTS -->
+    <section class="section showcase" id="presets">
+      <div class="section-head reveal">
+        <span class="eyebrow">Look at it</span>
+        <h2>Art-directed from the first pixel.<br /><span class="dim">Never a default dashboard.</span></h2>
+      </div>
+
+      <div class="shots">
+        <figure class="shot shot-hero reveal">
+          <img src="assets/studio.jpg" alt="Fullscreen Clock Design Studio with the Minimal design open" loading="lazy" />
+          <figcaption><span>Design Studio</span> Drag, snap, inspect, preview.</figcaption>
+        </figure>
+        <div class="shots-row">
+          <figure class="shot reveal">
+            <img src="assets/library.jpg" alt="The Fullscreen Clock library with twelve presets" loading="lazy" />
+            <figcaption><span>Design Library</span> Twelve presets, ready to remix.</figcaption>
+          </figure>
+          <div class="shots-stack">
+            <figure class="shot reveal">
+              <img src="assets/clock-dark.jpg" alt="A minimal clock running fullscreen in dark tone" loading="lazy" />
+              <figcaption><span>Clock Mode · dark</span></figcaption>
+            </figure>
+            <figure class="shot reveal">
+              <img src="assets/clock-light.jpg" alt="A minimal clock running fullscreen in light tone" loading="lazy" />
+              <figcaption><span>Clock Mode · light</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticker reveal" aria-hidden="true">
+        <div class="ticker-track">
+          <span>MINIMAL</span><i>✦</i><span>MIDNIGHT</span><i>✦</i><span>STUDIO</span><i>✦</i><span>LUXURY</span><i>✦</i><span>RETRO</span><i>✦</i><span>TERMINAL</span><i>✦</i><span>FUTURISTIC</span><i>✦</i><span>ANALOG CLASSIC</span><i>✦</i><span>FLIP STUDIO</span><i>✦</i><span>AMBIENT</span><i>✦</i><span>OLED</span><i>✦</i><span>MINIMALIST WHITE</span><i>✦</i>
+          <span>MINIMAL</span><i>✦</i><span>MIDNIGHT</span><i>✦</i><span>STUDIO</span><i>✦</i><span>LUXURY</span><i>✦</i><span>RETRO</span><i>✦</i><span>TERMINAL</span><i>✦</i><span>FUTURISTIC</span><i>✦</i><span>ANALOG CLASSIC</span><i>✦</i><span>FLIP STUDIO</span><i>✦</i><span>AMBIENT</span><i>✦</i><span>OLED</span><i>✦</i><span>MINIMALIST WHITE</span><i>✦</i>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD -->
+    <section class="section download" id="download">
+      <div class="download-panel reveal">
+        <span class="eyebrow">Windows 10 · Windows 11</span>
+        <h2>Put a clock on it.</h2>
+        <p class="download-copy">Download the installer, run it once, and your screen becomes whatever time you want it to be. It checks for updates by itself from then on. The app is free and the source is open.</p>
+        <div class="download-actions">
+          <a class="btn btn-primary btn-large" href="https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download latest release
+          </a>
+          <a class="btn btn-ghost btn-large" href="https://github.com/Nom-nom-hub/fullscreen-clock" target="_blank" rel="noopener">Read the source</a>
+        </div>
+        <p class="download-meta">Setup .exe or .msi · 64-bit · No account · Local-first</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><rect x="2" y="2" width="28" height="28" rx="8" stroke="currentColor" stroke-width="2"/><path d="M16 9v8l5 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>Fullscreen Clock</span>
+    </div>
+    <p>Made for the wall-mounted screen, the desk, and the one you forgot about.</p>
+    <div class="footer-links">
+      <a href="https://github.com/Nom-nom-hub/fullscreen-clock" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Nom-nom-hub/fullscreen-clock/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="#top">Back to top</a>
+    </div>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>
