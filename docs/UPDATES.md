@@ -10,7 +10,7 @@ Fullscreen Clock updates itself from GitHub Releases. The public repository is <
 4. The app checks the installer against the public key in `src-tauri/tauri.conf.json` before it installs. An unsigned or changed file is rejected.
 5. After the install, the app offers **Restart to update** and reopens on the new version.
 
-The web build at <https://fullscreen-clock-uanaoy.freebuff.site> always shows the newest version. Updates apply only to the Windows app.
+Updates apply only to the Windows app. The browser build has no installer and always runs the code it was opened with.
 
 ## Publish a new version
 

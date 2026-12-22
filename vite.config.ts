@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Allow the cloud preview hostname (from the environment) plus localhost.
-const extraHosts = ['o3wjzrobv2-3000.agent37.app', 'pv-76ea7165196e-agent37-223c1ce3-aaa9-4b44-81bf-c5cdc0c8e4ef.freebuff.site', ...(process.env.__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS ?? '').split(',')]
-  .map((h) => h.trim())
-  .filter(Boolean)
+// Extra allowed dev hostnames come from the environment, plus localhost.
+const extraHosts = (process.env.__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS ?? '')
+  .split(',')
   .map((h) => h.trim())
   .filter(Boolean);
 
