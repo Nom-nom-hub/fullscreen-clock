@@ -53,10 +53,11 @@ jobs:
         shell: bash
         run: |
           tail -c 7000 build.log > build-error.txt || true
+          tail -c 7000 publish.log > publish-error.txt || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B ci-log
-          git add -f build-error.txt
+          git add -f build-error.txt publish-error.txt
           git commit -m "CI build error" || true
           git push --force origin ci-log
 
@@ -66,6 +67,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -x
+          exec > >(tee publish.log) 2>&1
           V="${{ steps.ver.outputs.version }}"
           TAG="v$V"
           NSIS="src-tauri/target/release/bundle/nsis/Fullscreen Clock_${V}_x64-setup.exe"
@@ -83,7 +86,13 @@ jobs:
             fs.writeFileSync('latest.json', JSON.stringify(manifest, null, 2));
           " "$V" "$SIG" "https://github.com/Nom-nom-hub/fullscreen-clock/releases/download/$TAG"
           cat latest.json
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates."
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --verify-tag --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates."
+            else
+              gh release create "$TAG" --target "${GITHUB_SHA}" --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates."
+            fi
+          fi
           for f in "$NSIS" "$MSI" src-tauri/target/release/bundle/nsis/*.sig src-tauri/target/release/bundle/msi/*.sig; do
             if [ -f "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi
           done
