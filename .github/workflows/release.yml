@@ -38,6 +38,9 @@ jobs:
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture
 
+      - name: Run frontend tests
+        run: npm test
+
       - name: Read version
         id: ver
         shell: bash
