@@ -91,7 +91,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
       { key: 'secondMode', label: 'Seconds', type: 'segmented', options: opt('stepped', 'Stepped', 'smooth', 'Smooth'), section: 'Motion', when: (c) => c.secondHand !== 'none' },
       { key: 'direction', label: 'Rotation', type: 'segmented', options: opt('cw', 'Clockwise', 'ccw', 'Counter'), section: 'Motion' },
       { key: 'shadow', label: 'Hand shadow', type: 'toggle', section: 'Motion' },
-      { key: 'showPeriod', label: 'Show AM / PM indicator', type: 'toggle', section: 'Dial' },
+      { key: 'periodIndicator', label: 'AM / PM indicator', type: 'segmented', options: opt('auto', 'Auto', 'on', 'On', 'off', 'Off'), section: 'Dial' },
     ],
   },
   'flip-clock': {

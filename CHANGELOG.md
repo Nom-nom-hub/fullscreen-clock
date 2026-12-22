@@ -4,6 +4,24 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.3.3 — 2026-12-22
+
+### Fixed
+
+- **12-hour mode is complete in every clock renderer.** Settings > Time > Hour cycle now reaches every view, and 12-hour mode always shows AM/PM while 24-hour mode never does:
+  - **Flip Clock** now shows a small split-flap AM/PM card beside the digits in 12-hour mode. The 24-hour layout is unchanged.
+  - **Digital Clock** always shows AM/PM in 12-hour mode; the old per-element toggle was removed.
+  - **World Clock rows** show AM/PM in 12-hour mode and none in 24-hour mode. Their date line never holds a time.
+  - **Binary Clock** follows the hour cycle (App / 24h / 12h): it encodes 1–12 and shows an AM/PM label in 12-hour mode, and 0–23 with no label in 24-hour mode.
+  - **Word Clock** follows the app hour cycle (App / 12h / 24h). The phrase adds an AM/PM chip in 12-hour mode. English 24-hour words drop "o'clock": "It is fourteen oh five", "It is quarter to twenty one", "It is twenty one hundred". The English letter grid is a 12-hour layout and falls back to the phrase in 24-hour mode.
+  - **Analog Clock** gets an AM/PM indicator setting with Auto / On / Off, default Auto. Auto shows the small label under the pivot in 12-hour mode only, so 24-hour mode keeps the same dial as before.
+  - **Ambient widgets**: Sun arc sunrise and sunset times carry AM/PM in 12-hour mode and none in 24-hour mode.
+  - Static "24H" labels in the Midnight and Terminal presets (and their 8 marketplace designs) became cycle-neutral text.
+
+### Notes
+
+- Older designs with an explicit per-element hour cycle keep it. Choose App in Studio > Inspector > Time > Hour cycle to follow Settings > Time > Hour cycle.
+
 ## 1.3.2 — 2026-12-22
 
 ### Fixed

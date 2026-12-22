@@ -298,7 +298,15 @@ export function timeInWords(lang: WordLanguage, hour24: number, minute: number, 
   if (lang === 'en') {
     const hcur = Hcur.replace(/-/g, ' ');
     const hnxt = Hnext.replace(/-/g, ' ');
-    if (step === 0) {
+    if (mode === '24h' && step === 0) {
+      // 24-hour wording drops "o'clock": 21:00 is "twenty one hundred".
+      text = `It is ${hcur} hundred`;
+      activeWords = ['it', 'is', ...hcur.split(' '), 'hundred'];
+    } else if (mode === '24h' && step === 1) {
+      // 14:05 is "fourteen oh five", not "five past fourteen".
+      text = `It is ${hcur} oh five`;
+      activeWords = ['it', 'is', ...hcur.split(' '), 'oh', 'five'];
+    } else if (step === 0) {
       text = `It is ${hcur} o’clock`;
       activeWords = ['it', 'is', ...hcur.split(' '), 'o’clock'];
     } else if (step <= 6) {

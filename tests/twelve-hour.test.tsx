@@ -53,8 +53,11 @@ describe('12-hour mode in every clock renderer', () => {
 
   it('English word phrases: 12h uses the 12-hour hour, 24h uses the 24-hour hour', () => {
     expect(timeInWords('en', 14, 5, '12h').text).toBe('It is five past two');
-    expect(timeInWords('en', 14, 5, '24h').text).toBe('It is five past fourteen');
-    expect(timeInWords('en', 14, 0, '24h').text).toBe('It is fourteen o’clock');
+    expect(timeInWords('en', 14, 5, '24h').text).toBe('It is fourteen oh five');
+    expect(timeInWords('en', 14, 0, '24h').text).toBe('It is fourteen hundred');
+    expect(timeInWords('en', 21, 0, '24h').text).toBe('It is twenty one hundred');
+    expect(timeInWords('en', 14, 10, '24h').text).toBe('It is ten past fourteen');
+    expect(timeInWords('en', 14, 30, '24h').text).toBe('It is half past fourteen');
     expect(timeInWords('en', 20, 45, '24h').text).toBe('It is quarter to twenty one');
     expect(timeInWords('en', 8, 30, '12h').text).toBe('It is half past eight');
     expect(timeInWords('de', 14, 5, '24h').text).toContain('vierzehn');
@@ -144,15 +147,21 @@ describe('12-hour mode in every clock renderer', () => {
     expect(renderToStaticMarkup(<WordClock el={fixed24} settings={settingsWith('12h')} />)).not.toContain('fsc-word-period');
   });
 
-  it('AnalogClock is a 12-hour dial; the AM/PM indicator is optional and off by default', () => {
-    const el = createElement('analog-clock');
-    const off = renderToStaticMarkup(<AnalogClock el={el} settings={settingsWith('12h')} />);
-    expect(off).not.toMatch(/>\s*(AM|PM)\s*</);
-    const on = renderToStaticMarkup(<AnalogClock el={createElement('analog-clock', { showPeriod: true })} settings={settingsWith('12h')} />);
-    expect(on).toMatch(/>\s*(AM|PM)\s*</);
-    // The dial does not read the hour-cycle setting, so 24h renders the same indicator.
-    const on24 = renderToStaticMarkup(<AnalogClock el={createElement('analog-clock', { showPeriod: true })} settings={settingsWith('24h')} />);
-    expect(on24).toMatch(/>\s*(AM|PM)\s*</);
+  it('AnalogClock AM/PM indicator is Auto / On / Off; Auto follows the app hour cycle', () => {
+    const auto = createElement('analog-clock', { periodIndicator: 'auto' });
+    expect(renderToStaticMarkup(<AnalogClock el={auto} settings={settingsWith('12h')} />)).toMatch(/>\s*(AM|PM)\s*</);
+    expect(renderToStaticMarkup(<AnalogClock el={auto} settings={settingsWith('24h')} />)).not.toMatch(/>\s*(AM|PM)\s*</);
+    const fallback = createElement('analog-clock');
+    expect(renderToStaticMarkup(<AnalogClock el={fallback} settings={settingsWith('12h')} />)).toMatch(/>\s*(AM|PM)\s*</);
+    expect(renderToStaticMarkup(<AnalogClock el={fallback} settings={settingsWith('24h')} />)).not.toMatch(/>\s*(AM|PM)\s*</);
+    const on = createElement('analog-clock', { periodIndicator: 'on' });
+    expect(renderToStaticMarkup(<AnalogClock el={on} settings={settingsWith('12h')} />)).toMatch(/>\s*(AM|PM)\s*</);
+    expect(renderToStaticMarkup(<AnalogClock el={on} settings={settingsWith('24h')} />)).toMatch(/>\s*(AM|PM)\s*</);
+    const off = createElement('analog-clock', { periodIndicator: 'off' });
+    expect(renderToStaticMarkup(<AnalogClock el={off} settings={settingsWith('12h')} />)).not.toMatch(/>\s*(AM|PM)\s*</);
+    expect(renderToStaticMarkup(<AnalogClock el={off} settings={settingsWith('24h')} />)).not.toMatch(/>\s*(AM|PM)\s*</);
+    // Legacy boolean from the 1.3.2 cycle: true means On.
+    expect(renderToStaticMarkup(<AnalogClock el={createElement('analog-clock', { showPeriod: true })} settings={settingsWith('24h')} />)).toMatch(/>\s*(AM|PM)\s*</);
   });
 
   it('Ambient sun-arc times carry AM/PM in 12h and none in 24h', () => {

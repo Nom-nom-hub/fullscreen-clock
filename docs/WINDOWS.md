@@ -71,15 +71,15 @@ Settings → Time → Hour cycle is a single app setting, and every clock render
 | Binary Clock (BCD, Binary 5, Binary 6) | Encodes the 1–12 hour (midnight and noon = 12) and shows a small AM/PM label beside the dots. Choose Hour cycle → App / 24h / 12h in Inspector → Time. | Encodes the 0–23 hour, no AM/PM label. |
 | Word Clock (phrase mode) | Speaks the 1–12 hour ("It is five past three") and adds a small AM/PM chip in the highlight colour at the end of the phrase. | Speaks the 0–23 hour ("It is five past fifteen", "It is fourteen o'clock"; next hour rolls over at midnight) and adds no period. Choose Hour cycle → App / 12h / 24h in Inspector → Time. |
 | Word Clock (English letter grid, OLED) | Lights the words and the AM or PM letters in the top row. | The letter grid has no 24-hour row, so in 24-hour mode the clock speaks the 24-hour phrase instead (same words, no period). This is deliberate; see the owner decisions below. |
-| Analog Clock | The dial is always a 12-hour dial: hour hand position shows morning or afternoon only by context. In Inspector → Dial, turn on "Show AM / PM indicator" to draw a small AM/PM label between the pivot and the 6 numeral. It is off by default, so stock Analog Classic is unchanged. | The dial stays a 12-hour dial. If the AM/PM indicator is on, it still shows the real AM/PM (an analog dial cannot be read in 24 hours without a second hand or day/night ring). |
+| Analog Clock | The dial is always a 12-hour dial. Inspector → Dial → AM / PM indicator has three states: **Auto** (default) shows a small AM/PM label between the pivot and the 6 numeral when the app hour cycle is 12h; **On** always shows it; **Off** never shows it. | The dial stays a 12-hour dial and is unchanged with the default Auto. On shows the real AM/PM; Off never shows it. |
 
-How to tell morning from afternoon without a period: on a plain 12-hour analog dial you cannot, from the dial alone. Read the date line (today vs tomorrow), the progress ring or the sun arc, or turn on the optional AM/PM indicator. On the Word Clock phrase the 12-hour period chip is always shown; on the English letter grid the AM/PM row is always lit.
+How to tell morning from afternoon without a period: on a plain 12-hour analog dial you cannot, from the dial alone. Read the date line (today vs tomorrow), the progress ring or the sun arc, or set the analog AM/PM indicator to Auto or On. On the Word Clock phrase the 12-hour period chip is always shown; on the English letter grid the AM/PM row is always lit.
 
-Owner-facing choices left as they are (not guessed):
+Decisions taken in 1.3.3 (owner):
 
-- English 24-hour wording: "It is fourteen o'clock", "It is quarter to twenty one", "It is five past zero" follow the German 24-hour word clock pattern. If you prefer "fourteen hundred", "two fifteen PM" or a 24-hour-only phrase set, that is a copy decision.
-- The English letter grid is a 12-hour matrix (its top row spells AM and PM). In 24-hour mode it falls back to the phrase view; a separate 24-hour grid would be a new layout.
-- The analog AM/PM indicator is optional and off by default. Make it on-by-default only if you accept changing the stock Analog Classic look.
+- English 24-hour wording drops "o'clock": exact hours use "hundred" ("It is fourteen hundred", "It is twenty one hundred"), 5 minutes past uses "oh five" ("It is fourteen oh five"), and later minutes keep "past" / "to" with 24-hour hour words ("It is ten past fourteen", "It is quarter to twenty one"). The 12-hour wording is unchanged ("It is two o'clock").
+- The English letter grid stays 12-hour only and falls back to the phrase view in 24-hour mode. There is no separate 24-hour grid.
+- The analog AM/PM indicator is the three-way setting Auto / On / Off, default Auto. Auto shows the label only when the app hour cycle is 12h, so 24-hour mode keeps the same dial as before. On shows it in both cycles, Off never shows it.
 
 ## Build requirements (Windows 10/11, x64)
 

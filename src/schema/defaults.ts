@@ -123,7 +123,7 @@ export function createElement(type: ElementType, config: Record<string, unknown>
     },
     'analog-clock': {
       w: 520, h: 520,
-      cfg: { timezone: 'local', dialColor: '#ffffff', dialGradient: null, borderColor: '#111111', borderWidth: 0, ticks: 'minor', tickColor: '#111111', numerals: 'arabic', numeralColor: '#111111', numeralSize: 34, hourHand: 'classic', minuteHand: 'classic', secondHand: 'needle', hourColor: '#111111', minuteColor: '#111111', secondColor: '#e5484d', pivotColor: '#111111', secondMode: 'stepped', direction: 'cw', shadow: true, tickCount: 60, showPeriod: false },
+      cfg: { timezone: 'local', dialColor: '#ffffff', dialGradient: null, borderColor: '#111111', borderWidth: 0, ticks: 'minor', tickColor: '#111111', numerals: 'arabic', numeralColor: '#111111', numeralSize: 34, hourHand: 'classic', minuteHand: 'classic', secondHand: 'needle', hourColor: '#111111', minuteColor: '#111111', secondColor: '#e5484d', pivotColor: '#111111', secondMode: 'stepped', direction: 'cw', shadow: true, tickCount: 60, periodIndicator: 'auto' },
       st: { color: '#111111' },
     },
     'flip-clock': {

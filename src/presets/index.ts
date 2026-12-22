@@ -479,7 +479,7 @@ const analogClassic = preset(
       numerals: 'roman', numeralColor: '#2b1d12', numeralSize: 11.5,
       hourHand: 'rounded', minuteHand: 'rounded', secondHand: 'needle',
       hourColor: '#2b1d12', minuteColor: '#2b1d12', secondColor: '#b5322a', pivotColor: '#b8894a',
-      secondMode: 'smooth', direction: 'cw', shadow: true,
+      secondMode: 'smooth', direction: 'cw', shadow: true, periodIndicator: 'auto',
     }, {
       fontFamily: 'serif', fontSize: 40, color: '#2b1d12', textAlign: 'center',
       shadow: shadow({ x: 0, y: 24, blur: 60, color: 'rgba(0,0,0,0.55)' }),

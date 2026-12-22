@@ -117,6 +117,16 @@ export const AnalogClock = memo(function AnalogClock({ el, settings }: Props) {
     }
   }
 
+  // AM/PM indicator: Auto shows it only in the app's 12-hour cycle; On always shows it; Off never.
+  // Older elements saved with the temporary boolean `showPeriod` keep working (true = On).
+  const periodMode: 'auto' | 'on' | 'off' =
+    cfg.periodIndicator === 'on' || cfg.periodIndicator === 'off'
+      ? cfg.periodIndicator
+      : cfg.showPeriod === true
+        ? 'on'
+        : 'auto';
+  const showPeriod = periodMode === 'on' || (periodMode === 'auto' && settings.time.hourCycle === '12h');
+
   const clockwise = direction === 'cw';
   const secondKind = secondHand === 'baton' ? 'baton' : 'needle';
   const shadowId = `hs-${el.id}`;
@@ -186,9 +196,8 @@ export const AnalogClock = memo(function AnalogClock({ el, settings }: Props) {
       {/* Pivot */}
       <circle cx="100" cy="100" r="5.4" fill={cfg.pivotColor || '#111111'} />
       <circle cx="100" cy="100" r={secondHand === 'none' ? 2.2 : 2} fill={secondHand === 'none' ? (cfg.hourColor || '#111111') : (cfg.secondColor || '#e5484d')} />
-      {cfg.showPeriod ? <AnalogPeriod tz={tz} color={cfg.numeralColor || cfg.tickColor || '#111111'} /> : null}
+      {showPeriod ? <AnalogPeriod tz={tz} color={cfg.numeralColor || cfg.tickColor || '#111111'} /> : null}
       {!clockwise ? null : null}
-      {void settings}
     </svg>
   );
 });
