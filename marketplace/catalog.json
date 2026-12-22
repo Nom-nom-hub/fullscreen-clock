@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "Fullscreen Clock Official Marketplace",
   "description": "Designs, widgets, components and shader plugins for Fullscreen Clock. Every item is validated by GitHub Actions before it appears here.",
-  "generatedAt": "2026-12-22T17:15:45.434Z",
+  "generatedAt": "2026-12-22T18:43:21.357Z",
   "items": [
     {
       "id": "aurora-grid",
@@ -19,6 +19,774 @@
       "license": "MIT",
       "path": "submissions/designs/aurora-grid.json",
       "updatedAt": "2026-12-22T17:30:00.000Z"
+    },
+    {
+      "id": "fc-ambient-fern",
+      "kind": "design",
+      "name": "Ambient Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Ambient in a fern palette. Slow aurora light behind a soft, floating word clock and one warm highlight.",
+      "tags": [
+        "ambient",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-ambient-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-ambient-indigo",
+      "kind": "design",
+      "name": "Ambient Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Ambient in a indigo palette. Slow aurora light behind a soft, floating word clock and one warm highlight.",
+      "tags": [
+        "ambient",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-ambient-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-ambient-lagoon",
+      "kind": "design",
+      "name": "Ambient Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Ambient in a lagoon palette. Slow aurora light behind a soft, floating word clock and one warm highlight.",
+      "tags": [
+        "ambient",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-ambient-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-ambient-rose",
+      "kind": "design",
+      "name": "Ambient Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Ambient in a rose palette. Slow aurora light behind a soft, floating word clock and one warm highlight.",
+      "tags": [
+        "ambient",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-ambient-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-analog-classic-fern",
+      "kind": "design",
+      "name": "Analog Classic Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Analog Classic in a fern palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "tags": [
+        "analog-classic",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-analog-classic-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-analog-classic-indigo",
+      "kind": "design",
+      "name": "Analog Classic Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Analog Classic in a indigo palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "tags": [
+        "analog-classic",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-analog-classic-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-analog-classic-lagoon",
+      "kind": "design",
+      "name": "Analog Classic Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Analog Classic in a lagoon palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "tags": [
+        "analog-classic",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-analog-classic-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-analog-classic-rose",
+      "kind": "design",
+      "name": "Analog Classic Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Analog Classic in a rose palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "tags": [
+        "analog-classic",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-analog-classic-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-flip-studio-fern",
+      "kind": "design",
+      "name": "Flip Studio Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Flip Studio in a fern palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "tags": [
+        "flip-studio",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-flip-studio-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-flip-studio-indigo",
+      "kind": "design",
+      "name": "Flip Studio Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Flip Studio in a indigo palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "tags": [
+        "flip-studio",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-flip-studio-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-flip-studio-lagoon",
+      "kind": "design",
+      "name": "Flip Studio Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Flip Studio in a lagoon palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "tags": [
+        "flip-studio",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-flip-studio-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-flip-studio-rose",
+      "kind": "design",
+      "name": "Flip Studio Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Flip Studio in a rose palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "tags": [
+        "flip-studio",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-flip-studio-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-futuristic-fern",
+      "kind": "design",
+      "name": "Futuristic Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Futuristic in a fern palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "tags": [
+        "futuristic",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-futuristic-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-futuristic-indigo",
+      "kind": "design",
+      "name": "Futuristic Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Futuristic in a indigo palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "tags": [
+        "futuristic",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-futuristic-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-futuristic-lagoon",
+      "kind": "design",
+      "name": "Futuristic Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Futuristic in a lagoon palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "tags": [
+        "futuristic",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-futuristic-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-futuristic-rose",
+      "kind": "design",
+      "name": "Futuristic Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Futuristic in a rose palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "tags": [
+        "futuristic",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-futuristic-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-luxury-fern",
+      "kind": "design",
+      "name": "Luxury Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Luxury in a fern palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "tags": [
+        "luxury",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-luxury-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-luxury-indigo",
+      "kind": "design",
+      "name": "Luxury Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Luxury in a indigo palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "tags": [
+        "luxury",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-luxury-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-luxury-lagoon",
+      "kind": "design",
+      "name": "Luxury Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Luxury in a lagoon palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "tags": [
+        "luxury",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-luxury-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-luxury-rose",
+      "kind": "design",
+      "name": "Luxury Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Luxury in a rose palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "tags": [
+        "luxury",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-luxury-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-midnight-fern",
+      "kind": "design",
+      "name": "Midnight Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Midnight in a fern palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "tags": [
+        "midnight",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-midnight-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-midnight-indigo",
+      "kind": "design",
+      "name": "Midnight Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Midnight in a indigo palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "tags": [
+        "midnight",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-midnight-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-midnight-lagoon",
+      "kind": "design",
+      "name": "Midnight Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Midnight in a lagoon palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "tags": [
+        "midnight",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-midnight-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-midnight-rose",
+      "kind": "design",
+      "name": "Midnight Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Midnight in a rose palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "tags": [
+        "midnight",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-midnight-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimal-fern",
+      "kind": "design",
+      "name": "Minimal Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimal in a fern palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "tags": [
+        "minimal",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimal-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimal-indigo",
+      "kind": "design",
+      "name": "Minimal Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimal in a indigo palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "tags": [
+        "minimal",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimal-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimal-lagoon",
+      "kind": "design",
+      "name": "Minimal Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimal in a lagoon palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "tags": [
+        "minimal",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimal-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimal-rose",
+      "kind": "design",
+      "name": "Minimal Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimal in a rose palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "tags": [
+        "minimal",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimal-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimalist-white-fern",
+      "kind": "design",
+      "name": "Minimalist White Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimalist White in a fern palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
+      "tags": [
+        "minimalist-white",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimalist-white-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimalist-white-indigo",
+      "kind": "design",
+      "name": "Minimalist White Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimalist White in a indigo palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
+      "tags": [
+        "minimalist-white",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimalist-white-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimalist-white-lagoon",
+      "kind": "design",
+      "name": "Minimalist White Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimalist White in a lagoon palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
+      "tags": [
+        "minimalist-white",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimalist-white-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-minimalist-white-rose",
+      "kind": "design",
+      "name": "Minimalist White Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Minimalist White in a rose palette. Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
+      "tags": [
+        "minimalist-white",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-minimalist-white-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-oled-fern",
+      "kind": "design",
+      "name": "OLED Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "OLED in a fern palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
+      "tags": [
+        "oled",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-oled-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-oled-indigo",
+      "kind": "design",
+      "name": "OLED Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "OLED in a indigo palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
+      "tags": [
+        "oled",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-oled-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-oled-lagoon",
+      "kind": "design",
+      "name": "OLED Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "OLED in a lagoon palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
+      "tags": [
+        "oled",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-oled-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-oled-rose",
+      "kind": "design",
+      "name": "OLED Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "OLED in a rose palette. True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
+      "tags": [
+        "oled",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-oled-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-retro-fern",
+      "kind": "design",
+      "name": "Retro Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Retro in a fern palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
+      "tags": [
+        "retro",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-retro-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-retro-indigo",
+      "kind": "design",
+      "name": "Retro Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Retro in a indigo palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
+      "tags": [
+        "retro",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-retro-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-retro-lagoon",
+      "kind": "design",
+      "name": "Retro Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Retro in a lagoon palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
+      "tags": [
+        "retro",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-retro-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-retro-rose",
+      "kind": "design",
+      "name": "Retro Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Retro in a rose palette. Synthwave sunset: neon mono clock, glowing sun disc, scanlines and a magenta horizon.",
+      "tags": [
+        "retro",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-retro-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-studio-fern",
+      "kind": "design",
+      "name": "Studio Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Studio in a fern palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
+      "tags": [
+        "studio",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-studio-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-studio-indigo",
+      "kind": "design",
+      "name": "Studio Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Studio in a indigo palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
+      "tags": [
+        "studio",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-studio-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-studio-lagoon",
+      "kind": "design",
+      "name": "Studio Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Studio in a lagoon palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
+      "tags": [
+        "studio",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-studio-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-studio-rose",
+      "kind": "design",
+      "name": "Studio Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Studio in a rose palette. Swiss editorial grid on warm paper: heavy black clock, red rule, week number and local offset.",
+      "tags": [
+        "studio",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-studio-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-terminal-fern",
+      "kind": "design",
+      "name": "Terminal Fern",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Terminal in a fern palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "tags": [
+        "terminal",
+        "theme",
+        "fern"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-terminal-fern.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-terminal-indigo",
+      "kind": "design",
+      "name": "Terminal Indigo",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Terminal in a indigo palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "tags": [
+        "terminal",
+        "theme",
+        "indigo"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-terminal-indigo.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-terminal-lagoon",
+      "kind": "design",
+      "name": "Terminal Lagoon",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Terminal in a lagoon palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "tags": [
+        "terminal",
+        "theme",
+        "lagoon"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-terminal-lagoon.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+      "id": "fc-terminal-rose",
+      "kind": "design",
+      "name": "Terminal Rose",
+      "version": "1.0.0",
+      "author": "Fullscreen Clock Team",
+      "description": "Terminal in a rose palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "tags": [
+        "terminal",
+        "theme",
+        "rose"
+      ],
+      "license": "MIT",
+      "path": "submissions/designs/fc-terminal-rose.json",
+      "updatedAt": "2026-12-22T18:45:00.000Z"
     },
     {
       "id": "flip-noir",
