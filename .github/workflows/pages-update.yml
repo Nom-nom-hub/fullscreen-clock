@@ -11,10 +11,10 @@ jobs:
           fetch-depth: 0
       - name: Update gh-pages index
         run: |
-          curl -fsSL -o /tmp/pages132.tgz 'https://tmpfiles.org/dl/1797967766.610248f69511d559/wOA84HleyOdQ/pages132.tgz'
+          curl -fsSL -o /tmp/pages132b.tgz 'https://tmpfiles.org/dl/1797967869.e4cf380109020d3d/wVAC4cl3bcJC/pages132b.tgz'
           git fetch origin gh-pages:gh-pages
           git checkout gh-pages
-          tar -xzf /tmp/pages132.tgz -C .
+          tar -xzf /tmp/pages132b.tgz -C .
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add index.html
