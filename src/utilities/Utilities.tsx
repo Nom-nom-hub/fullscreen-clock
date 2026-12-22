@@ -6,6 +6,7 @@ import { appStore, useApp } from '../store/appStore';
 import { utilities, useUtilities } from '../services/timers';
 import { notify, playAlarmSound, requestNotificationPermission, toast } from '../services/notify';
 import { fetchWeather, readWeatherCache } from '../services/weather';
+import { goToSettings } from '../services/navigate';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -275,7 +276,7 @@ function WeatherCard() {
       <div className="util-meta">Optional local weather from Open-Meteo (no account, no key). When offline or turned off, Weather elements show clean fallback text instead of breaking the design.</div>
       <div className="util-actions">
         <Button icon="reset" onClick={() => void refresh()} disabled={busy}>{busy ? 'Checking…' : 'Refresh now'}</Button>
-        <Button variant="ghost" icon="settings" onClick={() => { appStore.updateSettings({}); document.dispatchEvent(new CustomEvent('fsc:navigate', { detail: 'settings:weather' })); }}>Weather settings</Button>
+        <Button variant="ghost" icon="settings" onClick={() => goToSettings('weather')}>Weather settings</Button>
       </div>
     </div>
   );
