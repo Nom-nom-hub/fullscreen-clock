@@ -822,11 +822,11 @@ button {
   border-color: var(--line-strong);
 }
 .colorfield-pop {
-  position: fixed;
-  z-index: 400;
-  width: min(15rem, calc(100vw - 1rem));
-  max-height: calc(100vh - 1rem);
-  overflow-y: auto;
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  width: 15rem;
   padding: 0.6rem;
   border-radius: 0.7rem;
   background: var(--panel-3);
@@ -2248,16 +2248,6 @@ html[data-text-size='large'] {
 .mkt-notice ul {
   margin: 0.3rem 0;
   padding-left: 1.1rem;
-}
-.mkt-tabs {
-  margin-bottom: 0.75rem;
-}
-.mkt-tabs .segmented {
-  width: 100%;
-  max-width: 34rem;
-}
-.mkt-tabs .segmented-item {
-  flex: 1 1 0;
 }
 .mkt-toolbar {
   margin-bottom: 0.9rem;

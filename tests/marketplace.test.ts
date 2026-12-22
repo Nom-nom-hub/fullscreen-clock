@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppStore } from '../src/store/appStore';
-import { validateDesign } from '../src/schema/validate';
 import { BUILTIN_PRESETS } from '../src/presets';
 import {
   OFFICIAL_CATALOG_URL,
@@ -389,69 +388,5 @@ describe('marketplace store flows', () => {
     expect(s2.deleteComponent(comp.id)).toBe(true);
     expect(s2.state.components).toEqual([]);
     expect(s2.deleteComponent('missing')).toBe(false);
-  });
-});
-
-describe('duplicate designs are cleaned up', () => {
-  it('keeps one copy of an identical renamed design on load and remaps references', async () => {
-    // Older versions lost the installed list and re-added the same item as "Name 2".
-    const base = validateDesign(clone(BUILTIN_PRESETS.find((d) => d.origin === 'builtin')!)).design!;
-    const copyA = { ...clone(base), id: 'design-a', name: 'Aurora Bokeh', origin: 'imported' as const, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
-    const copyB = { ...clone(base), id: 'design-b', name: 'Aurora Bokeh 2', origin: 'imported' as const, createdAt: '2026-02-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z' };
-    const state = {
-      version: 1,
-      designs: [copyA, copyB],
-      settings: { defaultDesignId: 'design-b', monitors: { assignments: { '0': 'design-b' } } },
-      alarms: [],
-      collections: [{ id: 'col-1', name: 'Favs', designIds: ['design-b', 'design-b'] }],
-      favorites: ['design-b'],
-    };
-    mem.set('fsc.state.v1', JSON.stringify(state));
-    const s = new AppStore();
-    await s.init();
-    const imported = s.state.designs.filter((d) => d.origin === 'imported');
-    expect(imported.map((d) => d.id)).toEqual(['design-a']);
-    expect(s.state.settings.defaultDesignId).toBe('design-a');
-    expect(s.state.settings.monitors.assignments['0']).toBe('design-a');
-    expect(s.state.favorites).toEqual(['design-a']);
-    expect(s.state.collections[0].designIds).toEqual(['design-a']);
-  });
-
-  it('re-installing an item adopts an existing identical copy instead of adding "Name 2"', async () => {
-    mockFetch(defaultHandlers());
-    const s = new AppStore();
-    await s.init();
-    await s.syncMarketplace(true);
-    expect((await s.installMarketplaceItem('official', 'aurora-bokeh')).ok).toBe(true);
-    const original = s.state.designs.find((d) => d.name === 'Aurora Bokeh' && d.origin === 'imported')!;
-    // Simulate an old-version state: the copy is still in the library, the install record is gone and the name got a suffix.
-    s.state.designs = s.state.designs.map((d) => (d.id === original.id ? { ...d, name: 'Aurora Bokeh 2' } : d));
-    s.state.marketplace = { ...s.state.marketplace, installed: [] };
-    await s.persistNow();
-    const savedJson = mem.get('fsc.state.v1')!;
-    // Let any pending debounce writes from earlier stores settle before reloading.
-    await new Promise((r) => setTimeout(r, 300));
-    mem.set('fsc.state.v1', savedJson);
-    mockFetch(defaultHandlers());
-    const s2 = new AppStore();
-    await s2.init();
-    await s2.syncMarketplace(true);
-    const before = s2.state.designs.length;
-    expect(s2.state.designs.some((d) => d.id === original.id)).toBe(true);
-    expect((await s2.installMarketplaceItem('official', 'aurora-bokeh')).ok).toBe(true);
-    expect(s2.state.designs).toHaveLength(before);
-    const copy = s2.state.designs.find((d) => d.id === original.id)!;
-    expect(copy.name).toBe('Aurora Bokeh');
-    expect(s2.state.marketplace.installed[0].designIds).toEqual([original.id]);
-    expect(s2.isMarketplaceItemInstalled('official', 'aurora-bokeh')).toBe(true);
-  });
-
-  it('leaves deliberately different designs with the same base name alone', async () => {
-    const { dedupeDesigns } = await import('../src/services/dedupe');
-    const p = clone(BUILTIN_PRESETS.find((d) => d.origin === 'builtin')!);
-    const one = { ...p, id: 'u1', name: 'My Clock', origin: 'user' as const };
-    const two = { ...p, id: 'u2', name: 'My Clock 2', origin: 'user' as const, theme: { accent: '#123456' } };
-    const res = dedupeDesigns([one, two], []);
-    expect(res.designs.map((d) => d.id)).toEqual(['u1', 'u2']);
   });
 });

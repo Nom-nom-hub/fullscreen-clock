@@ -19,7 +19,6 @@ import { createAlarm, createDesign, defaultSettings, newId } from '../schema/def
 import { sanitizeComponent, validateDesign } from '../schema/validate';
 import { activeAdapter, type PersistedState } from '../storage/state';
 import { BUILTIN_PRESETS } from '../presets';
-import { applyDesignRemap, baseNameKey, dedupeDesigns, designFingerprint } from '../services/dedupe';
 import { toast } from '../services/notify';
 import { isPersistedStateShaped, shouldAutoBackup } from '../services/backups';
 import {
@@ -254,35 +253,21 @@ export class AppStore {
         userDesigns.push(res.design);
       }
     }
-    const marketplace = sanitizeMarketplaceData(loaded.marketplace);
-    // Drop extra copies of the same design created by older versions re-installing items.
-    const deduped = dedupeDesigns(userDesigns, marketplace.installed);
-    userDesigns.length = 0;
-    userDesigns.push(...deduped.designs);
-    let settings = this.buildSettings(loaded.settings);
-    let favorites = (Array.isArray(loaded.favorites) ? loaded.favorites : []).filter((id) => typeof id === 'string');
-    let collections = (Array.isArray(loaded.collections) ? loaded.collections : []).filter((c) => c && typeof c.id === 'string' && Array.isArray(c.designIds));
-    const history = sanitiseHistory(loaded.history);
-    if (deduped.remap.size > 0) {
-      const remapped = applyDesignRemap(deduped.remap, { settings, favorites, collections, history, installed: marketplace.installed });
-      settings = remapped.settings;
-      favorites = remapped.favorites;
-      collections = remapped.collections as typeof collections;
-      marketplace.installed = remapped.installed ?? marketplace.installed;
-    }
+    const settings = this.buildSettings(loaded.settings);
     const ids = new Set([...builtins, ...userDesigns].map((d) => d.id));
-    favorites = favorites.filter((id) => ids.has(id));
+    const favorites = (Array.isArray(loaded.favorites) ? loaded.favorites : []).filter((id) => ids.has(id));
     const alarms = (Array.isArray(loaded.alarms) ? loaded.alarms : []).filter((a) => a && typeof a.id === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time));
+    const collections = (Array.isArray(loaded.collections) ? loaded.collections : []).filter((c) => c && typeof c.id === 'string' && Array.isArray(c.designIds));
     return {
       designs: [...builtins, ...userDesigns],
       settings,
       alarms: alarms.map((a) => ({ ...a, days: Array.isArray(a.days) ? a.days : [] })),
       collections,
       favorites,
-      history,
+      history: sanitiseHistory(loaded.history),
       lastBackupAt: typeof loaded.lastBackupAt === 'number' && Number.isFinite(loaded.lastBackupAt) ? loaded.lastBackupAt : null,
       components: sanitiseComponents(loaded.components),
-      marketplace,
+      marketplace: sanitizeMarketplaceData(loaded.marketplace),
     };
   }
 
@@ -907,15 +892,6 @@ export class AppStore {
       const res = validateDesign(raw);
       if (!res.ok || !res.design) return null;
       const d = res.design;
-      // An identical copy already in the library (for example from an older version that
-      // lost its installed record): adopt it instead of adding "Name 2".
-      const fingerprint = designFingerprint(d);
-      const baseKey = baseNameKey(d.name || 'Marketplace Design');
-      const existing = designs.find((x) => baseNameKey(x.name) === baseKey && designFingerprint(x) === fingerprint);
-      if (existing) {
-        if (existing.name !== d.name) designs = designs.map((x) => (x.id === existing.id ? { ...x, name: d.name } : x));
-        return existing.id;
-      }
       if (usedIds.has(d.id)) d.id = newId('design');
       usedIds.add(d.id);
       d.origin = 'imported';

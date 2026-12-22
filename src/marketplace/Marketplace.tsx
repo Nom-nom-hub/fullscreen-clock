@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Icon, Segmented, Select, TextInput } from '../components/ui';
+import { Button, Icon, Select, TextInput } from '../components/ui';
 import { appStore, useApp } from '../store/appStore';
 import type { MarketplaceCatalogItem, MarketplaceSource } from '../schema/types';
 import { isItemInstalled, mergeCatalog, relativeTime } from '../services/marketplace';
 
-type KindFilter = 'design' | 'plugin' | 'installed';
+type KindFilter = 'all' | 'design' | 'plugin';
 
 function kindLabel(kind: string): string {
   return kind === 'plugin' ? 'Plugin' : 'Design';
@@ -14,7 +14,7 @@ export function Marketplace() {
   const app = useApp();
   const m = app.marketplace;
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<KindFilter>('design');
+  const [kind, setKind] = useState<KindFilter>('all');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [syncing, setSyncing] = useState(false);
   const [syncErrors, setSyncErrors] = useState<string[]>([]);
@@ -34,20 +34,10 @@ export function Marketplace() {
 
   const entries = useMemo(() => mergeCatalog(m.catalogs, m.sources), [m.catalogs, m.sources]);
 
-  const counts = useMemo(
-    () => ({
-      design: entries.filter((e) => e.item.kind === 'design').length,
-      plugin: entries.filter((e) => e.item.kind === 'plugin').length,
-      installed: m.installed.length,
-    }),
-    [entries, m.installed.length]
-  );
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (kind === 'installed') return [];
     return entries.filter((e) => {
-      if (e.item.kind !== kind) return false;
+      if (kind !== 'all' && e.item.kind !== kind) return false;
       if (sourceFilter !== 'all' && e.sourceId !== sourceFilter) return false;
       if (!q) return true;
       const hay = `${e.item.name} ${e.item.description} ${e.item.author} ${e.item.tags.join(' ')} ${e.source.name}`.toLowerCase();
@@ -202,40 +192,36 @@ export function Marketplace() {
         </section>
 
         <section aria-label="Catalog">
-          <div className="mkt-tabs">
-            <Segmented
-              value={kind}
-              onChange={(v) => setKind(v as KindFilter)}
-              ariaLabel="Marketplace section"
-              options={[
-                { value: 'design', label: `Designs (${counts.design})` },
-                { value: 'plugin', label: `Plugins (${counts.plugin})` },
-                { value: 'installed', label: `Installed (${counts.installed})` },
-              ]}
-            />
-          </div>
-          {kind !== 'installed' ? (
-            <div className="lib-toolbar mkt-toolbar">
-              <div className="search">
-                <Icon name="search" size={15} />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={kind === 'plugin' ? 'Search plugins…' : 'Search designs…'}
-                  aria-label="Search marketplace"
-                />
-              </div>
-              <Select
-                value={sourceFilter}
-                onChange={setSourceFilter}
-                ariaLabel="Filter by source"
-                options={[{ value: 'all', label: 'All sources' }, ...m.sources.map((s) => ({ value: s.id, label: s.name }))]}
+          <div className="lib-toolbar mkt-toolbar">
+            <div className="search">
+              <Icon name="search" size={15} />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search designs, shaders, plugins…"
+                aria-label="Search marketplace"
               />
             </div>
-          ) : null}
+            <Select
+              value={kind}
+              onChange={(v) => setKind(v as KindFilter)}
+              ariaLabel="Filter by kind"
+              options={[
+                { value: 'all', label: 'All kinds' },
+                { value: 'design', label: 'Designs' },
+                { value: 'plugin', label: 'Plugins' },
+              ]}
+            />
+            <Select
+              value={sourceFilter}
+              onChange={setSourceFilter}
+              ariaLabel="Filter by source"
+              options={[{ value: 'all', label: 'All sources' }, ...m.sources.map((s) => ({ value: s.id, label: s.name }))]}
+            />
+          </div>
 
-          {kind !== 'installed' && (filtered.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="card mkt-empty">
               <Icon name="grid" size={22} />
               {entries.length === 0 ? (
@@ -304,10 +290,9 @@ export function Marketplace() {
                 );
               })}
             </div>
-          ))}
+          )}
         </section>
 
-        {kind === 'installed' ? (
         <section className="card" aria-label="Installed items">
           <div className="mkt-section-head">
             <div>
@@ -345,7 +330,6 @@ export function Marketplace() {
             </ul>
           )}
         </section>
-        ) : null}
       </div>
     </div>
   );

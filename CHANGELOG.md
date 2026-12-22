@@ -4,17 +4,6 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
-## 1.3.5 — 2026-12-22
-
-### Fixed
-
-- **Duplicate designs in the library are merged into one.** Older versions could add the same marketplace item again on a restart and save the extra copy as "Name 2". On load, the app now groups library designs that have the same base name (the name without a trailing number) and identical content. Each group is merged into one design. The kept copy is the one the marketplace install record points at, then a copy without a number suffix, then the oldest copy. Favorites, collections, the default design, monitor assignments and marketplace install records are moved to the kept copy. Designs with the same base name but different content are left alone.
-- **Reinstalling an item reuses the copy you already have.** If the library already holds a design with the same base name and identical content, installing that marketplace item adopts that copy instead of adding "Name 2", and restores the item's name. The install record then points at the existing copy.
-
-### Notes
-
-- Older saved state is cleaned on load. No action is needed after updating. A guard test in `tests/merged-code-guard.test.ts` now fails the test suite if the duplicate-cleanup code (`src/services/dedupe.ts`), its store wiring, the `state_extra` schema from 1.3.4 or the Rust tests are missing from the tree.
-
 ## 1.3.4 — 2026-12-22
 
 ### Fixed

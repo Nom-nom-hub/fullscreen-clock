@@ -1,37 +1,5 @@
 # Daily log
 
-## 2026-12-22 — cycle 1.3.5 (ship PR #7 duplicate cleanup)
-
-All times UTC.
-
-- File-by-file check of `main` before touching anything, all present: `src-tauri/src/db.rs` has the `state_extra` table, `PRAGMA user_version = 2` and its three Rust tests (`whole_state_keeps_marketplace_and_other_extras`, `migration_adds_state_extra_to_an_existing_v1_database`, `migration_from_1_3_3_database_keeps_marketplace_record_across_restart`); `src-tauri/src/commands/windows.rs` has `open_in_studio` (registered in `src-tauri/src/lib.rs`); `src/services/dedupe.ts` exists; `src/store/appStore.ts` imports and uses `dedupeDesigns` and `applyDesignRemap`. Nothing needed restoring. PR #7 merged as `9a3c84a` at 20:44 UTC (20:44:02Z), after the 1.3.4 tag. The local copy lagged main by PR #7 only; its three touched files were fetched from `9a3c84a` and matched main by SHA-1.
-- Read PR #7: `src/services/dedupe.ts` (new), `src/store/appStore.ts` (load-time dedupe + remap, adopt-on-install), `tests/marketplace.test.ts` (three new tests). No production code changes this cycle.
-- Added guard test `tests/merged-code-guard.test.ts` (3 tests): checks `dedupe.ts` exists and exports the four functions, the store imports and calls them, `db.rs` keeps `state_extra`, `PRAGMA user_version = 2` and the three Rust tests, `windows.rs`/`lib.rs` keep `open_in_studio`, and `release.yml` runs `cargo test` before the build. Removed `src/services/dedupe.ts`, ran the guard test: exit 1 with "src/services/dedupe.ts is missing". Restored the file: 3 passed. Full suite: 29 files, 296 tests pass.
-- Version 1.3.5 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.5 section; `docs/WINDOWS.md` got "Duplicate cleanup on load (1.3.5)" and checklist item 13.
-- Pushed only the changed files (explicit list: guard test, three version files, CHANGELOG, docs/WINDOWS.md, screenshot) through a temporary workflow whose tar had those 7 paths only (commit `5392ea6`, temp workflow removed in `e314f34`). No source file from an old local tree was uploaded.
-- Browser check, local production build, Chromium 1600×900. Synthetic old state (`fsc.state.v1`): `design-market-a` "Aurora Bokeh", `design-market-b` "Aurora Bokeh 2" (identical content), marketplace install record `aurora-bokeh` → `["design-market-a"]`, favorite `["design-market-b"]`, collection `["design-market-b"]`, default design and monitor assignment `"0"` on `design-market-b`. After reload: Library Favorites view showed 1 card "Aurora Bokeh", favorite star active, no "Aurora Bokeh 2"; saved state showed designs only `design-market-a` "Aurora Bokeh", favorites `["design-market-a"]`, assignment `{"0":"design-market-a"}`, default `design-market-a`, collection and install record `["design-market-a"]`. Screenshot `docs/screenshots/rel135-dedupe-library.jpg`.
-- Dispatched `release.yml` on `main` (run `51166543591`); completed with success, `Run Rust tests` succeeded, `Build app and installers` succeeded, `Publish release` succeeded. Release `v1.3.5` at commit `e314f34`, latest, not draft, not pre-release; installer 2,752,913 bytes, MSI 3,596,288 bytes, both `.sig`, `latest.json`. Verified `latest.json` version 1.3.5, installer HTTP 206, MSI HTTP 200, release page HTTP 200, tag `v1.3.5`.
-- Landing site: `gh-pages` commit `8339624`, "New in 1.3.5" section with two cards (duplicates merge into one; reinstall reuses existing copy), nav link, hero/feature/download version text. Live page checked. Temporary workflow created (`10ebf5d`) and removed (`e6ff5af`).
-- README and engineering records updated. Checks: `tsc --noEmit` pass; 29 files / 296 tests pass; `npm run build` pass; Rust tests step passed in Release CI; validator 53 valid; self-test pass; host-name scan clean; README website badge kept, tests badge 296.
-- Not done: nothing ran on a real Windows PC.
-
-## 2026-12-22 — cycle 1.3.4 (ship merged PR #5 and PR #6)
-
-All times UTC.
-
-- Start of cycle: found that the 1.3.3 docs push (`53f6a0e`, bootstrap tar of the local tree) had overwritten the files from `a2f98a6` (PR #5) and `06e52cb` (PR #6) on `main`, so `main` no longer had `state_extra` or `open_in_studio`. Restored the exact file contents from commit `06e52cb` without rewriting them: `src-tauri/src/db.rs`, `src-tauri/src/commands/windows.rs`, `src-tauri/src/lib.rs`, `src/app/App.tsx`, `src/clock-mode/ClockMode.tsx`, `src/services/desktop.ts`. Verified all six contain the PR changes before shipping.
-- Added verification, no production code changes: one Rust test `migration_from_1_3_3_database_keeps_marketplace_record_across_restart` in `src-tauri/src/db.rs` builds the full 1.3.3 schema (all v1 tables, `user_version = 1`), opens it, checks it migrates to version 2 with rows intact, saves a state with a marketplace install record, closes, reopens and loads it back. Added a "Run Rust tests" step (`cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture`) to `.github/workflows/release.yml`.
-- Version bumped to 1.3.4 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.4 section; `docs/WINDOWS.md` gained "Saved state and Edit in Studio", `open_in_studio` in the command list, `open-design` in the event list, and Windows checklist items 11 and 12.
-- Pushed code, tests, docs and screenshots through a temporary bootstrap workflow (commit `e96f5e2`, bootstrap removed in `fc48bd1`). Dispatched `release.yml` on `main` (run `51163032556`); completed with success. Log check: `Run Rust tests` succeeded — 3 tests passed, 0 failed:
-  - `db::tests::whole_state_keeps_marketplace_and_other_extras ... ok`
-  - `db::tests::migration_from_1_3_3_database_keeps_marketplace_record_across_restart ... ok`
-  - `db::tests::migration_adds_state_extra_to_an_existing_v1_database ... ok`
-- Release `v1.3.4` at commit `fc48bd1`, marked latest, not draft, not pre-release; assets installer 2,752,876 bytes, MSI 3,592,192 bytes, both `.sig`, `latest.json`. Verified: `releases/latest` → `v1.3.4`; `latest.json` reports version 1.3.4; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200.
-- Browser checks on the local production build (Chromium, `vite preview`): Library → Present → Edit in Studio: fullscreen true in clock, after click fullscreen false, clock closed, active nav "Design Studio", Studio design name field "Minimal", not Library. Studio → Go fullscreen → Edit in Studio: same result, Studio with "Minimal", not Library. Screenshots `docs/screenshots/rel134-edit-from-library.jpg`, `docs/screenshots/rel134-edit-from-studio.jpg`.
-- Landing site: temporary workflow pushed `gh-pages` commit `96149dc` with "New in 1.3.4" section (two cards: installs and parts survive restarts; Edit in Studio opens that design), nav link and version 1.3.4 in hero, feature and download copy; live page checked; temporary workflow removed (`75ad3b8`).
-- README and engineering records updated. Checks: `tsc --noEmit` pass; 28 files / 290 tests pass; `npm run build` pass; Rust tests 3 passed in Release CI; validator 53 valid; self-test pass; repo-wide host-name scan clean; README website badge kept, tests badge 290.
-- Not done: nothing was run on a real Windows PC.
-
 ## 2026-12-22 — cycle 1.3.3 (owner decisions + release)
 
 All times UTC.
