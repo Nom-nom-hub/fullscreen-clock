@@ -55,6 +55,24 @@ export function App() {
   const lastInputRef = useRef(Date.now());
   const restoredWindows = useRef(false);
   const openDesignRef = useRef<(id: string) => void>(() => undefined);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('fsc.sidebar.collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed((c) => {
+      const next = !c;
+      try {
+        localStorage.setItem('fsc.sidebar.collapsed', next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   /* ---------------- Boot ---------------- */
   useEffect(() => {
@@ -465,14 +483,26 @@ export function App() {
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <div className="app">
+      <div className={`app ${sidebarCollapsed ? 'is-nav-collapsed' : ''}`}>
       <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark"><Icon name="clock" size={20} /></div>
-          <div className="brand-text">
-            <span className="brand-name">Fullscreen Clock</span>
-            <span className="brand-sub">Clock design studio</span>
+        <div className="sidebar-head">
+          <div className="brand">
+            <div className="brand-mark"><Icon name="clock" size={20} /></div>
+            <div className="brand-text">
+              <span className="brand-name">Fullscreen Clock</span>
+              <span className="brand-sub">Clock design studio</span>
+            </div>
           </div>
+          <button
+            type="button"
+            className="nav-collapse"
+            onClick={toggleSidebar}
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}
+            title={sidebarCollapsed ? 'Expand menu' : 'Collapse menu'}
+          >
+            <Icon name="chevronRight" size={16} />
+          </button>
         </div>
         <nav className="nav" aria-label="Main">
           <div className="nav-label">Workspace</div>
@@ -499,10 +529,10 @@ export function App() {
             <span>Local-first · saved on this device</span>
           </div>
           <div className="theme-switch" role="group" aria-label="App theme">
-            <button type="button" className={app.settings.theme === 'dark' ? 'is-active' : ''} onClick={() => appStore.updateSettings({ theme: 'dark' })} aria-pressed={app.settings.theme === 'dark'}>
+            <button type="button" title="Dark" className={app.settings.theme === 'dark' ? 'is-active' : ''} onClick={() => appStore.updateSettings({ theme: 'dark' })} aria-pressed={app.settings.theme === 'dark'}>
               <Icon name="moon" size={14} /> <span>Dark</span>
             </button>
-            <button type="button" className={app.settings.theme === 'light' ? 'is-active' : ''} onClick={() => appStore.updateSettings({ theme: 'light' })} aria-pressed={app.settings.theme === 'light'}>
+            <button type="button" title="Light" className={app.settings.theme === 'light' ? 'is-active' : ''} onClick={() => appStore.updateSettings({ theme: 'light' })} aria-pressed={app.settings.theme === 'light'}>
               <Icon name="sun" size={14} /> <span>Light</span>
             </button>
           </div>
