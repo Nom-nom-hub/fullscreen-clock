@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "Fullscreen Clock Official Marketplace",
   "description": "Designs, widgets, components and shader plugins for Fullscreen Clock. Every item is validated by GitHub Actions before it appears here.",
-  "generatedAt": "2026-12-22T18:54:33.666Z",
+  "generatedAt": "2026-12-22T21:29:50.020Z",
   "items": [
     {
       "id": "aurora-grid",
@@ -90,7 +90,7 @@
       "name": "Analog Classic Fern",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Analog Classic in a fern palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "description": "Analog Classic in a fern palette. G-tinted enamel dial with Roman numerals, a matching bezel and a sweeping second hand on a dark desk.",
       "tags": [
         "analog-classic",
         "theme",
@@ -106,7 +106,7 @@
       "name": "Analog Classic Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Analog Classic in an indigo palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "description": "Analog Classic in a indigo palette. V-tinted enamel dial with Roman numerals, a matching bezel and a sweeping second hand on a dark desk.",
       "tags": [
         "analog-classic",
         "theme",
@@ -122,7 +122,7 @@
       "name": "Analog Classic Lagoon",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Analog Classic in a lagoon palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "description": "Analog Classic in a lagoon palette. C-tinted enamel dial with Roman numerals, a matching bezel and a sweeping second hand on a dark desk.",
       "tags": [
         "analog-classic",
         "theme",
@@ -138,7 +138,7 @@
       "name": "Analog Classic Rose",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Analog Classic in a rose palette. Cream enamel dial with Roman numerals, brass bezel and a sweeping red second hand on walnut.",
+      "description": "Analog Classic in a rose palette. P-tinted enamel dial with Roman numerals, a matching bezel and a sweeping second hand on a dark desk.",
       "tags": [
         "analog-classic",
         "theme",
@@ -154,7 +154,7 @@
       "name": "Flip Studio Fern",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Flip Studio in a fern palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "description": "Flip Studio in a fern palette. Dark studio with large split-flap cards, green accents and full time labels.",
       "tags": [
         "flip-studio",
         "theme",
@@ -170,7 +170,7 @@
       "name": "Flip Studio Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Flip Studio in an indigo palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "description": "Flip Studio in a indigo palette. Dark studio with large split-flap cards, violet accents and full time labels.",
       "tags": [
         "flip-studio",
         "theme",
@@ -186,7 +186,7 @@
       "name": "Flip Studio Lagoon",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Flip Studio in a lagoon palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "description": "Flip Studio in a lagoon palette. Dark studio with large split-flap cards, cyan accents and full time labels.",
       "tags": [
         "flip-studio",
         "theme",
@@ -202,7 +202,7 @@
       "name": "Flip Studio Rose",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Flip Studio in a rose palette. Warm dark studio with large split-flap cards, brass accents and full time labels.",
+      "description": "Flip Studio in a rose palette. Dark studio with large split-flap cards, pink accents and full time labels.",
       "tags": [
         "flip-studio",
         "theme",
@@ -218,7 +218,7 @@
       "name": "Futuristic Fern",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Futuristic in a fern palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "description": "Futuristic in a fern palette. HUD telemetry over an animated grid: green mono time, twin progress rings and world clocks.",
       "tags": [
         "futuristic",
         "theme",
@@ -234,7 +234,7 @@
       "name": "Futuristic Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Futuristic in an indigo palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "description": "Futuristic in a indigo palette. HUD telemetry over an animated grid: violet mono time, twin progress rings and world clocks.",
       "tags": [
         "futuristic",
         "theme",
@@ -266,7 +266,7 @@
       "name": "Futuristic Rose",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Futuristic in a rose palette. HUD telemetry over an animated grid: cyan mono time, twin progress rings and world clocks.",
+      "description": "Futuristic in a rose palette. HUD telemetry over an animated grid: pink mono time, twin progress rings and world clocks.",
       "tags": [
         "futuristic",
         "theme",
@@ -282,7 +282,7 @@
       "name": "Luxury Fern",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Luxury in a fern palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "description": "Luxury in a fern palette. Near-black salon wall, green serif numerals and wide-tracked engraved labels.",
       "tags": [
         "luxury",
         "theme",
@@ -298,7 +298,7 @@
       "name": "Luxury Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Luxury in an indigo palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "description": "Luxury in a indigo palette. Near-black salon wall, violet serif numerals and wide-tracked engraved labels.",
       "tags": [
         "luxury",
         "theme",
@@ -314,7 +314,7 @@
       "name": "Luxury Lagoon",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Luxury in a lagoon palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "description": "Luxury in a lagoon palette. Near-black salon wall, cyan serif numerals and wide-tracked engraved labels.",
       "tags": [
         "luxury",
         "theme",
@@ -330,7 +330,7 @@
       "name": "Luxury Rose",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Luxury in a rose palette. Near-black salon wall, gold-gradient serif numerals and wide-tracked engraved labels.",
+      "description": "Luxury in a rose palette. Near-black salon wall, pink serif numerals and wide-tracked engraved labels.",
       "tags": [
         "luxury",
         "theme",
@@ -346,7 +346,7 @@
       "name": "Midnight Fern",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Midnight in a fern palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "description": "Midnight in a fern palette. Deep night sky, a thin luminous clock with a green second hand and an italic serif date.",
       "tags": [
         "midnight",
         "theme",
@@ -362,7 +362,7 @@
       "name": "Midnight Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Midnight in an indigo palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "description": "Midnight in a indigo palette. Deep night sky, a thin luminous clock with a violet second hand and an italic serif date.",
       "tags": [
         "midnight",
         "theme",
@@ -378,7 +378,7 @@
       "name": "Midnight Lagoon",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Midnight in a lagoon palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "description": "Midnight in a lagoon palette. Deep night sky, a thin luminous clock with a cyan second hand and an italic serif date.",
       "tags": [
         "midnight",
         "theme",
@@ -394,7 +394,7 @@
       "name": "Midnight Rose",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Midnight in a rose palette. Deep navy night sky, a thin luminous clock with an amber second hand and an italic serif date.",
+      "description": "Midnight in a rose palette. Deep night sky, a thin luminous clock with a pink second hand and an italic serif date.",
       "tags": [
         "midnight",
         "theme",
@@ -410,7 +410,7 @@
       "name": "Minimal Fern",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Minimal in a fern palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "description": "Minimal in a fern palette. Quiet charcoal, one oversized clock and a single green accent.",
       "tags": [
         "minimal",
         "theme",
@@ -426,7 +426,7 @@
       "name": "Minimal Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Minimal in an indigo palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "description": "Minimal in a indigo palette. Quiet charcoal, one oversized clock and a single violet accent.",
       "tags": [
         "minimal",
         "theme",
@@ -442,7 +442,7 @@
       "name": "Minimal Lagoon",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Minimal in a lagoon palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "description": "Minimal in a lagoon palette. Quiet charcoal, one oversized clock and a single cyan accent.",
       "tags": [
         "minimal",
         "theme",
@@ -458,7 +458,7 @@
       "name": "Minimal Rose",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Minimal in a rose palette. Quiet charcoal, one oversized clock and a single amber accent. The default first impression.",
+      "description": "Minimal in a rose palette. Quiet charcoal, one oversized clock and a single pink accent.",
       "tags": [
         "minimal",
         "theme",
@@ -730,7 +730,7 @@
       "name": "Terminal Fern",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Terminal in a fern palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "description": "Terminal in a fern palette. G monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
       "tags": [
         "terminal",
         "theme",
@@ -746,7 +746,7 @@
       "name": "Terminal Indigo",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Terminal in an indigo palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "description": "Terminal in a indigo palette. V monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
       "tags": [
         "terminal",
         "theme",
@@ -762,7 +762,7 @@
       "name": "Terminal Lagoon",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Terminal in a lagoon palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "description": "Terminal in a lagoon palette. C monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
       "tags": [
         "terminal",
         "theme",
@@ -778,7 +778,7 @@
       "name": "Terminal Rose",
       "version": "1.0.0",
       "author": "Fullscreen Clock Team",
-      "description": "Terminal in a rose palette. Phosphor-green monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
+      "description": "Terminal in a rose palette. P monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
       "tags": [
         "terminal",
         "theme",
