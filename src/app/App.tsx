@@ -57,11 +57,32 @@ export function App() {
   const openDesignRef = useRef<(id: string) => void>(() => undefined);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('fsc.sidebar.collapsed') === '1';
+      const saved = localStorage.getItem('fsc.sidebar.collapsed');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+      // Narrow windows start as an icon rail until the user presses Expand.
+      return typeof window !== 'undefined' && window.matchMedia('(max-width: 1080px)').matches;
     } catch {
       return false;
     }
   });
+  // Keep the sidebar preference in sync with other open windows/tabs.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'fsc.sidebar.collapsed' && e.key !== null) return;
+      let value = e.newValue;
+      if (e.key === null) {
+        try {
+          value = localStorage.getItem('fsc.sidebar.collapsed');
+        } catch {
+          value = null;
+        }
+      }
+      setSidebarCollapsed(value === '1' || (value !== '0' && window.matchMedia('(max-width: 1080px)').matches));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   const toggleSidebar = () => {
     setSidebarCollapsed((c) => {
       const next = !c;
@@ -506,20 +527,20 @@ export function App() {
         </div>
         <nav className="nav" aria-label="Main">
           <div className="nav-label">Workspace</div>
-          <button type="button" className={`nav-item ${env === 'library' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('library')} title="Design Library">
+          <button type="button" className={`nav-item ${env === 'library' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('library')} title="Design Library" aria-label="Design Library">
             <Icon name="library" size={17} /> <span>Library</span>
           </button>
-          <button type="button" className={`nav-item ${env === 'studio' && !clock ? 'is-active' : ''}`} onClick={() => (studioAvailable ? requestEnv('studio') : openDesignGuarded(appStore.state.settings.defaultDesignId ?? appStore.state.designs[0]?.id))} title="Design Studio">
+          <button type="button" className={`nav-item ${env === 'studio' && !clock ? 'is-active' : ''}`} onClick={() => (studioAvailable ? requestEnv('studio') : openDesignGuarded(appStore.state.settings.defaultDesignId ?? appStore.state.designs[0]?.id))} title="Design Studio" aria-label="Design Studio">
             <Icon name="studio" size={17} /> <span>Design Studio</span>
           </button>
-          <button type="button" className={`nav-item ${env === 'utilities' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('utilities')} title="Utilities">
+          <button type="button" className={`nav-item ${env === 'utilities' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('utilities')} title="Utilities" aria-label="Utilities">
             <Icon name="timer" size={17} /> <span>Utilities</span>
           </button>
-          <button type="button" className={`nav-item ${env === 'marketplace' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('marketplace')} title="Marketplace">
+          <button type="button" className={`nav-item ${env === 'marketplace' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('marketplace')} title="Marketplace" aria-label="Marketplace">
             <Icon name="grid" size={17} /> <span>Marketplace</span>
           </button>
           <div className="nav-label" style={{ marginTop: '0.6rem' }}>App</div>
-          <button type="button" className={`nav-item ${env === 'settings' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('settings')} title="Settings">
+          <button type="button" className={`nav-item ${env === 'settings' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('settings')} title="Settings" aria-label="Settings">
             <Icon name="settings" size={17} /> <span>Settings</span>
           </button>
         </nav>

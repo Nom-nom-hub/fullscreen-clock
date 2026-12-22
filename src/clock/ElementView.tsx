@@ -23,9 +23,11 @@ interface Props {
   scale?: number;
   /** Component nesting depth (0 = stage level). */
   depth?: number;
+  /** False while the stage is paused offscreen or during Library scrolling. */
+  playing?: boolean;
 }
 
-function renderElement(el: DesignElement, settings: Settings, depth: number): ReactNode {
+function renderElement(el: DesignElement, settings: Settings, depth: number, playing: boolean): ReactNode {
   switch (el.type) {
     case 'digital-clock': return <DigitalClock el={el} settings={settings} />;
     case 'analog-clock': return <AnalogClock el={el} settings={settings} />;
@@ -47,21 +49,21 @@ function renderElement(el: DesignElement, settings: Settings, depth: number): Re
     case 'shape': return <ShapeView el={el} />;
     case 'svg': return <SvgView el={el} />;
     case 'widget': return <WidgetView el={el} settings={settings} />;
-    case 'audio-viz': return <AudioVizView el={el} />;
+    case 'audio-viz': return <AudioVizView el={el} playing={playing} />;
     case 'component':
       return (
         <ComponentView
           el={el}
           settings={settings}
           depth={depth}
-          renderChild={(child, childSettings, childDepth) => renderNode(child, childSettings, 1, childDepth)}
+          renderChild={(child, childSettings, childDepth) => renderNode(child, childSettings, 1, childDepth, playing)}
         />
       );
     default: return null;
   }
 }
 
-function renderNode(el: DesignElement, settings: Settings, scale: number, depth: number): ReactNode {
+function renderNode(el: DesignElement, settings: Settings, scale: number, depth: number, playing = true): ReactNode {
   const fx = el.style.effects?.preset ?? 'none';
   return (
     <div
@@ -75,13 +77,13 @@ function renderNode(el: DesignElement, settings: Settings, scale: number, depth:
       style={{ ...wrapperStyle(el, scale), ...(fx !== 'none' ? ({ '--fx-i': String(el.style.effects?.intensity ?? 0.6) } as Record<string, string>) : null) }}
     >
       <div className="fsc-content" style={contentStyle(el)}>
-        {renderElement(el, settings, depth)}
+        {renderElement(el, settings, depth, playing)}
       </div>
     </div>
   );
 }
 
 /** One element on the stage. The same component is used by the editor and by Clock Mode. */
-export const ElementView = memo(function ElementView({ el, settings, scale = 1, depth = 0 }: Props) {
-  return <>{renderNode(el, settings, scale, depth)}</>;
+export const ElementView = memo(function ElementView({ el, settings, scale = 1, depth = 0, playing = true }: Props) {
+  return <>{renderNode(el, settings, scale, depth, playing)}</>;
 });

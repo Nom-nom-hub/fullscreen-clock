@@ -356,7 +356,8 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
               onChange={(v) => {
                 const type = v as DesignElement['animation']['type'];
                 const looping = type === 'rotate' || type === 'pulse' || type === 'float' || type === 'breathe';
-                setRoot({ animation: { ...el.animation, type, loop: looping ? true : el.animation.loop } }, 'anim-type');
+                // Loop only by default for the four looping types; entrance animations play once.
+                setRoot({ animation: { ...el.animation, type, loop: looping } }, 'anim-type');
               }}
               options={[
                 { value: 'none', label: 'None' },

@@ -80,7 +80,7 @@ export const Stage = memo(function Stage({ design, settings, playing = true, pla
         if (!el.visible && !children) return null;
         const scaleRef = { value: 1 };
         const adjusted = overrides ? applyTimeline(el, overrides[el.id], scaleRef) : el;
-        return <ElementView key={`${playKey}:${el.id}`} el={adjusted} settings={settings} scale={scaleRef.value} />;
+        return <ElementView key={`${playKey}:${el.id}`} el={adjusted} settings={settings} scale={scaleRef.value} playing={playing} />;
       })}
       {children}
     </div>

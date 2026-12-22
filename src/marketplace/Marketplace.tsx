@@ -32,20 +32,17 @@ function MarketplacePreview({ sourceId, source, item, settings }: { sourceId: st
       return;
     }
     const io = new IntersectionObserver(
-      (rows) => {
-        if (rows.some((r) => r.isIntersecting)) {
-          setInView(true);
-          io.disconnect();
-        }
-      },
+      (rows) => setInView(rows.some((r) => r.isIntersecting)),
       { rootMargin: '240px 0px' }
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
+  // Re-request when a sync clears the cache or after a failed preview is cleared for retry.
+  const entryStatus = entry?.status;
   useEffect(() => {
     if (inView) requestPreview(sourceId, source, item);
-  }, [inView, sourceId, source.url, item.id]);
+  }, [inView, sourceId, source.url, item.id, entryStatus]);
 
   const pkg = entry?.status === 'ready' ? entry.pkg : null;
   const previewDesign = pkg ? (pkg.kind === 'design' ? pkg.design : pkg.designs?.[0]) : null;
@@ -58,7 +55,14 @@ function MarketplacePreview({ sourceId, source, item, settings }: { sourceId: st
   }
 
   let body: ReactNode;
-  if (!inView || !entry || entry.status === 'loading') {
+  if (pkg && previewDesign) {
+    // Keep the loaded preview mounted but pause it when the card scrolls away.
+    body = (
+      <div className="mkt-preview-stage">
+        <StageSurface design={previewDesign} settings={settings} playing={inView} />
+      </div>
+    );
+  } else if (!inView || !entry || entry.status === 'loading') {
     body = (
       <div className="mkt-preview-placeholder" aria-hidden="true">
         <span className="mkt-preview-shimmer" />
@@ -70,12 +74,6 @@ function MarketplacePreview({ sourceId, source, item, settings }: { sourceId: st
       <div className="mkt-preview-placeholder is-error">
         <Icon name="warning" size={18} />
         <span>Preview unavailable</span>
-      </div>
-    );
-  } else if (previewDesign) {
-    body = (
-      <div className="mkt-preview-stage">
-        <StageSurface design={previewDesign} settings={settings} playing={inView} />
       </div>
     );
   } else if (pkg && pkg.kind === 'plugin') {

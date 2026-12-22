@@ -41,7 +41,7 @@ function readVar(hex: string, alpha: number): string {
 }
 
 /** Audio-reactive visualization. "Mic" uses the real microphone; "Demo" shows a synthetic signal. */
-export const AudioVizView = memo(function AudioVizView({ el }: { el: DesignElement }) {
+export const AudioVizView = memo(function AudioVizView({ el, playing = true }: { el: DesignElement; playing?: boolean }) {
   const rawCfg = (el.config ?? {}) as Record<string, unknown>;
   const cfg: Cfg = {
     mode: rawCfg.mode === 'wave' || rawCfg.mode === 'ring' || rawCfg.mode === 'pulse' ? rawCfg.mode : 'bars',
@@ -79,13 +79,14 @@ export const AudioVizView = memo(function AudioVizView({ el }: { el: DesignEleme
     if (microphoneActive()) setMicOn(true);
   }, [cfg.source]);
 
-  // Draw loop.
+  // Draw loop. Paused offscreen or while covering the Library with the scroll handler.
+  const elapsedRef = useRef(0);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let raf = 0;
     let lastSize = '';
-    let t0 = performance.now();
+    const t0 = performance.now() - elapsedRef.current * 1000;
 
     const draw = (now: number) => {
       const c = cfgRef.current;
@@ -210,11 +211,11 @@ export const AudioVizView = memo(function AudioVizView({ el }: { el: DesignEleme
         ctx.arc(cx, cy, Math.max(2, minDim * (0.05 + level * 0.09)), 0, Math.PI * 2);
         ctx.fill();
       }
-      t0 = now - t * 1000;
+      elapsedRef.current = t;
     };
-    raf = requestAnimationFrame(draw);
+    if (playing) raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [cfg.source]);
+  }, [cfg.source, playing]);
 
   const requestMic = async () => {
     setBusy(true);

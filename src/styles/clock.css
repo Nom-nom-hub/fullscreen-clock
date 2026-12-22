@@ -246,16 +246,16 @@
 .fsc-el[data-anim="breathe"] { animation: fsc-breathe var(--anim-dur) var(--anim-ease) var(--anim-delay) both; }
 
 .fsc-el[data-loop="true"] { animation-iteration-count: infinite; animation-direction: normal; }
-/* These four are meant to keep moving: pulse, float, breathe and rotate loop forever. */
-.fsc-el[data-anim="rotate"],
-.fsc-el[data-anim="pulse"],
-.fsc-el[data-anim="float"],
-.fsc-el[data-anim="breathe"] { animation-iteration-count: infinite; animation-direction: normal; }
+/* Rotate, pulse, float and breathe choose Loop forever by default, but the Loop toggle can turn it off. */
 .fsc-el[data-loop="true"][data-anim="fade"],
 .fsc-el[data-loop="true"][data-anim="slide"],
 .fsc-el[data-loop="true"][data-anim="scale"] { animation-direction: alternate; }
 
 .fsc-stage[data-play="false"] .fsc-el { animation-play-state: paused; }
+.fsc-stage[data-play="false"] .fsc-bg-layer,
+.fsc-stage[data-play="false"] .fsc-bg-layer::before,
+.fsc-stage[data-play="false"] .fsc-bg-layer::after,
+.fsc-stage[data-play="false"] .fsc-bg-layer .blob { animation-play-state: paused !important; }
 
 /* ---------- Digital clock ---------- */
 .fsc-digital {
@@ -698,7 +698,7 @@
 }
 
 /* ---------- Reduced motion ---------- */
-[data-reduced-motion="true"] .fsc-el,
+/* Element animations stay on: they are the clock content, and loops must keep moving. */
 [data-reduced-motion="true"] .fsc-bg-layer,
 [data-reduced-motion="true"] .fsc-bg-aurora .blob,
 [data-reduced-motion="true"] .fsc-bg-mesh .blob,

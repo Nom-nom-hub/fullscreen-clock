@@ -3,40 +3,64 @@
  * shapes, widget tints, gradients) by the hue change of the chosen accent, so the whole design
  * follows the accent while the canvas background and layout stay untouched.
  */
-import type { Design } from '../schema/types';
-import { hslToRgb, parseColor, rgbToHsl } from '../clock/palette';
+import type { Design, DesignElement } from '../schema/types';
+import { hslToRgb, parseColor, rgbToHsl, type RGBA } from '../clock/palette';
+
+const HSL_RE = /^hsla?\(\s*([+-]?(?:\d+\.?\d*|\.\d+))(?:deg)?\s*[,\s]\s*([\d.]+)%\s*[,\s]\s*([\d.]+)%(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i;
+
+/** Parse every colour format the design validator accepts (hex, rgb/rgba, hsl/hsla). */
+function parseAccentColor(input: string): RGBA | null {
+  const rgb = parseColor(input);
+  if (rgb) return rgb;
+  const m = HSL_RE.exec(input.trim());
+  if (!m) return null;
+  const h = ((parseFloat(m[1]) % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(100, parseFloat(m[2]))) / 100;
+  const l = Math.max(0, Math.min(100, parseFloat(m[3]))) / 100;
+  let a = 1;
+  if (m[4] !== undefined) a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+  a = Math.max(0, Math.min(1, Number.isFinite(a) ? a : 1));
+  const [r, g, b] = hslToRgb(h, s, l);
+  return { r, g, b, a };
+}
 
 function hueOf(color: string): number | null {
-  const c = parseColor(color);
+  const c = parseAccentColor(color);
   if (!c) return null;
   return rgbToHsl(c.r, c.g, c.b)[0];
 }
 
 function toCss(r: number, g: number, b: number, a: number): string {
   if (a >= 0.999) {
-    return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`;
+    return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
   }
-  return `rgba(${r}, ${g}, ${b}, ${Number(a.toFixed(3))})`;
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${Number(a.toFixed(3))})`;
 }
 
 function shiftColor(color: string, delta: number): string {
-  const c = parseColor(color);
+  const c = parseAccentColor(color);
   if (!c) return color;
   const [h, s, l] = rgbToHsl(c.r, c.g, c.b);
-  if (s < 0.2 || l < 0.04 || l > 0.96) return color;
+  // Only pure greys (zero saturation) count as neutral. Muted tints keep their own hue shift.
+  if (s < 0.01) return color;
   const [r, g, b] = hslToRgb((h + delta + 360) % 360, s, l);
   return toCss(r, g, b, c.a);
 }
 
-function shiftValue(value: unknown, delta: number): unknown {
+/** Only rewrite colour-valued properties, never user-authored text or names that look like colours. */
+function isColorKey(key: string): boolean {
+  return /colou?r\d*$/i.test(key) || key === 'fill' || key === 'stroke';
+}
+
+function shiftValue(value: unknown, delta: number, key?: string): unknown {
   if (typeof value === 'string') {
-    return parseColor(value) ? shiftColor(value, delta) : value;
+    return key && isColorKey(key) ? shiftColor(value, delta) : value;
   }
-  if (Array.isArray(value)) return value.map((v) => shiftValue(v, delta));
+  if (Array.isArray(value)) return value.map((v) => shiftValue(v, delta, key));
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = shiftValue(v, delta);
+      out[k] = shiftValue(v, delta, k);
     }
     return out;
   }
@@ -56,9 +80,15 @@ export function applyAccentChange(design: Design, fromAccent: string, toAccent: 
   if (Math.abs(delta) < 0.01) {
     return { ...design, theme: { accent: toAccent } };
   }
+  const variants = design.variants?.map((v) => ({
+    ...v,
+    elements: v.elements.map((el) => shiftValue(el, delta) as DesignElement),
+    ...(v.accent ? { accent: shiftColor(v.accent, delta) } : {}),
+  }));
   return {
     ...design,
-    elements: design.elements.map((el) => shiftValue(el, delta) as Design['elements'][number]),
+    elements: design.elements.map((el) => shiftValue(el, delta) as DesignElement),
+    ...(variants ? { variants } : {}),
     theme: { accent: toAccent },
   };
 }

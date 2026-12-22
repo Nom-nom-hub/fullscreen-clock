@@ -32,7 +32,10 @@ export function dedupeDesigns(
 
   const groups = new Map<string, Design[]>();
   for (const d of designs) {
-    const key = `${baseNameKey(d.name)}|${designFingerprint(d)}`;
+    // Only merge copies with the same ownership: user designs and built-ins must never be
+    // dropped or merged into a marketplace copy that uninstall can remove.
+    const owner = d.origin === 'user' ? 'user' : d.origin === 'builtin' ? 'builtin' : 'imported';
+    const key = `${owner}|${baseNameKey(d.name)}|${designFingerprint(d)}`;
     const list = groups.get(key);
     if (list) list.push(d);
     else groups.set(key, [d]);
@@ -93,16 +96,18 @@ export function applyDesignRemap(
 
   const assignments: Record<string, string> = {};
   for (const [k, v] of Object.entries(refs.settings.monitors.assignments ?? {})) assignments[k] = mapId(v);
+  const savedWindows = (refs.settings.windows?.saved ?? []).map((w) => ({ ...w, designId: mapId(w.designId) }));
   const settings: Settings = {
     ...refs.settings,
     defaultDesignId: refs.settings.defaultDesignId ? mapId(refs.settings.defaultDesignId) : refs.settings.defaultDesignId,
     monitors: { ...refs.settings.monitors, assignments },
+    windows: { ...refs.settings.windows, saved: savedWindows },
   };
   return {
     settings,
     favorites: unique(refs.favorites),
     collections: refs.collections.map((c) => ({ ...c, designIds: unique(c.designIds ?? []) })),
-    history: refs.history,
+    history: refs.history.map((v) => ({ ...v, designId: mapId(v.designId), design: { ...v.design, id: mapId(v.design.id) } })),
     installed: refs.installed?.map((it) => ({ ...it, designIds: unique(it.designIds ?? []) })),
   };
 }

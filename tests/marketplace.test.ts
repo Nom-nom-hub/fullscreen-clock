@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppStore } from '../src/store/appStore';
 import { validateDesign } from '../src/schema/validate';
 import { BUILTIN_PRESETS } from '../src/presets';
+import { applyDesignRemap, dedupeDesigns } from '../src/services/dedupe';
+import { PREVIEW_RETRY_MS, clearPreviews, getPreview, requestPreview, sanitizePreviewDesign, sanitizePreviewPackage } from '../src/marketplace/previews';
+import type { MarketplaceCatalogItem, MarketplaceSource } from '../src/schema/types';
 import {
   OFFICIAL_CATALOG_URL,
   emptyMarketplaceData,
@@ -446,12 +449,150 @@ describe('duplicate designs are cleaned up', () => {
     expect(s2.isMarketplaceItemInstalled('official', 'aurora-bokeh')).toBe(true);
   });
 
-  it('leaves deliberately different designs with the same base name alone', async () => {
-    const { dedupeDesigns } = await import('../src/services/dedupe');
+  it('leaves deliberately different designs with the same base name alone', () => {
     const p = clone(BUILTIN_PRESETS.find((d) => d.origin === 'builtin')!);
     const one = { ...p, id: 'u1', name: 'My Clock', origin: 'user' as const };
     const two = { ...p, id: 'u2', name: 'My Clock 2', origin: 'user' as const, theme: { accent: '#123456' } };
     const res = dedupeDesigns([one, two], []);
     expect(res.designs.map((d) => d.id)).toEqual(['u1', 'u2']);
+  });
+
+  it('never merges a user copy or built-in with an identical imported copy', () => {
+    const p = clone(BUILTIN_PRESETS.find((d) => d.origin === 'builtin')!);
+    const imported = { ...p, id: 'i1', name: 'Aurora', origin: 'imported' as const };
+    const user = { ...p, id: 'u1', name: 'Aurora', origin: 'user' as const };
+    const builtin = { ...p, id: 'b1', name: 'Aurora', origin: 'builtin' as const };
+    const res = dedupeDesigns([imported, user, builtin], []);
+    expect(res.designs.map((d) => d.id)).toEqual(['i1', 'u1', 'b1']);
+    expect(res.remap.size).toBe(0);
+  });
+
+  it('remaps history snapshots and saved clock windows as well as the default design', async () => {
+    const s = new AppStore();
+    await s.init();
+    const base = clone(BUILTIN_PRESETS.find((d) => d.origin === 'builtin')!);
+    const remap = new Map([['old-id', 'new-id']]);
+    const settings = {
+      ...s.state.settings,
+      defaultDesignId: 'old-id',
+      monitors: { ...s.state.settings.monitors, assignments: { '0': 'old-id' } },
+      windows: { saved: [{ id: 'w1', designId: 'old-id' } as never], restoreOnLaunch: false },
+    };
+    const res = applyDesignRemap(remap, {
+      settings,
+      favorites: ['old-id'],
+      collections: [{ id: 'c1', designIds: ['old-id'] }],
+      history: [{ id: 'h1', designId: 'old-id', savedAt: '', label: 'Before', reason: 'manual', design: { ...base, id: 'old-id' } }],
+      installed: [],
+    });
+    expect(res.settings.defaultDesignId).toBe('new-id');
+    expect(res.settings.monitors.assignments['0']).toBe('new-id');
+    expect(res.settings.windows.saved[0].designId).toBe('new-id');
+    expect(res.history[0].designId).toBe('new-id');
+    expect(res.history[0].design.id).toBe('new-id');
+  });
+});
+
+describe('marketplace preview safety and retries', () => {
+  const source: MarketplaceSource = { id: 'official', name: 'Official', url: OFFICIAL_CATALOG_URL, official: true, addedAt: '' };
+  const item: MarketplaceCatalogItem = { id: 'aurora-bokeh', kind: 'design', name: 'Aurora Bokeh', version: '1.0.0', author: 'fsc', description: '', tags: [], license: 'MIT', path: 'submissions/designs/aurora-bokeh.json', updatedAt: '' };
+
+  afterEach(() => {
+    clearPreviews();
+    vi.useRealTimers();
+  });
+
+  it('validates preview designs and blocks remote image and video sources', () => {
+    const raw = sampleDesign('design-preview', 'Preview');
+    const canvas = raw.canvas as { background: Record<string, unknown> };
+    raw.canvas = {
+      ...(raw.canvas as object),
+      background: {
+        ...canvas.background,
+        type: 'image',
+        color: '#000000',
+        image: { src: 'https://evil.example/tracker.png', fit: 'cover', position: 'center', blur: 0, brightness: 1, contrast: 1, saturation: 1, opacity: 1 },
+      },
+    };
+    const clean = sanitizePreviewDesign(raw)!;
+    expect(clean.canvas.background.type).toBe('image');
+    if (clean.canvas.background.type === 'image') expect(clean.canvas.background.image.src).toBe('');
+    expect(sanitizePreviewDesign(null)).toBeNull();
+
+    const plugin = {
+      kind: 'plugin', id: 'plugin-preview', name: 'Plugin', version: '1.0.0', author: 'fsc', description: '', license: 'MIT',
+      designs: [null, 42, raw], components: [], shaders: [],
+    } as unknown as Parameters<typeof sanitizePreviewPackage>[0];
+    const cleaned = sanitizePreviewPackage(plugin)!;
+    expect(cleaned.kind).toBe('plugin');
+    if (cleaned.kind === 'plugin') {
+      expect(cleaned.designs).toHaveLength(1);
+      expect(cleaned.designs![0].canvas.background.type).toBe('image');
+    }
+  });
+
+  it('ignores a stale response after clearPreviews and retries a transient failure', async () => {
+    vi.useFakeTimers();
+    let resolvePending: ((r: Response) => void) | null = null;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { resolvePending = resolve; })));
+    clearPreviews();
+    requestPreview('official', source, item);
+    expect(getPreview('official', item.id)?.status).toBe('loading');
+    clearPreviews();
+    expect(getPreview('official', item.id)).toBeUndefined();
+    resolvePending!({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify(PACKAGES[`${BASE}submissions/designs/aurora-bokeh.json`]),
+    } as Response);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getPreview('official', item.id)).toBeUndefined();
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, text: async () => 'error' }) as Response));
+    requestPreview('official', source, item);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getPreview('official', item.id)?.status).toBe('error');
+    await vi.advanceTimersByTimeAsync(PREVIEW_RETRY_MS);
+    expect(getPreview('official', item.id)).toBeUndefined();
+  });
+});
+
+describe('shared marketplace designs stay installed', () => {
+  it('uninstall keeps a design another install record still uses and adoption never renames a built-in', async () => {
+    const pkg = PACKAGES[`${BASE}submissions/designs/aurora-bokeh.json`] as Record<string, unknown>;
+    const catalog = {
+      ...CATALOG,
+      items: [
+        { ...CATALOG.items[0], id: 'shared-a', name: 'Shared A', path: 'submissions/designs/a.json' },
+        { ...CATALOG.items[0], id: 'shared-b', name: 'Shared B', path: 'submissions/designs/b.json' },
+      ],
+    };
+    mockFetch({
+      [OFFICIAL_CATALOG_URL]: catalog,
+      [`${BASE}submissions/designs/a.json`]: { ...pkg, id: 'shared-a', name: 'Shared A' },
+      [`${BASE}submissions/designs/b.json`]: { ...pkg, id: 'shared-b', name: 'Shared B' },
+    });
+    const s = new AppStore();
+    await s.init();
+    await s.syncMarketplace(true);
+    // A built-in with the same content and base name must stay built-in and keep its name.
+    const builtin = { ...(sampleDesign('builtin-dup', 'Aurora Bokeh 2') as object), origin: 'builtin' as const };
+    s.state.designs = [builtin as (typeof s.state.designs)[number], ...s.state.designs];
+    expect((await s.installMarketplaceItem('official', 'shared-a')).ok).toBe(true);
+    expect((await s.installMarketplaceItem('official', 'shared-b')).ok).toBe(true);
+    const installed = s.state.marketplace.installed;
+    expect(installed).toHaveLength(2);
+    expect(installed[0].designIds).toEqual(installed[1].designIds);
+    const designId = installed[0].designIds[0];
+    expect(designId).not.toBe('builtin-dup');
+    const keptBuiltin = s.state.designs.find((d) => d.id === 'builtin-dup')!;
+    expect(keptBuiltin.name).toBe('Aurora Bokeh 2');
+    expect(keptBuiltin.origin).toBe('builtin');
+
+    expect(s.uninstallMarketplaceItem(installed[0].installId)).toBe(true);
+    expect(s.state.designs.some((d) => d.id === designId)).toBe(true);
+    expect(s.uninstallMarketplaceItem(installed[1].installId)).toBe(true);
+    expect(s.state.designs.some((d) => d.id === designId)).toBe(false);
+    expect(s.state.designs.some((d) => d.id === 'builtin-dup')).toBe(true);
   });
 });

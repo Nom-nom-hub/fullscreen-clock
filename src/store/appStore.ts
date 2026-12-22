@@ -20,6 +20,7 @@ import { sanitizeComponent, validateDesign } from '../schema/validate';
 import { activeAdapter, type PersistedState } from '../storage/state';
 import { BUILTIN_PRESETS } from '../presets';
 import { applyDesignRemap, baseNameKey, dedupeDesigns, designFingerprint } from '../services/dedupe';
+import { clearPreviews } from '../marketplace/previews';
 import { toast } from '../services/notify';
 import { isPersistedStateShaped, shouldAutoBackup } from '../services/backups';
 import {
@@ -262,12 +263,13 @@ export class AppStore {
     let settings = this.buildSettings(loaded.settings);
     let favorites = (Array.isArray(loaded.favorites) ? loaded.favorites : []).filter((id) => typeof id === 'string');
     let collections = (Array.isArray(loaded.collections) ? loaded.collections : []).filter((c) => c && typeof c.id === 'string' && Array.isArray(c.designIds));
-    const history = sanitiseHistory(loaded.history);
+    let history = sanitiseHistory(loaded.history);
     if (deduped.remap.size > 0) {
       const remapped = applyDesignRemap(deduped.remap, { settings, favorites, collections, history, installed: marketplace.installed });
       settings = remapped.settings;
       favorites = remapped.favorites;
       collections = remapped.collections as typeof collections;
+      history = remapped.history;
       marketplace.installed = remapped.installed ?? marketplace.installed;
     }
     const ids = new Set([...builtins, ...userDesigns].map((d) => d.id));
@@ -805,6 +807,8 @@ export class AppStore {
     if (updated > 0 || errors.length > 0) {
       this.set({ marketplace: { ...this.state.marketplace, catalogs } }, true, false);
     }
+    // A refreshed catalog can change packages while item ids stay the same.
+    if (updated > 0) clearPreviews();
     if (errors.length > 0 && updated === 0 && sources.length > 0) {
       const hasCache = sources.some((s) => !!this.state.marketplace.catalogs[s.id]);
       toast({
@@ -892,7 +896,9 @@ export class AppStore {
     let shaders = this.state.marketplace.shaders;
     let installed = this.state.marketplace.installed;
     if (prev) {
-      const dIds = new Set(prev.designIds);
+      // Keep any design that another install record still points at.
+      const otherIds = new Set(installed.filter((it) => it.installId !== prev.installId).flatMap((it) => it.designIds ?? []));
+      const dIds = new Set(prev.designIds.filter((id) => !otherIds.has(id)));
       const cIds = new Set(prev.componentIds);
       const sIds = new Set(prev.shaderIds);
       designs = designs.filter((d) => !(dIds.has(d.id) && d.origin === 'imported'));
@@ -911,9 +917,16 @@ export class AppStore {
       // lost its installed record): adopt it instead of adding "Name 2".
       const fingerprint = designFingerprint(d);
       const baseKey = baseNameKey(d.name || 'Marketplace Design');
-      const existing = designs.find((x) => baseNameKey(x.name) === baseKey && designFingerprint(x) === fingerprint);
+      const pool = [...designs, ...newDesigns];
+      // Only adopt another marketplace copy. Built-ins and user designs stay untouched.
+      const existing = pool.find((x) => x.origin === 'imported' && baseNameKey(x.name) === baseKey && designFingerprint(x) === fingerprint);
       if (existing) {
-        if (existing.name !== d.name) designs = designs.map((x) => (x.id === existing.id ? { ...x, name: d.name } : x));
+        if (existing.name !== d.name) {
+          const target = uniqueName(d.name, pool, existing.id);
+          const staged = newDesigns.findIndex((x) => x.id === existing.id);
+          if (staged >= 0) newDesigns[staged] = { ...newDesigns[staged], name: target };
+          else designs = designs.map((x) => (x.id === existing.id ? { ...x, name: target } : x));
+        }
         return existing.id;
       }
       if (usedIds.has(d.id)) d.id = newId('design');
@@ -992,7 +1005,9 @@ export class AppStore {
     const dIds = new Set(rec.designIds);
     const cIds = new Set(rec.componentIds);
     const sIds = new Set(rec.shaderIds);
-    const removedDesignIds = new Set(this.state.designs.filter((d) => dIds.has(d.id) && d.origin === 'imported').map((d) => d.id));
+    // A shared design (also used by another installed item) stays in the library.
+    const shared = new Set(m.installed.filter((it) => it.installId !== installId).flatMap((it) => it.designIds ?? []));
+    const removedDesignIds = new Set(this.state.designs.filter((d) => dIds.has(d.id) && !shared.has(d.id) && d.origin === 'imported').map((d) => d.id));
     const assignments = { ...this.state.settings.monitors.assignments };
     for (const k of Object.keys(assignments)) if (removedDesignIds.has(assignments[k])) delete assignments[k];
     this.set({
