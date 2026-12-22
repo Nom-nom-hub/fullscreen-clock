@@ -4,7 +4,7 @@
   "name": "Midnight Lagoon",
   "version": "1.0.0",
   "author": "Fullscreen Clock Team",
-  "description": "Midnight in a lagoon palette. Deep night sky, a thin luminous clock with a cyan second hand and an italic serif date.",
+  "description": "Midnight in a lagoon palette. Deep navy night sky, a thin luminous clock with a cyan second hand and an italic serif date.",
   "license": "MIT",
   "tags": [
     "midnight",
@@ -16,7 +16,7 @@
     "version": 1,
     "id": "fc-midnight-lagoon",
     "name": "Midnight Lagoon",
-    "description": "Midnight in a lagoon palette. Deep night sky, a thin luminous clock with a cyan second hand and an italic serif date.",
+    "description": "Deep navy night sky, a thin luminous clock with a cyan second hand and an italic serif date.",
     "family": "Midnight",
     "origin": "imported",
     "createdAt": "2026-12-22T18:45:00.000Z",
@@ -26,21 +26,21 @@
       "height": 1080,
       "background": {
         "type": "gradient",
-        "color": "#0b0e0f",
+        "color": "#0b0f0f",
         "gradient": {
           "type": "radial",
           "angle": 180,
           "stops": [
             {
-              "color": "#0d2a30",
+              "color": "#0d302f",
               "position": 0
             },
             {
-              "color": "#061518",
+              "color": "#061818",
               "position": 0.5
             },
             {
-              "color": "#010204",
+              "color": "#010304",
               "position": 1
             }
           ]
@@ -67,17 +67,17 @@
         "animated": {
           "kind": "aurora",
           "speed": 1,
-          "color1": "#1a5d6b",
-          "color2": "#0e5f6f",
-          "color3": "#32a2b8"
+          "color1": "#1a666b",
+          "color2": "#0e586f",
+          "color3": "#32adb8"
         },
         "shader": {
           "preset": "aurora",
           "speed": 1,
           "intensity": 1,
-          "color1": "#1a5d6b",
-          "color2": "#0e5f6f",
-          "color3": "#32a2b8"
+          "color1": "#1a666b",
+          "color2": "#0e586f",
+          "color3": "#32adb8"
         },
         "overlay": {
           "enabled": false,
@@ -121,7 +121,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(189, 244, 255, 0.08)",
+            "color": "rgba(255,255,255,0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -144,7 +144,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#6be6ff",
+            "color": "#6bfffd",
             "intensity": 1
           },
           "outline": {
@@ -203,11 +203,11 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#f4f7ff",
+          "color": "#f4ffff",
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(189, 244, 255, 0.08)",
+            "color": "rgba(255,255,255,0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -230,7 +230,7 @@
           "glow": {
             "enabled": true,
             "blur": 42,
-            "color": "#6be6ff",
+            "color": "#6bfffd",
             "intensity": 0.3
           },
           "outline": {
@@ -261,9 +261,9 @@
           "ampm": false,
           "digitSpacing": 0.02,
           "timezone": "local",
-          "hourColor": "#f4f7ff",
-          "minuteColor": "#f4f7ff",
-          "secondColor": "#6be6ff"
+          "hourColor": "#f4ffff",
+          "minuteColor": "#f4ffff",
+          "secondColor": "#6bfffd"
         },
         "animation": {
           "type": "fade",
@@ -302,11 +302,11 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "rgba(107, 230, 255, 0.55)",
+          "color": "rgba(107,240,255,0.55)",
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(189, 244, 255, 0.08)",
+            "color": "rgba(255,255,255,0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -329,7 +329,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#6be6ff",
+            "color": "#6bfffd",
             "intensity": 1
           },
           "outline": {
@@ -338,7 +338,7 @@
             "color": "#000000"
           },
           "blur": 0,
-          "fill": "rgba(107, 230, 255, 0.55)",
+          "fill": "rgba(107,240,255,0.55)",
           "fillGradient": null,
           "shapeRadius": 0,
           "effects": {
@@ -392,7 +392,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(189, 244, 255, 0.08)",
+            "color": "rgba(255,255,255,0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -415,7 +415,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#6be6ff",
+            "color": "#6bfffd",
             "intensity": 1
           },
           "outline": {
@@ -476,11 +476,11 @@
           "lineHeight": 1,
           "textAlign": "center",
           "textTransform": "none",
-          "color": "#6be6ff",
+          "color": "#6bfffd",
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(189, 244, 255, 0.08)",
+            "color": "rgba(255,255,255,0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -503,7 +503,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#6be6ff",
+            "color": "#6bfffd",
             "intensity": 1
           },
           "outline": {
@@ -571,7 +571,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(189, 244, 255, 0.08)",
+            "color": "rgba(255,255,255,0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -594,7 +594,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#6be6ff",
+            "color": "#6bfffd",
             "intensity": 1
           },
           "outline": {
@@ -655,7 +655,7 @@
           "colorGradient": null,
           "background": {
             "enabled": false,
-            "color": "rgba(189, 244, 255, 0.08)",
+            "color": "rgba(255,255,255,0.08)",
             "gradient": null,
             "borderRadius": 16,
             "paddingX": 24,
@@ -678,7 +678,7 @@
           "glow": {
             "enabled": false,
             "blur": 24,
-            "color": "#6be6ff",
+            "color": "#6bfffd",
             "intensity": 1
           },
           "outline": {
@@ -711,7 +711,7 @@
       }
     ],
     "theme": {
-      "accent": "#6be6ff"
+      "accent": "#6bfffd"
     }
   }
 }
