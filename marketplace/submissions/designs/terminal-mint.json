@@ -243,7 +243,7 @@
           }
         },
         "config": {
-          "hourCycle": "24h",
+          "hourCycle": "inherit",
           "showSeconds": true,
           "showMilliseconds": false,
           "leadingZero": true,
@@ -515,7 +515,7 @@
         "config": {
           "timezone": "UTC",
           "city": "UTC",
-          "hourCycle": "24h",
+          "hourCycle": "inherit",
           "showSeconds": false,
           "showDate": false,
           "showOffset": true,

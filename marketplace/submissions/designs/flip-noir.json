@@ -243,7 +243,7 @@
           }
         },
         "config": {
-          "hourCycle": "12h",
+          "hourCycle": "inherit",
           "timezone": "America/New_York",
           "cardColor": "#16171c",
           "flapColor": "#22242b",
@@ -762,7 +762,7 @@
               }
             },
             "config": {
-              "hourCycle": "24h",
+              "hourCycle": "inherit",
               "timezone": "Europe/London",
               "cardColor": "#1a140d",
               "flapColor": "#261d12",
