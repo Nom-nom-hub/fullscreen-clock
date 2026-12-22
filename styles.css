@@ -373,6 +373,7 @@ a { color: inherit; }
 }
 
 .card-wide { grid-column: span 2; }
+.card-full { grid-column: 1 / -1; }
 
 .card-icon {
   width: 42px;
