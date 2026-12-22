@@ -1,5 +1,25 @@
 # Daily log
 
+## 2026-12-22 — cycle 1.3.7 (ship PR #13 live Marketplace previews + PR #14 Library/Studio fixes)
+
+All times UTC.
+
+- Confirmed on `main` (head `662c70c`) that PR #13 (`21171fb`) and PR #14 (`dedb46a`) are present; both merged after the 1.3.6 tag (`bc07580`) and before the 1.3.7 version bump. Fetched the eight changed files from main into the local tree; all eight matched main by SHA-1: `src/marketplace/previews.ts` (new, lazy package cache, 4 at a time, `clearPreviews`), `src/marketplace/Marketplace.tsx` (`MarketplacePreview`, `IntersectionObserver`, plugin contents overlay, inputs `className="input"`, `clearPreviews()` on sync), `src/styles/app.css` (`.mkt-card` padding 0, `.mkt-card-body`, `.mkt-preview` 16:9, `.mkt-preview-badge`, `.mkt-preview-contents`, `.page` smooth scroll, `.page.is-scrolling .design-card`, `.design-card-foot` wrap), `src/library/Library.tsx` (`CardPreview` pauses offscreen and while scrolling), `src/editor/Inspector.tsx` (Accent color → `applyAccentChange`; animation types set loop), `src/editor/accent.ts` (new), `src/styles/clock.css` (pulse/float/breathe/rotate infinite; reduced motion only toasts), `tests/accent-color.test.ts` (new, 5 tests). No source changes this cycle.
+- Local checks before release: `npx tsc --noEmit` pass; `npx vitest run` 31 files / 304 tests pass; `npm run build` pass; marketplace validator 53 valid; validator selftest pass.
+- Browser checks, local production build, Chromium:
+  - Marketplace 1600×900 Designs: scrolled through all cards; after loading, 51 cards, 51 live preview stages, 0 placeholders, 0 errors, all 312×175; 51 Design badges. 1366×700: visible 3 cards mount; after scrolling all 5 flip results had previews.
+  - Search “flip”: 5 cards — Flip Studio Fern rgb(216,243,222), Indigo rgb(220,216,243), Lagoon rgb(216,239,243), Rose rgb(243,216,230), Flip Noir. Screenshots both viewports.
+  - Plugins: Ambient Starter Kit preview + “1 design · 1 component”; Neon Shaders “2 shaders”, names Neon Grid · Ink Flow, no shimmer. Installed: search/source hidden (0 inputs, 0 selects), 1 installed row.
+  - Library: imported Aurora Grid last. 1366×700: card 342 px wide, five action icons at 15–167 px, display picker 203–327 px, inside card, 0 horizontal overflow; 1600×900: card 311 px, actions 15–167, picker 172–295, inside. `flex-wrap: wrap`.
+  - Library scroll: `.page` smooth; scrollTop 942 → 939 → 790 → 604 → 489 → 474 → 469 (no jump); `.page.is-scrolling` set during scroll; visible previews `data-play="false"` while scrolling and `true` after; offscreen previews paused.
+  - Studio preset Midnight, Accent color #FFB86B → #4FC3F7: seconds/glow rgb(255,184,107) → rgb(107,209,255); rule tint rgba(255,184,107,0.55) → rgba(107,209,255,0.55); background gradient unchanged. Screenshots before/after.
+  - Pulse: Studio > 5 s animation running infinite (scale 1.00155 → 1.03452); Present > 5 s (1.00009 → 1.05401). Float: Studio > 5 s translateY −11.37 → −4.47 px; Present > 5 s −5.88 → −11.99 px. Screenshots after 5 s.
+  - 14 screenshots `docs/screenshots/rel137-*.jpg`.
+- Version 1.3.7 in the three version files, pushed to main as explicit 3-file list (commit `47d4ab7`, author Teck, no attribution). Dispatched `release.yml` on main: run `51179910167` completed with success. Log: Rust tests 3 passed; vitest 31 files, 304 tests passed (guard 4 tests, accent-color 5 tests); `Published v1.3.7 with asset Fullscreen.Clock_1.3.7_x64-setup.exe`. Release `v1.3.7` at `47d4ab7`, latest, not draft, not pre-release; installer 2,755,980 bytes, `.sig` 448 bytes, MSI 3,596,288 bytes, `.sig` 448 bytes, `latest.json` 751 bytes. Verified `latest.json` 1.3.7, installer HTTP 206 (1024 bytes), MSI HTTP 200, release page HTTP 200, tag `v1.3.7`.
+- Landing `gh-pages` commit `27c4481` “Landing site: New in 1.3.7”: “New in 1.3.7” section (four cards: marketplace previews, Library scrolling and imported cards, Accent color, looping animations), nav link, version 1.3.7 in hero/feature/download text; live page checked (New in 1.3.7 ×2, Version 1.3.7 ×3). Temporary landing workflow created `4213c60`, removed `e633b2b`; only explicit files uploaded.
+- CHANGELOG 1.3.7; `docs/WINDOWS.md` got “Marketplace previews, library and Studio fixes (1.3.7)” and the short “Windows smoke-test checklist for 1.3.6 and 1.3.7” plus checklist items 16–19. README tests badge 304, 1.3.7 verification bullet and not-verified note; engineering records updated.
+- Not done: nothing ran on a real Windows PC; all browser checks were in the local production build.
+
 ## 2026-12-22 — cycle 1.3.6 (ship PR #8 colour popover + Marketplace tabs; CI runs vitest)
 
 All times UTC.

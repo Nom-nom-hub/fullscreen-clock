@@ -4,6 +4,23 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.3.7 — 2026-12-22
+
+### Added
+
+- **Marketplace cards show the clock before you install it.** Design cards now carry a live preview of the design, drawn like a Library card. The package is downloaded only when its card scrolls into view, four downloads at a time, and kept in a session cache. Plugin cards show a preview of the included design plus what is inside (for example "1 design · 1 component"); shader-only plugins list their contents by name (for example "2 shaders"). The Marketplace search box and source filter now use the app input style, and syncing the catalog clears the preview cache. Cards have no inner padding and a 16:9 preview area.
+
+### Fixed
+
+- **Library scrolling is smooth and previews pause.** A Library card preview pauses while its card is offscreen and while the page scrolls, so the grid does less work during a scroll. Hover lift is off during scrolling, and the page uses smooth scrolling.
+- **Imported design cards fit inside the grid.** The card footer now wraps, so all action icons and the display picker stay inside the card with no horizontal overflow, including imported designs that have five action icons.
+- **Accent color recolours the design.** Changing Accent color in Design Studio now rotates every chromatic element colour (text, glow, outlines, highlights, shape fills, widget tints and gradients) by the hue change. The canvas background and neutral whites, blacks and greys stay the same. The code is in `src/editor/accent.ts`, wired to the Accent color field in `src/editor/Inspector.tsx`.
+- **Pulse, Float, Breathe and Rotate loop forever.** These four element animations now keep moving after their first pass instead of stopping. Choosing one in the Inspector turns Loop forever on. The reduced-motion block now only shortens UI toasts and no longer disables clock element animations.
+
+### Notes
+
+- Shipped from merged PR #13 (`21171fb`) and PR #14 (`dedb46a`). New tests in `tests/accent-color.test.ts` cover the accent colour change and the looping animations; the suite has 31 files and 304 tests.
+
 ## 1.3.6 — 2026-12-22
 
 ### Fixed

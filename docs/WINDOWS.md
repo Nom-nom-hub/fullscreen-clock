@@ -60,6 +60,25 @@ The desktop shell enforces a Content Security Policy (`app.security.csp` in `src
 - `Marketplace.tsx` has three tabs in a `Segmented` control inside `.mkt-tabs`: Designs (`counts.design`), Plugins (`counts.plugin`) and Installed (`counts.installed`). The kind filter has no "all" value: the list shows only the current kind. The search box and source filter are shown only on Designs and Plugins. `counts.installed` is the number of installed records, so installing an item raises the Installed count.
 - The Release workflow runs `npm test` (vitest) after `cargo test` and before the build, so `tests/merged-code-guard.test.ts` runs in CI.
 
+## Marketplace previews, library and Studio fixes (1.3.7)
+
+- `src/marketplace/previews.ts` lazily downloads preview packages and keeps them in a session cache. At most four downloads run at a time; `clearPreviews()` drops the cache when the catalog is synced. `MarketplacePreview` in `src/marketplace/Marketplace.tsx` observes its card with `IntersectionObserver` and requests the package only when the card comes near the viewport. Plugin cards show a preview of the first included design and an overlay with the contents (`1 design · 1 component`, `2 shaders`); shader-only plugins list the contents by name. The search and source inputs use `className="input"`. `.mkt-card` has `padding: 0`, and `.mkt-preview` uses a 16:9 `aspect-ratio`.
+- `src/library/Library.tsx` wraps each card preview in `CardPreview`: it pauses `StageSurface` while the card is offscreen and while `.page` has `.is-scrolling`. The page scroll handler sets that class during scroll and clears it 140 ms after the last scroll event. `.page` has `scroll-behavior: smooth`, and `.page.is-scrolling .design-card` turns off pointer events and hover lift.
+- Imported design cards: `.design-card-foot` uses `flex-wrap: wrap`, so the five action buttons (duplicate, export, rename, delete, add to collection) and the display picker wrap inside the card instead of overflowing it.
+- `src/editor/accent.ts` exports `applyAccentChange(design, fromAccent, toAccent)`: it computes the hue change and rotates every chromatic colour value in the design's elements, keeping saturation and lightness, while the canvas background and neutral colours stay the same. It is wired to the Accent color `ColorField` in `src/editor/Inspector.tsx`.
+- `src/styles/clock.css` sets `animation-iteration-count: infinite` for `pulse`, `float`, `breathe` and `rotate` elements, independent of the per-element loop flag. The reduced-motion block only shortens UI toasts; it does not stop clock element animations.
+
+## Windows smoke-test checklist for 1.3.6 and 1.3.7
+
+Short pass after installing the 1.3.7 setup file on Windows 10 or 11:
+
+- [ ] **Colour popover (1.3.6):** on a narrow window in Design Studio, open Background colour and an element colour near the right and bottom edges. Both stay fully inside the window, flip above when there is no room below, scroll when the window is short, and close on Escape or a click outside.
+- [ ] **Marketplace tabs (1.3.6):** Designs, Plugins and Installed show the right items and counts. Search and the source filter work on Designs and Plugins and are hidden on Installed. Installing a design raises the Installed count.
+- [ ] **Marketplace previews (1.3.7):** on Designs, every card that scrolls into view shows a live clock, with no card left on a loader or "Preview unavailable". Search "flip" shows Flip Studio Fern, Indigo, Lagoon and Rose with clearly different green, violet, cyan and pink colours. Plugins: Ambient Starter Kit shows its design and "1 design · 1 component"; Neon Shaders shows "2 shaders" and the names Neon Grid · Ink Flow. Installed hides search and the source filter. Sync catalog, then check previews load again.
+- [ ] **Library cards and scrolling (1.3.7):** scroll the Library. Scrolling is smooth and cards do not jump. Find an imported design at the end: all five action icons and the display picker sit inside the card, with no sideways scroll. On a narrow window the footer wraps instead of overflowing.
+- [ ] **Accent color (1.3.7):** open a preset in Design Studio, for example Midnight, and change Accent color from amber to a blue. The seconds and their glow change hue; the background stays the same. Change it back and the colours return.
+- [ ] **Looping animations (1.3.7):** select an element, open Animation, and set Pulse. It keeps scaling after 5 seconds in Studio and after Present opens the clock full screen. Repeat with Float: it keeps moving up and down. Breathe and Rotate work the same way.
+
 ## Automatic backups
 
 - Every automatic or manual state backup is a JSON file in `%APPDATA%\com.fullscreenclock.app\backups\`, named `backup-<unix millis>-<reason>.json` (`reason` is `auto`, `manual`, `pre-restore` or `pre-import`).
@@ -153,6 +172,10 @@ These items need real Windows hardware and cannot be verified on Linux:
 13. **Duplicate cleanup (1.3.5)**: with an older library that shows "Name" and "Name 2" copies of one marketplace design, relaunch after updating. The Library shows one copy, a favorite or monitor assignment on the duplicate still points at it, and reinstalling the item keeps one copy with the item's name.
 14. **Colour picker (1.3.6)**: in Design Studio on a narrow window, open the Background colour and an element colour near the right and bottom edges. The popover stays fully inside the window, opens above the button when there is no room below, and scrolls when the window is short. A click outside or Escape closes it.
 15. **Marketplace tabs (1.3.6)**: the Designs, Plugins and Installed tabs show their counts and only that kind of item. Search and the source filter work on Designs and Plugins and are hidden on Installed. Installing a design raises the Installed count.
+16. **Marketplace previews (1.3.7)**: scroll the Designs tab and confirm each card that comes into view shows a live clock preview. Search "flip" and confirm the four Flip Studio palettes have different colours. On Plugins, confirm Ambient Starter Kit shows a preview with "1 design · 1 component" and Neon Shaders shows "2 shaders".
+17. **Library cards and scrolling (1.3.7)**: scroll the Library and confirm it moves smoothly and does not jump. Confirm an imported design card shows all five action icons and the display picker inside the card, with no sideways scroll.
+18. **Accent color (1.3.7)**: in Design Studio, change Accent color on a preset. Element text, glow and accents change hue; the canvas background does not.
+19. **Looping animations (1.3.7)**: set an element animation to Pulse and to Float. Both keep moving after 5 seconds in Studio and in Present / full screen.
 
 ## What was not verified on the Linux cloud machine
 

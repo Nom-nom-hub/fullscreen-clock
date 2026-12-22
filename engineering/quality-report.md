@@ -1,5 +1,65 @@
 # Quality report
 
+# Quality report
+
+## Cycle 1.3.7 — release verification (2026-12-22 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.7, GitHub Pages landing site, local production build (Chromium).
+
+### File-by-file check on main before work (PR #13 `21171fb`, PR #14 `dedb46a`)
+
+| Item | Found |
+| --- | --- |
+| `src/marketplace/previews.ts` | exists; session cache, at most 4 downloads at a time, `clearPreviews()` |
+| `src/marketplace/Marketplace.tsx` | `MarketplacePreview`, `IntersectionObserver` lazy loading, plugin contents overlay (designs/components/shaders), search and source inputs `className="input"`, `clearPreviews()` on manual sync |
+| `src/styles/app.css` | `.mkt-card` padding 0, `.mkt-preview` 16:9, `.mkt-card-body`, `.mkt-preview-badge`, `.mkt-preview-contents`, `.page` smooth scroll, `.page.is-scrolling .design-card`, `.design-card-foot` wrap |
+| `src/library/Library.tsx` | `CardPreview` pauses `StageSurface` offscreen and while `.page.is-scrolling`, wired in the page |
+| `src/editor/accent.ts`, `src/editor/Inspector.tsx` | `applyAccentChange` recolours element colours; wired to Accent color `ColorField` |
+| `src/styles/clock.css` | pulse/float/breathe/rotate `animation-iteration-count: infinite`; reduced-motion block only shortens toasts |
+
+All eight fetched files matched `main` (head `662c70c`) by SHA-1; nothing needed restoring. Both PRs merged after the 1.3.6 tag (`bc07580`), so 1.3.7 includes them.
+
+### Release 1.3.7
+
+| Check | Result |
+| --- | --- |
+| Version | 1.3.7 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.7 section |
+| Tag | `v1.3.7` at commit `47d4ab7` |
+| Release workflow | Run `51179910167` on `windows-latest` completed with success; `Run Rust tests` 3 passed, `Run frontend tests` 31 files / 304 tests passed, build and publish succeeded |
+| Latest | `releases/latest` → `v1.3.7`, not draft, not pre-release |
+| Assets | Installer 2,755,980 bytes + `.sig` (448 bytes), MSI 3,596,288 bytes + `.sig` (448 bytes), `latest.json` (751 bytes) |
+| `latest.json` | names version 1.3.7; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200 |
+
+### Marketplace preview checks
+
+Local production build, Chromium.
+
+| Check | 1600×900 | 1366×700 |
+| --- | --- | --- |
+| Designs end of grid | 51 cards, 51 preview stages, 0 placeholders, 0 errors; 51 Design badges; every preview 312×175 (16:9) | visible cards mount previews (3 at first); scrolling to the end of “flip” results showed all 5 stages |
+| Search “flip” | 5 cards: Flip Studio Fern rgb(216,243,222), Indigo rgb(220,216,243), Lagoon rgb(216,239,243), Rose rgb(243,216,230), Flip Noir | same 5; screenshot of the first 3 |
+| Plugins | Ambient Starter Kit: design preview + “1 design · 1 component”; Neon Shaders: “2 shaders”, names Neon Grid · Ink Flow, no shimmer | same |
+| Installed | 1 row; search/source hidden | 0 cards, 0 inputs, 0 selects |
+
+Screenshots `rel137-marketplace-designs-1600x900.jpg`, `rel137-marketplace-search-flip-1600x900.jpg`, `rel137-marketplace-plugins-1600x900.jpg`, `rel137-marketplace-search-flip-1366x700.jpg`, `rel137-marketplace-plugins-1366x700.jpg`, `rel137-marketplace-installed-1366x700.jpg`.
+
+### Library, accent and animation checks
+
+- Library: imported Aurora Grid was the last of 13 cards. 1366×700: card 342 px wide, 5 action buttons at left 15–167 px (Duplicate design, Export JSON, Rename, Delete, Add to collection), display picker at 203–327 px, all inside the card; card scrollWidth = clientWidth = 340; page and document horizontal overflow 0. 1600×900: card 311 px wide, actions 15–167 px, picker 172–295 px, inside. Footer uses `flex-wrap: wrap`. Screenshots `rel137-library-imported-card-1366x700.jpg`, `rel137-library-imported-card-1600x900.jpg`.
+- Library scroll: `.page` `scroll-behavior: smooth`; scrollTop samples 942 → 939 → 790 → 604 → 489 → 474 → 469, then stayed at 469 (no jump); `.page.is-scrolling` present during the scroll and removed after; visible previews `data-play="false"` while scrolling and `true` after; offscreen previews paused.
+- Accent color on preset Midnight: #FFB86B → #4FC3F7 changed seconds and glow from rgb(255,184,107) to rgb(107,209,255) and rule tint from rgba(255,184,107,0.55) to rgba(107,209,255,0.55); background gradient stayed `radial-gradient(circle, rgb(13, 23, 48) 0%, rgb(6, 11, 24) 50%, rgb(1, 2, 4) 100%)`. Screenshots `rel137-studio-accent-before-1600x900.jpg`, `rel137-studio-accent-after-1600x900.jpg`.
+- Pulse: `animation-name: fsc-pulse`, `iteration-count: infinite`, state running. Studio after 6.2 s: transform scale 1.00155 → 1.03452 between samples. Present after 6.37 s: scale 1.00009 → 1.05401. Screenshots `rel137-studio-pulse-after5s-1600x900.jpg`, `rel137-present-pulse-after5s-1600x900.jpg`.
+- Float: `animation-name: fsc-float`, infinite, running. Studio after 5.2 s: translateY −11.37 → −4.47 px. Present after 5.28 s: −5.88 → −11.99 px. Screenshots `rel137-studio-float-after5s-1600x900.jpg`, `rel137-present-float-after5s-1600x900.jpg`.
+
+### Docs and site
+
+- Landing site `gh-pages` commit `27c4481`: “New in 1.3.7” section with four cards, nav link, version 1.3.7 in hero, feature and download copy. Live page shows “New in 1.3.7” (2) and “Version 1.3.7” (3).
+- `CHANGELOG.md`: 1.3.7 section. `docs/WINDOWS.md`: “Marketplace previews, library and Studio fixes (1.3.7)”, “Windows smoke-test checklist for 1.3.6 and 1.3.7”, and manual checklist items 16–19. README: tests badge 304, 1.3.7 verification bullet, release facts, not-verified note, website badge kept. Engineering records updated.
+
+Checks: `tsc --noEmit` pass, `vitest run` 31 files / 304 tests pass locally, `npm run build` pass, Rust tests 3 passed (CI), frontend tests 304 passed (CI), marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+
+Not verified (Windows PC only): installed 1.3.7 app, previews inside the Windows webview, smooth scrolling and card fit in the installed app, Accent color and looping animations in the installed app and on a native full-screen clock window, updater receiving 1.3.7, plus the earlier Windows-only items. A short smoke-test checklist for 1.3.6 and 1.3.7 is in `docs/WINDOWS.md`.
+
 ## Cycle 1.3.6 — release verification (2026-12-22 UTC)
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.6, GitHub Pages landing site, local production build (Chromium).

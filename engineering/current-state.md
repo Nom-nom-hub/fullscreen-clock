@@ -1,14 +1,14 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.6 release
+Updated: 2026-12-22 (UTC), cycle 1.3.7 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.6**. Release workflow run `51175023898` on `windows-latest` completed with success and published tag `v1.3.6` (commit `bc07580`), marked latest, not draft, not pre-release. `Run Rust tests` (3 passed), `Run frontend tests` (vitest: 30 files, 299 tests passed, including 4 guard tests) and `Publish release` all succeeded.
-- Release assets: `Fullscreen.Clock_1.3.6_x64-setup.exe` (2,754,197 bytes), its `.sig`, `Fullscreen.Clock_1.3.6_x64_en-US.msi` (3,596,288 bytes), its `.sig`, and `latest.json`.
-- Checked after publish: `releases/latest` → `v1.3.6` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.6"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,596,288 bytes); release page HTTP 200.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `a6aac56`), live page shows "New in 1.3.6" and version 1.3.6.
-- Previous version: v1.3.5 (run `51166543591`, tag `e314f34`).
+- Latest published version: **v1.3.7**. Release workflow run `51179910167` on `windows-latest` completed with success and published tag `v1.3.7` (commit `47d4ab7`), marked latest, not draft, not pre-release. `Run Rust tests` (3 passed), `Run frontend tests` (vitest: 31 files, 304 tests passed, including 4 guard tests and 5 accent tests), `Build app and installers` and `Publish release` all succeeded.
+- Release assets: `Fullscreen.Clock_1.3.7_x64-setup.exe` (2,755,980 bytes), its `.sig` (448 bytes), `Fullscreen.Clock_1.3.7_x64_en-US.msi` (3,596,288 bytes), its `.sig` (448 bytes), and `latest.json` (751 bytes).
+- Checked after publish: `releases/latest` → `v1.3.7` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.7"`; installer URL answers HTTP 206 to a 1024-byte range request; MSI answers HTTP 200; release page HTTP 200.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `27c4481`), live page shows "New in 1.3.7" (2) and version 1.3.7 (3).
+- Previous version: v1.3.6 (run `51175023898`, tag `bc07580`). PR #13 (`21171fb`) and PR #14 (`dedb46a`) merged after the 1.3.6 tag and before this version bump; they are included in 1.3.7.
 - Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
 - Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
 - Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
@@ -60,14 +60,32 @@ Updated: 2026-12-22 (UTC), cycle 1.3.6 release
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit` | pass |
-| `npx vitest run` | 30 files, 299 tests pass |
+| `npx vitest run` | 31 files, 304 tests pass |
 | `npm run build` | pass |
 | Rust `cargo test --lib` (Release CI) | `Run Rust tests` step succeeded: 3 passed |
-| Frontend tests (Release CI) | `Run frontend tests` step succeeded: 30 files, 299 tests passed; guard test 4 tests |
+| Frontend tests (Release CI) | `Run frontend tests` step succeeded: 31 files, 304 tests passed; guard test 4 tests, accent-color test 5 tests |
 | `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
-| README top badge | GitHub Pages website badge kept; tests badge 299 |
+| README top badge | GitHub Pages website badge kept; tests badge 304 |
+
+## 1.3.7 changes
+
+- **PR #13 (`21171fb`, merged after the 1.3.6 tag)**: live Marketplace previews and fixed search bar. New `src/marketplace/previews.ts` (session cache, at most 4 downloads at a time, `clearPreviews()`); `src/marketplace/Marketplace.tsx` has `MarketplacePreview` with `IntersectionObserver` lazy loading, plugin contents overlay (designs, components, shaders), inputs with `className="input"` and `clearPreviews()` on manual sync; `src/styles/app.css` has `.mkt-card` padding 0, `.mkt-card-body`, `.mkt-preview` 16:9, `.mkt-preview-badge`, `.mkt-preview-contents`.
+- **PR #14 (`dedb46a`)**: `src/library/Library.tsx` `CardPreview` pauses `StageSurface` offscreen and while `.page.is-scrolling`; `.page` has `scroll-behavior: smooth`; imported card footer wraps (`flex-wrap: wrap`) with five action icons and display picker inside; new `src/editor/accent.ts` recolours element colours on accent change, wired to the Accent color field in `src/editor/Inspector.tsx`; `src/styles/clock.css` sets pulse/float/breathe/rotate to `infinite`; the reduced-motion block only shortens toasts. New `tests/accent-color.test.ts` (5 tests).
+- **Confirmed on main before work**: all PR #13/#14 files were present on main (then head `662c70c`) and the fetched copies matched main by SHA-1: `previews.ts`, `Marketplace.tsx`, `app.css`, `Library.tsx`, `Inspector.tsx`, `accent.ts`, `clock.css`, `tests/accent-color.test.ts`. No source files needed restoring; no source code changed this cycle.
+- **Browser checks** (local production build, Chromium, 1600×900 and 1366×700):
+  - Marketplace Designs 1600×900: after scrolling to the end, 51 cards, 51 `.mkt-preview-stage`, 0 placeholders, 0 errors; 51 Design badges; all previews 312×175. At 1366×700 only visible cards mount (3 at first); after scrolling to the end all 5 flip previews loaded.
+  - Search “flip”: 5 cards — Flip Studio Fern, Indigo, Lagoon, Rose and Flip Noir; accents green rgb(216,243,222), violet rgb(220,216,243), cyan rgb(216,239,243), pink rgb(243,216,230); screenshots at both sizes.
+  - Plugins: Ambient Starter Kit design preview + “1 design · 1 component”; Neon Shaders “2 shaders” with names Neon Grid · Ink Flow (class `mkt-preview-placeholder is-plugin`, no shimmer). Installed tab: 0 cards, 0 inputs, 0 selects; 1 installed row.
+  - Library 1366×700 and 1600×900: 13 cards, imported Aurora Grid last. 1366: card 342 px wide, 5 action buttons at 15–167 px, display picker at 203–327 px, all inside; card scrollWidth = clientWidth = 340; page and document overflow 0. 1600: card 311 px wide, actions 15–167, picker 172–295, inside. Footer `flex-wrap: wrap`.
+  - Library scrolling: `.page` `scroll-behavior: smooth`; scrollTop samples 942 → 939 → 790 → 604 → 489 → 474 → 469 with no jump; `.page.is-scrolling` present during scroll; visible previews `data-play="false"` while scrolling, back to `true` after class cleared; offscreen cards paused (`data-play="false"`).
+  - Accent color on preset Midnight: #FFB86B → #4FC3F7 changed seconds and glow rgb(255,184,107) → rgb(107,209,255) and rule tint rgba(255,184,107,0.55) → rgba(107,209,255,0.55); background gradient unchanged.
+  - Pulse: Studio at 6.2 s infinite, transform scale 1.00155 → 1.03452 between samples; Present at 6.37 s scale 1.00009 → 1.05401. Float: Studio after 5.2 s translateY −11.37 → −4.47 px; Present after 5.28 s −5.88 → −11.99 px. All with `animation-iteration-count: infinite`, `data-loop="true"`, `data-play="true"`.
+  - 14 screenshots `docs/screenshots/rel137-*.jpg`.
+- **Release**: version 1.3.7 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (commit `47d4ab7`); run `51179910167` success; tag `v1.3.7`; assets and URLs checked. Landing site `gh-pages` commit `27c4481` with “New in 1.3.7”; temporary workflow removed (`e633b2b`).
+- **Docs**: CHANGELOG 1.3.7 section; `docs/WINDOWS.md` sections “Marketplace previews, library and Studio fixes (1.3.7)” and “Windows smoke-test checklist for 1.3.6 and 1.3.7” plus manual checklist items 16–19; README and engineering records updated.
+- **Not done**: nothing ran on a real Windows PC.
 
 ## 1.3.6 changes
 

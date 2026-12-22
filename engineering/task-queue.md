@@ -1,6 +1,27 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle 1.3.6
+Updated: 2026-12-22 (UTC), cycle 1.3.7
+
+## Done in this cycle (1.3.7)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Confirmed PR #13 (`21171fb`) and PR #14 (`dedb46a`) files on main | check | all present and matched main (head `662c70c`) by SHA-1; both merged after the 1.3.6 tag; no source changes needed |
+| 2 | Marketplace previews | verification | Designs 51 cards / 51 live previews / 0 placeholders, each 312×175; “flip” 5 cards with green, violet, cyan, pink accents; Plugin contents “1 design · 1 component” and “2 shaders”; Installed hides search/source; screenshots `rel137-marketplace-*.jpg` |
+| 3 | Library cards and scrolling | verification | imported Aurora Grid last: 5 action icons and display picker inside, 0 horizontal overflow at 1366×700 and 1600×900; smooth scrollTop 942 → … → 469, `.page.is-scrolling` pauses visible previews; screenshots `rel137-library-*.jpg` |
+| 4 | Studio Accent color and looping animations | verification | Midnight #FFB86B → #4FC3F7 changed seconds/glow/rule, background unchanged; Pulse and Float moved after 5 s in Studio and Present (infinite); screenshots `rel137-studio-*`, `rel137-present-*` |
+| 5 | Cut 1.3.7 and verify URLs | release | tag `v1.3.7` at `47d4ab7`, run `51179910167` success, 31 files / 304 tests, installer 2,755,980 bytes HTTP 206, MSI HTTP 200, `latest.json` 1.3.7 |
+| 6 | Landing, CHANGELOG, WINDOWS.md (1.3.6 + 1.3.7 smoke checklist), README, engineering records | docs | `gh-pages` commit `27c4481`; live page checked |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.3.7 installer | All 1.3.6/1.3.7 browser behaviour is verified in Chromium and CI, not in the installed Windows webview. | Run the short checklist in `docs/WINDOWS.md` “Windows smoke-test checklist for 1.3.6 and 1.3.7”: colour popover, Marketplace tabs and previews, Library cards, Accent color, looping Pulse/Float in Present. |
+| 2 | Check the new previews against the live GitHub raw catalog inside the Windows webview | Previews download packages from the source; CSP allows `raw.githubusercontent.com`, but it is not tested in the installed app. | Sync catalog, scroll Designs, confirm every card loads and Sync clears the cache so previews reload. |
+| 3 | Review the recoloured palette designs visually | The 28 designs in seven families were recoloured by hue shift in 1.3.6 and not viewed on a Windows display. | Open a few (minimal, luxury, terminal, futuristic) in Studio or a clock window; check contrast and readability. |
+| 4 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 5 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
 
 ## Done in this cycle (1.3.6)
 
