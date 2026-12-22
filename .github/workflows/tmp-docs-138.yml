@@ -1,0 +1,23 @@
+name: tmp-docs-138
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply docs
+        run: |
+          set -e
+          curl -fsSL -o /tmp/docs138.tgz "https://tmpfiles.org/dl/1797980472.b2c280fde54abe75/wsAN45n7jcqe/docs138.tgz"
+          tar -xzf /tmp/docs138.tgz
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add CHANGELOG.md README.md docs/WINDOWS.md engineering/current-state.md engineering/daily-log.md engineering/quality-report.md engineering/task-queue.md docs/screenshots/rel138-utilities-before-1600x900.jpg docs/screenshots/rel138-utilities-before-1366x700.jpg docs/screenshots/rel138-utilities-before-390x844.jpg docs/screenshots/rel138-utilities-after-1600x900.jpg docs/screenshots/rel138-utilities-after-1366x700.jpg docs/screenshots/rel138-utilities-after-390x844.jpg docs/screenshots/rel138-utilities-light-1600x900.jpg
+          git diff --cached --stat
+          git commit -m "Docs: 1.3.8 changelog, Windows notes, README and engineering records"
+          git push origin HEAD:main
