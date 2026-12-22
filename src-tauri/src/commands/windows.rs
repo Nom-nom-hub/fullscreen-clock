@@ -2,7 +2,7 @@
 //! Clock windows use labels `clock-<n>`. The main window is never closed from here.
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// One open clock window. Built from the window URL (`?design=…&monitor=…&theme=…`).
 #[derive(Debug, Clone, Serialize)]
@@ -286,5 +286,14 @@ pub fn show_main_window(app: &AppHandle) {
 #[tauri::command]
 pub fn show_main(app: AppHandle) -> Result<(), String> {
     show_main_window(&app);
+    Ok(())
+}
+
+/// Called from a clock window's "Edit in Studio": bring the main window forward and
+/// tell it which design to open in Design Studio.
+#[tauri::command]
+pub fn open_in_studio(app: AppHandle, design_id: String) -> Result<(), String> {
+    show_main_window(&app);
+    app.emit_to("main", "open-design", design_id).map_err(|e| e.to_string())?;
     Ok(())
 }
