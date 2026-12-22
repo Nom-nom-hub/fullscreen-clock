@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch source archive
         run: |
-          curl -fsSL "https://tmpfiles.org/dl/wKAfk2q2Rtsw/fsc-src.tgz" -o /tmp/src.tgz
+          curl -fsSL "https://tmpfiles.org/dl/1797951542.686e4aee483ba707/wKAfk2q2Rtsw/fsc-src.tgz" -o /tmp/src.tgz
           tar -xzf /tmp/src.tgz -C .
       - name: Commit and push
         run: |
