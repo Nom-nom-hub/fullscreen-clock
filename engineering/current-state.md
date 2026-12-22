@@ -1,14 +1,14 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.7 release
+Updated: 2026-12-22 (UTC), cycle 1.3.8 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.7**. Release workflow run `51179910167` on `windows-latest` completed with success and published tag `v1.3.7` (commit `47d4ab7`), marked latest, not draft, not pre-release. `Run Rust tests` (3 passed), `Run frontend tests` (vitest: 31 files, 304 tests passed, including 4 guard tests and 5 accent tests), `Build app and installers` and `Publish release` all succeeded.
-- Release assets: `Fullscreen.Clock_1.3.7_x64-setup.exe` (2,755,980 bytes), its `.sig` (448 bytes), `Fullscreen.Clock_1.3.7_x64_en-US.msi` (3,596,288 bytes), its `.sig` (448 bytes), and `latest.json` (751 bytes).
-- Checked after publish: `releases/latest` → `v1.3.7` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.7"`; installer URL answers HTTP 206 to a 1024-byte range request; MSI answers HTTP 200; release page HTTP 200.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `27c4481`), live page shows "New in 1.3.7" (2) and version 1.3.7 (3).
-- Previous version: v1.3.6 (run `51175023898`, tag `bc07580`). PR #13 (`21171fb`) and PR #14 (`dedb46a`) merged after the 1.3.6 tag and before this version bump; they are included in 1.3.7.
+- Latest published version: **v1.3.8**. Release workflow run `51189638590` on `windows-latest` completed with success and published tag `v1.3.8` (commit `2038ac1`), marked latest, not draft, not pre-release. `Run Rust tests` (3 passed), `Run frontend tests` (vitest: 31 files, 313 tests passed, including `tests/marketplace.test.ts` 25, `tests/accent-color.test.ts` 9 and 4 guard tests), `Build app and installers` and `Publish release` all succeeded.
+- Release assets: `Fullscreen.Clock_1.3.8_x64-setup.exe` (2,757,220 bytes), its `.sig` (448 bytes), `Fullscreen.Clock_1.3.8_x64_en-US.msi` (3,596,288 bytes), its `.sig` (448 bytes), and `latest.json` (751 bytes).
+- Checked after publish: `releases/latest` → `v1.3.8` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.8"`; installer URL answers HTTP 206 to a 1024-byte range request; MSI answers HTTP 200; release page HTTP 200.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `cee980c`, “Landing site: New in 1.3.8”), live page shows "New in 1.3.8" (2) and "Version 1.3.8" (3).
+- Previous version: v1.3.7 (run `51179910167`, tag `47d4ab7`). Source commit for 1.3.8: `08ddb9f` (Sourcery fixes, Utilities redesign, version bump); temp push workflow removed `2038ac1` (the tag target).
 - Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
 - Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
 - Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
@@ -55,19 +55,31 @@ Updated: 2026-12-22 (UTC), cycle 1.3.7 release
 | Repo-wide search for internal host names | no matches |
 | README top badge | GitHub Pages website badge kept; tests badge 296 |
 
-## Quality gates (last run this cycle)
+## Quality gates (1.3.8)
 
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit` | pass |
-| `npx vitest run` | 31 files, 304 tests pass |
+| `npx vitest run` | 31 files, 313 tests pass |
 | `npm run build` | pass |
 | Rust `cargo test --lib` (Release CI) | `Run Rust tests` step succeeded: 3 passed |
-| Frontend tests (Release CI) | `Run frontend tests` step succeeded: 31 files, 304 tests passed; guard test 4 tests, accent-color test 5 tests |
+| Frontend tests (Release CI) | `Run frontend tests` step succeeded: 31 files, 313 tests passed; marketplace 25, accent-color 9, guard 4 |
 | `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
-| README top badge | GitHub Pages website badge kept; tests badge 304 |
+| README top badge | GitHub Pages website badge kept; tests badge 313 |
+
+## 1.3.8 changes
+
+- **Sourcery triage before release**: fetched all inline review comments from `sourcery-ai[bot]` on PRs #7 (6), #9 (6), #13 (7) and #14 (10) — 29 total — plus CodeRabbit summaries. CodeRabbit had no defects (#7 and #9 “Review failed (PR closed)”, #13 “review in progress”, #14 no summary). Judged against main: **28 valid and fixed, 1 already fixed on main (`origin === 'imported'` guard on uninstall), 0 rejected.** Full table with ids and evidence: `engineering/quality-report.md` (Cycle 1.3.8).
+- **PR #7 fixes**: uninstall and reinstall replacement keep designs referenced by another install record; duplicate cleanup groups by ownership; `applyDesignRemap` rewrites history snapshots and saved clock-window design ids and the store keeps remapped history; adoption only reuses imported copies, searches staged `newDesigns`, and uses `uniqueName`; built-ins are never renamed.
+- **PR #9 fixes**: narrow windows start collapsed and Expand shows the full 14.25rem sidebar (media rail overrides removed); brand truncates before the toggle; nav buttons have `aria-label`; `storage` listener syncs the preference across tabs; collapsed storage chip keeps `.dot`; `.page` scroll-behavior is `auto` under OS and in-app reduced motion.
+- **PR #13 fixes**: `sanitizePreviewDesign` validates designs and strips remote image/video src; invalid plugin designs are skipped and invalid design packages rejected; `clearPreviews()` bumps a generation and clears the queue so in-flight results are dropped; error entries retry after 5 s; `MarketplacePreview` observes continuously and re-requests on status change; `syncMarketplace` clears previews whenever a catalog update succeeds.
+- **PR #14 fixes**: `applyAccentChange` handles hex/rgb/hsl/hsla, shifts low-saturation chromatic colours, rewrites only colour-valued keys, and recolours variant elements/accent; Inspector sets `loop: looping`; `clock.css` lets `data-loop` control Rotate/Pulse/Float/Breathe, pauses background layers when `data-play="false"`, and keeps `.fsc-el` loops under reduced motion; `playing` reaches `AudioVizView` to stop its frame loop; loop test strengthened.
+- **Utilities redesign**: `src/utilities/Utilities.tsx` now uses a `UtilCard` header (icon tile, title, short description, status badge), display panels, Timers and Schedule & conditions groups, a “New alarm” form panel and an empty state; `.util-*` styles in `src/styles/app.css` define gradient panels, hover lift/accent edge, focus ring, responsive 3/2/1 columns and reduced-motion overrides. All existing actions kept, including Weather refresh and `goToSettings('weather')`.
+- **Browser checks** (local production build, Chromium): Utilities at 1600×900, 1366×700, 390×844 dark and 1600×900 light — 5 cards, 2 groups, 0 horizontal overflow at 390×844; Stopwatch ran 00:00.40 and paused/reset; Countdown 1 min ran and paused/reset; Pomodoro start/pause/reset; alarm added (1 row) and deleted (0 rows); Weather settings opened Settings on Weather. Sidebar at 900px: initial `app is-nav-collapsed`, after Expand `app `, width 228px, label visible, brand right 177.4 < toggle left 183.0; storage events collapsed/expanded; `scroll-behavior` `auto` with reduced motion, `smooth` otherwise; nav aria-labels present; collapsed storage dot visible. Screenshots `docs/screenshots/rel138-utilities-before-*.jpg`, `-after-*.jpg`, `-light-1600x900.jpg`.
+- **Release**: version 1.3.8 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; main commit `08ddb9f`; run `51189638590` success; tag `v1.3.8` at `2038ac1`; assets and URLs checked. Landing `cee980c`; temporary workflows removed (`2038ac1`, `e940248`). Docs: CHANGELOG 1.3.8, `docs/WINDOWS.md` section and checklist items 20–24, README 1.3.8 verification and badge 313, engineering records updated.
+- **Not done**: nothing ran on a real Windows PC; preview security/retry, accent variants/HSL, loop-off and audio pause paths were covered by unit/CSS/source tests, not clicked through in a browser.
 
 ## 1.3.7 changes
 

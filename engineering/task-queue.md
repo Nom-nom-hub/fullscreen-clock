@@ -1,6 +1,30 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle 1.3.7
+Updated: 2026-12-22 (UTC), cycle 1.3.8
+
+## Done in this cycle (1.3.8)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Triage every Sourcery inline comment on PRs #7, #9, #13, #14 and CodeRabbit summaries | review | 29 inline comments judged against main: 28 fixed, 1 already fixed on main (`origin === 'imported'` guard on uninstall), 0 rejected; CodeRabbit no defects; full table in `engineering/quality-report.md` |
+| 2 | Fix valid PR #7 findings with regression tests | fix | shared uninstall/reinstall keeps designs, ownership-aware dedupe, remap history + saved windows, adoption only imported/searches staged/`uniqueName`; tests in `tests/marketplace.test.ts` |
+| 3 | Fix valid PR #9 findings | fix | Expand works ≤1080px (default rail, 900px browser check 228px width), brand fits (177.4 < 183.0), nav `aria-label`, `storage` sync, collapsed dot visible, reduced-motion scroll auto |
+| 4 | Fix valid PR #13 findings | fix | preview sanitize + remote media strip, generation counter, 5 s retry, continuous observer pause, clear on any sync; fake-timer tests for stale response/retry; CSS/source checks for pauses |
+| 5 | Fix valid PR #14 findings | fix | variant accent/elements, HSL + low-saturation, colour-key-only shift, loop toggle/data-loop, entrance loop off, background + audio pause, reduced-motion keeps loops; tests in `tests/accent-color.test.ts` |
+| 6 | Redesign Utilities page | UI | header one-line purpose, Timers and Schedule & conditions groups, 5 icon cards, empty state/form panel, hover/focus, dark + light, 3/2/1 columns; all actions browser-checked; screenshots `rel138-utilities-*.jpg` |
+| 7 | Cut 1.3.8 and verify URLs | release | tag `v1.3.8` at `2038ac1`, run `51189638590` success, 31 files / 313 tests, installer 2,757,220 bytes HTTP 206, MSI HTTP 200, `latest.json` 1.3.8 |
+| 8 | Landing, CHANGELOG, WINDOWS.md (1.3.8 section + checklist), README, engineering records with triage list | docs | `gh-pages` commit `cee980c`; live page checked |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.3.8 installer | The 1.3.8 Utilities redesign, sidebar fixes and Sourcery fixes are verified in Chromium/unit tests and CI, not in the installed Windows webview. | Run the short checklist in `docs/WINDOWS.md` “Windows smoke-test checklist for 1.3.6, 1.3.7 and 1.3.8”: Utilities actions, sidebar Expand at ≤1080px, storage dot and accessible names, preview pause/retry/sync, variant accent, loop off, reduced-motion scroll and audio pause. |
+| 2 | Add Sourcery + CodeRabbit review handling to every new PR | Owner standing rule: every PR must be followed by reading Sourcery and CodeRabbit comments and fixing valid findings before the next release. | After opening a PR, fetch `pulls/{n}/comments` and issue comments; record findings in the next cycle's triage table before cutting the release. |
+| 3 | Click through preview security/retry, variant accent and audio pause in a browser | These 1.3.8 fixes are covered by unit tests, CSS/source checks and fake-timer tests, not an end-to-end browser run. | Use a synthetic package with a remote image background and a failing fetch; open a design with a variant and change accent; scroll a Library card with an audio visualizer. |
+| 4 | Review the recoloured palette designs visually | The 28 designs in seven families were recoloured by hue shift in 1.3.6 and not viewed on a Windows display. | Open a few (minimal, luxury, terminal, futuristic) in Studio or a clock window; check contrast and readability. |
+| 5 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 6 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
 
 ## Done in this cycle (1.3.7)
 

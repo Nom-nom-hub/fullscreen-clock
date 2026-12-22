@@ -4,6 +4,25 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.3.8 — 2026-12-22
+
+### Added
+
+- **Utilities page redesigned.** Utilities has a clear one-line purpose and two groups: **Timers** (Stopwatch, Countdown, Pomodoro) and **Schedule & conditions** (Alarms, Weather). Each tool is a card with an icon tile, short description, status badge, display panel and actions. Alarms have a tidy empty state and a “New alarm” form panel. Cards lift slightly on hover with an accent edge highlight and show a focus ring for keyboard users. The layout is three columns on wide screens, two on medium screens and one on narrow screens, in dark and light themes. Every existing tool and action is unchanged, including Weather refresh and the Weather settings button that opens Settings → Weather. Before/after screenshots: `docs/screenshots/rel138-utilities-*.jpg` at 1600×900, 1366×700 and 390×844.
+
+### Fixed
+
+- **Sourcery review findings from PRs #7, #9, #13 and #14 (29 inline comments triaged).** 28 were valid and are fixed; one was already fixed on current main (uninstall already filters `origin === 'imported'`, so user designs were not deleted). No finding was rejected. Full table in `engineering/quality-report.md`.
+  - **Marketplace installs and duplicate cleanup (#7).** Uninstalling an item keeps a design that another install record still points at, and replacing an older install does the same. Duplicate cleanup never merges a user design or built-in with an identical imported copy. Reference remapping now also rewrites history snapshots and saved clock-window design ids, and the store uses the remapped history. Reinstall adoption only adopts another imported marketplace copy, searches designs staged earlier in the same package, and keeps names unique when it restores an item name; built-ins are never renamed.
+  - **Sidebar and narrow windows (#9).** Expanding the menu at 1080px or narrower now shows the full sidebar; narrow windows start as the icon rail until the user presses Expand. The expanded sidebar is 14.25rem wide and the brand text truncates before the collapse button, so the header no longer overlaps. Nav buttons have accessible names in collapsed mode (`aria-label`). Other tabs follow the saved sidebar preference through the `storage` event. The collapsed storage chip keeps its status dot. Smooth page scrolling turns off for the OS reduced-motion preference and for the in-app Reduce motion setting.
+  - **Marketplace previews (#13).** Preview packages are validated and sanitized before rendering; invalid designs are skipped (or show “Preview unavailable”), and remote image/video background URLs are stripped so viewing a card never contacts a publisher host. A generation counter drops in-flight responses after `clearPreviews()`. The preview observer stays active and pauses cards that scroll away. Visible cards re-request previews after a sync clears the cache. Failed previews are retried after 5 seconds. Any successful catalog sync, including background refresh, clears the preview cache.
+  - **Accent color and animations (#14).** Accent changes now recolour saved variants too (their elements and accent). HSL/HSLA colours and low-saturation or near-white chromatic colours are shifted, and only colour-valued properties are rewritten, so authored text and names stay unchanged. The Loop forever toggle now works for Rotate, Pulse, Float and Breathe (they still default to Loop forever); choosing an entrance animation turns Loop forever off. Animated CSS backgrounds and the audio visualizer draw loop pause while a stage is not playing. The in-app reduced-motion setting no longer disables element animation loops. The loop regression test now checks the data-loop rule and that no rule forces infinite against it.
+
+### Notes
+
+- Shipped from merged PR #7 (`9a3c84a`), PR #9, PR #13 (`21171fb`) and PR #14 (`dedb46a`) review comments handled before this release. New regression tests cover the store/dedupe remap, shared uninstall, adoption, preview sanitizing, stale responses, retry timers, accent variants/HSL/low-saturation/text, loop CSS and paused stages. Suite: 31 files, 313 tests.
+- CodeRabbit summaries on the four PRs carried no defects: PR #7 and #9 reported “Review failed” because the PR was closed, PR #13 was “review in progress”, and PR #14 had no summary comment.
+
 ## 1.3.7 — 2026-12-22
 
 ### Added

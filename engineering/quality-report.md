@@ -2,6 +2,78 @@
 
 # Quality report
 
+## Cycle 1.3.8 — Sourcery triage, Utilities redesign and release verification (2026-12-22 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, PRs #7, #9, #13 and #14 review comments, release v1.3.8, GitHub Pages landing site, local production build (Chromium).
+
+### Sourcery triage (all inline comments on PRs #7, #9, #13, #14)
+
+Fetched `repos/Nom-nom-hub/fullscreen-clock/pulls/{7,9,13,14}/comments` and issue comments. 29 inline comments from `sourcery-ai[bot]` total: **28 valid and fixed, 1 already fixed on main, 0 rejected.** CodeRabbit summaries contained no defects: PR #7 and #9 reported “Review failed (PR closed)”, PR #13 “review in progress”, PR #14 none.
+
+| PR | Comment id | Finding | Verdict | Fix / evidence |
+| --- | --- | --- | --- | --- |
+| #7 | 5023693881 | Uninstall removes a shared design | Fixed | `uninstallMarketplaceItem` keeps design ids referenced by other install records; reinstall replacement does the same; test “shared marketplace designs stay installed” |
+| #7 | 5023693892 | Saved references lose remapped designs | Fixed | `applyDesignRemap` remaps history snapshots and `settings.windows.saved`; store keeps `remapped.history`; test “remaps history snapshots and saved clock windows” |
+| #7 | 5023693903 | Uninstall deletes a user design | Already fixed on main | Current main filters `d.origin === 'imported'` in `uninstallMarketplaceItem`; no change needed |
+| #7 | 5023693919 | Installing renames a built-in design | Fixed | Adoption only matches `origin === 'imported'`; test keeps a built-in `Aurora Bokeh 2` unchanged |
+| #7 | 5023693934 | Package installs duplicate designs | Fixed | Adoption pool is `[...designs, ...newDesigns]` |
+| #7 | 5023693949 | Adoption creates ambiguous names | Fixed | Restores names with `uniqueName(d.name, pool, existing.id)` |
+| #9 | 5023947985 | Expand leaves sidebar collapsed | Fixed | Removed forced rail rules from the 1080px media block; narrow windows start collapsed in state; browser at 900px: Expand gave 228px width and visible labels |
+| #9 | 5023947996 | Header controls overflow into content | Fixed | Sidebar 14.25rem, brand flex shrink + ellipsis, toggle fixed; at 900px brand right 177.4 < toggle left 183.0 |
+| #9 | 5023948004 | Studio button has no accessible name | Fixed | `aria-label` on all five nav buttons; browser labels present |
+| #9 | 5023948015 | Tabs disagree about sidebar preference | Fixed | `storage` event listener updates `sidebarCollapsed`; browser storage events collapsed and expanded the sidebar |
+| #9 | 5023948025 | Collapsed storage chip loses status dot | Fixed | Selector hides `> span:not(.dot)`; browser at 390px dot visible |
+| #9 | 5023948038 | Branding overlaps toggle | Fixed | Same header fix; no clipping at 1600×900, 1366×700 or expanded 900px |
+| #13 | 5024232569 | Previews contact embedded hosts | Fixed | `sanitizePreviewDesign` clears remote `image.src`/`video.src`; test checks stripped `https://evil.example/tracker.png` |
+| #13 | 5024232581 | Malformed previews break the marketplace | Fixed | `sanitizePreviewDesign`/`sanitizePreviewPackage` validate with `validateDesign`, skip invalid plugin designs, reject invalid design packages; tests pass null and 42 through and keep only the valid design |
+| #13 | 5024232588 | Cleared previews return stale packages | Fixed | Generation counter in `previews.ts`, queue cleared in `clearPreviews`; fake-timer test resolves a pending fetch after clear and cache stays empty |
+| #13 | 5024232593 | Scrolled-away previews keep playing | Fixed | Continuous `IntersectionObserver` updates `inView`; `StageSurface playing={inView}`; background CSS and audio draw loop pause when not playing |
+| #13 | 5024232601 | Synced cards stay on placeholders | Fixed | Preview effect depends on `entry?.status`; `clearPreviews()` emits and visible cards request again |
+| #13 | 5024232607 | Background refresh keeps stale previews | Fixed | `syncMarketplace` calls `clearPreviews()` when any catalog updates; manual sync still calls it |
+| #13 | 5024232613 | Transient failures persist all session | Fixed | Error entries are deleted after `PREVIEW_RETRY_MS` (5 s) and the status-dependent effect requests again; fake-timer test |
+| #14 | 5024335282 | Variants retain old colours | Fixed | `applyAccentChange` shifts each variant's elements and accent; test “shifts saved variant colours and variant accents too” |
+| #14 | 5024335291 | Authored text changes unexpectedly | Fixed | Only colour-valued keys (`*color`, `fill`, `stroke`) are rewritten; test keeps `el.name` and `config.text` unchanged |
+| #14 | 5024335301 | Loop toggle has no effect | Fixed | Removed forced `infinite` rules for Rotate/Pulse/Float/Breathe; `data-loop="true"` controls iteration count; choosing them still defaults loop on |
+| #14 | 5024335314 | Entrance animations repeat | Fixed | Inspector sets `loop: looping` when the animation type changes |
+| #14 | 5024335329 | Offscreen previews keep animating | Fixed | `.fsc-stage[data-play="false"]` pauses `.fsc-bg-layer` and blobs; `playing` reaches `AudioVizView`, whose draw loop only requests frames while playing |
+| #14 | 5024335340 | Reduced-motion scrolling still animates | Fixed | `.page { scroll-behavior: auto }` under `prefers-reduced-motion: reduce` and `[data-reduced-motion="true"]`; browser computed `auto` vs `smooth` |
+| #14 | 5024335352 | HSL colors keep their old hues | Fixed | `parseAccentColor` accepts `hsl()`/`hsla()`; test rotates `hsl(30, 100%, 68%)` to hue 220 |
+| #14 | 5024335365 | Some chromatic colors retain old hues | Fixed | Only saturation below 0.01 is neutral; test shifts `hsl(30, 15%, 86%)` |
+| #14 | 5024335376 | Reduced-motion setting stops animation loops | Fixed | Removed `.fsc-el` from the `[data-reduced-motion="true"]` disable block in `clock.css`; test checks the block |
+| #14 | 5024335385 | Loop regressions go undetected | Fixed | Test asserts the `data-loop` rule is after the four animation rules, no rule forces infinite against it, and Inspector contains `loop: looping` |
+
+### Release 1.3.8
+
+| Check | Result |
+| --- | --- |
+| Version | 1.3.8 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.8 section |
+| Tag | `v1.3.8` at commit `2038ac1` |
+| Release workflow | Run `51189638590` on `windows-latest` completed with success; `Run Rust tests` 3 passed, `Run frontend tests` 31 files / 313 tests passed (marketplace 25, accent-color 9, guard 4), build and publish succeeded, log line `Published v1.3.8 with asset Fullscreen.Clock_1.3.8_x64-setup.exe` |
+| Latest | `releases/latest` → `v1.3.8`, not draft, not pre-release |
+| Assets | Installer 2,757,220 bytes + `.sig` (448 bytes), MSI 3,596,288 bytes + `.sig` (448 bytes), `latest.json` (751 bytes) |
+| `latest.json` | names version 1.3.8; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200 |
+
+### Utilities redesign checks
+
+Local production build, Chromium, screenshots `docs/screenshots/rel138-utilities-before-{1600x900,1366x700,390x844}.jpg`, `rel138-utilities-after-{1600x900,1366x700,390x844}.jpg`, `rel138-utilities-light-1600x900.jpg`.
+
+| Check | Result |
+| --- | --- |
+| Structure | 5 `.util-card` cards in 2 groups (`Timers`, `Schedule & conditions`); header eyebrow `Focus tools`, title `Utilities`, one-line purpose; icon tile, description, status badge, display panel and meta per card |
+| 1600×900 dark / light | three timer cards in a row, Alarms (2 columns) + Weather; light theme card gradient rgb(243,241,236)→rgb(251,250,248) on rgb(239,237,232) |
+| 1366×700 dark | three timer cards in a row, alarms + weather below, no overlap |
+| 390×844 dark | sidebar rail, single-column cards, 0 horizontal overflow |
+| Actions | Stopwatch Start ran (`Running`, 00:00.40), Pause and Reset; Countdown 1 min (`1:00`, `Running`), Pause/Reset; Pomodoro start/pause/reset; alarm added (1 row) and deleted (0 rows); Weather settings opened Settings with Weather visible; Enable notifications button kept |
+
+### Docs and site
+
+- Landing site `gh-pages` commit `cee980c`: “New in 1.3.8” section with four cards, nav link, version 1.3.8 in hero, feature and download copy. Live page shows “New in 1.3.8” (2) and “Version 1.3.8” (3).
+- `CHANGELOG.md`: 1.3.8 section. `docs/WINDOWS.md`: “Sourcery review fixes and Utilities redesign (1.3.8)”, expanded smoke-test checklist for 1.3.6–1.3.8 and manual checklist items 20–24. README: tests badge 313, 1.3.8 verification bullet, release facts, not-verified note, website badge kept. Engineering records updated.
+
+Checks: `tsc --noEmit` pass, `vitest run` 31 files / 313 tests pass locally, `npm run build` pass, Rust tests 3 passed (CI), frontend tests 313 passed (CI), marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+
+Not verified (Windows PC only): installed 1.3.8 app, updater receiving 1.3.8, Utilities and sidebar in the Windows webview, preview remote-media blocking/retry, variant accent and audio visualizer pause (covered by unit/CSS/source tests, not clicked through in a browser), plus the earlier Windows-only items. A short smoke-test checklist for 1.3.6–1.3.8 is in `docs/WINDOWS.md`.
+
 ## Cycle 1.3.7 — release verification (2026-12-22 UTC)
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.7, GitHub Pages landing site, local production build (Chromium).
