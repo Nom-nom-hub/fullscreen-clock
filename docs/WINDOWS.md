@@ -54,6 +54,12 @@ The desktop shell enforces a Content Security Policy (`app.security.csp` in `src
 - On install, `installMarketplaceItem` checks the library for a design with the same base name and the same fingerprint. If one exists, it adopts that copy, restores the item's name and adds its id to the new install record, so no "Name 2" copy is created.
 - `tests/merged-code-guard.test.ts` fails the suite if `src/services/dedupe.ts`, its wiring in `src/store/appStore.ts`, the `state_extra` schema or the Rust tests are missing. This keeps an old snapshot or docs push from silently removing merged code.
 
+## Colour picker and Marketplace tabs (1.3.6)
+
+- `ColorField` in `src/components/ui.tsx` draws its popover with `createPortal` into `document.body`, so it is not clipped by the scrollable Inspector panel. The button and popover refs (`btnRef`, `popRef`) are measured in `useLayoutEffect`. `pos` sets `left` and `top`: left is clamped to at least 8 px from the viewport left and at most 8 px from the right; the popover opens 6 px below the button, or above it when the bottom would pass the viewport edge, and never above 8 px. The list repositions on window resize and scroll. The CSS rule is `.colorfield-pop` (`position: fixed`, `z-index: 400`, `width: min(15rem, calc(100vw - 1rem))`, `max-height: calc(100vh - 1rem)`, `overflow-y: auto`).
+- `Marketplace.tsx` has three tabs in a `Segmented` control inside `.mkt-tabs`: Designs (`counts.design`), Plugins (`counts.plugin`) and Installed (`counts.installed`). The kind filter has no "all" value: the list shows only the current kind. The search box and source filter are shown only on Designs and Plugins. `counts.installed` is the number of installed records, so installing an item raises the Installed count.
+- The Release workflow runs `npm test` (vitest) after `cargo test` and before the build, so `tests/merged-code-guard.test.ts` runs in CI.
+
 ## Automatic backups
 
 - Every automatic or manual state backup is a JSON file in `%APPDATA%\com.fullscreenclock.app\backups\`, named `backup-<unix millis>-<reason>.json` (`reason` is `auto`, `manual`, `pre-restore` or `pre-import`).
@@ -145,6 +151,8 @@ These items need real Windows hardware and cannot be verified on Linux:
 11. **Saved state (1.3.4)**: install a marketplace design, create a reusable component, make a History version and close the app. Relaunch: the install record, component, history and backup timestamp are still there. Update from 1.3.3 with existing designs and settings: the database migrates to schema version 2 and the designs stay intact.
 12. **Edit in Studio (1.3.4)**: open a clock window with Present or `open_clock`, then press Edit in Studio. The main window comes to the front, Design Studio opens the same design, and the clock window closes.
 13. **Duplicate cleanup (1.3.5)**: with an older library that shows "Name" and "Name 2" copies of one marketplace design, relaunch after updating. The Library shows one copy, a favorite or monitor assignment on the duplicate still points at it, and reinstalling the item keeps one copy with the item's name.
+14. **Colour picker (1.3.6)**: in Design Studio on a narrow window, open the Background colour and an element colour near the right and bottom edges. The popover stays fully inside the window, opens above the button when there is no room below, and scrolls when the window is short. A click outside or Escape closes it.
+15. **Marketplace tabs (1.3.6)**: the Designs, Plugins and Installed tabs show their counts and only that kind of item. Search and the source filter work on Designs and Plugins and are hidden on Installed. Installing a design raises the Installed count.
 
 ## What was not verified on the Linux cloud machine
 

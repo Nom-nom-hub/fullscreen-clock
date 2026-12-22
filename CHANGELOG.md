@@ -4,6 +4,17 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.3.6 — 2026-12-22
+
+### Fixed
+
+- **The colour picker stays on screen.** The colour popover in Design Studio (Background colour, element colours, gradient stops and other colour fields) was drawn inside the scrollable Inspector panel, so near the right edge or bottom of the window it could be cut off. It is now drawn at the page level with fixed position: its left edge is kept inside the viewport, it opens above the button when there is no room below, and it gets its own scroll bar when the window is short. It closes on a click outside or on Escape.
+- **The Marketplace separates designs, plugins and installed items with tabs.** The Marketplace now has three tabs with live counts: Designs, Plugins and Installed. Designs shows only designs, Plugins shows only plugins, and Installed shows only the installed list. Search and the source filter stay on the Designs and Plugins tabs and are hidden on Installed. Installing an item updates the Installed count.
+
+### Notes
+
+- Older saved state is kept. The release workflow now runs the frontend tests (`npm test`, vitest) before the build, next to the Rust tests, so the merged-code guard test runs on every release.
+
 ## 1.3.5 — 2026-12-22
 
 ### Fixed

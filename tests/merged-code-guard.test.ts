@@ -42,11 +42,30 @@ describe('guard: merged PR code stays on main', () => {
     expect(read('src-tauri/src/lib.rs')).toMatch(/commands::windows::open_in_studio\b/);
   });
 
-  it('the Release workflow runs cargo test before building', () => {
+  it('PR #8 colour popover and Marketplace tabs are present', () => {
+    const ui = read('src/components/ui.tsx');
+    for (const marker of ['createPortal', 'btnRef', 'popRef', 'useLayoutEffect', 'className="colorfield-pop"']) {
+      expect(ui, `ui.tsx must keep ${marker}`).toContain(marker);
+    }
+    const css = read('src/styles/app.css');
+    for (const marker of ['position: fixed', 'z-index: 400', 'width: min(15rem, calc(100vw - 1rem))', 'max-height: calc(100vh - 1rem)', 'overflow-y: auto', '.mkt-tabs']) {
+      expect(css, `app.css must keep ${marker}`).toContain(marker);
+    }
+    const mkt = read('src/marketplace/Marketplace.tsx');
+    expect(mkt).toContain("type KindFilter = 'design' | 'plugin' | 'installed'");
+    expect(mkt).toContain('Designs (${counts.design})');
+    expect(mkt).toContain('Plugins (${counts.plugin})');
+    expect(mkt).toContain('Installed (${counts.installed})');
+    expect(mkt).not.toMatch(/KindFilter\s*=\s*[^;]*'all'/);
+  });
+
+  it('the Release workflow runs cargo test and npm test before building', () => {
     const release = read('.github/workflows/release.yml');
-    const testAt = release.indexOf('cargo test');
+    const rustAt = release.indexOf('cargo test');
+    const frontAt = release.indexOf('npm test');
     const buildAt = release.indexOf('npm run tauri build');
-    expect(testAt).toBeGreaterThan(-1);
-    expect(buildAt).toBeGreaterThan(testAt);
+    expect(rustAt).toBeGreaterThan(-1);
+    expect(frontAt).toBeGreaterThan(rustAt);
+    expect(buildAt).toBeGreaterThan(frontAt);
   });
 });
