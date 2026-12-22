@@ -49,7 +49,7 @@ Styling uses CSS variables with dark-first tokens and a light theme; every contr
 
 - `npm run dev`: Vite dev server.
 - `npm run build`: typecheck and production build into `dist/`.
-- `npm test`: Vitest suite (109 tests).
+- `npm test`: Vitest suite (124 tests).
 - `npm run tauri build`: Windows installer (MSI + NSIS) from `src-tauri/` on a Windows machine with Rust and the Tauri CLI. The Release workflow runs the same build on every new version.
 
 See `docs/WINDOWS.md` for the Windows shell, installer configuration and native behaviours. See `docs/UPDATES.md` for releases and in-app updates.
@@ -65,11 +65,14 @@ Verified on this Linux cloud machine, in a real browser (Chromium) at 1440×900 
 - Settings → Appearance shows the “Clock theme” control (Match app / Dark / Light); Settings → About shows the Software updates row and the web-build note in the browser.
 - `tsc --noEmit` passes; `npm run build` passes; 124 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
 
-Not verifiable here (needs a Windows machine with Rust):
+Checked by the GitHub Release workflow on a Windows runner:
 
-- Compiling and running `src-tauri/` and producing the MSI/NSIS installer.
-- Real tray icon and menu, global shortcuts, launch at sign-in, native notifications and system monitor enumeration.
+- `src-tauri/` compiles on Windows (Rust stable), and the build produces the NSIS setup file, the MSI, their `.sig` files and `latest.json`. The v1.0.0 release is published with these assets, and `releases/latest/download/latest.json` and the installer URL in it answer with HTTP 200.
+
+Not verifiable here (needs a real Windows PC):
+
+- Running the installed Windows app: tray icon and menu, global shortcuts, launch at sign-in, native notifications and system monitor enumeration.
 - Real multi-display layout and window placement across mixed DPI and unplugged displays. The placement rules are unit-tested in `tests/desktop.test.ts` and mirrored in Rust.
-- The in-app updater end to end: the Rust updater plugins, the Release workflow run and installing an update on a real Windows PC. The GitHub check, download, install and restart code paths in the app cannot run in a browser.
+- The in-app updater as a user sees it: check, download, signature check, install and restart inside the running Windows app. The GitHub check, download, install and restart code paths in the app cannot run in a browser.
 
 In the browser, displays 2 and 3 are clearly labelled virtual preview slots; the browser cannot place windows on separate physical monitors.
