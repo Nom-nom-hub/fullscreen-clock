@@ -882,3 +882,108 @@ button.hud-pill:hover {
     display: inline-flex !important;
   }
 }
+
+/* ============ Design version history (History tab) ============ */
+
+.left-tabs {
+  flex-wrap: wrap;
+}
+
+.history-tools {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.7rem;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--panel-2);
+}
+
+.history-row:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-3);
+}
+
+.history-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.history-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 11rem;
+}
+
+.history-meta {
+  font-size: 0.66rem;
+  color: var(--text-3);
+  line-height: 1.3;
+}
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex: none;
+}
+
+/* ============ Library: open on display ============ */
+
+.design-card-hover {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  align-content: flex-end;
+}
+
+.design-card-hover .btn {
+  padding-inline: 0.6rem;
+  font-size: 0.7rem;
+}
+
+.open-display-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.od-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.od-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.od-note {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-3);
+}

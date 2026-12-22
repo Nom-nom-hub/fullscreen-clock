@@ -1,21 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Field, Icon, IconButton, Modal, NumberInput, Select, Segmented, Slider, TextInput, TimezoneField, Toggle } from '../components/ui';
-import type { Design, Settings as AppSettings, ShortcutMap } from '../schema/types';
-import { DEFAULT_SHORTCUTS } from '../schema/defaults';
+import type { BackupMeta, ClockWindowConfig, Design, MonitorOverride, Settings as AppSettings, ShortcutMap } from '../schema/types';
+import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
 import { appStore, useApp } from '../store/appStore';
 import { downloadText, exportBundle, importDesignText, safeFileName } from '../schema/io';
 import { toast } from '../services/notify';
-import { getAppInfo, isDesktop, listMonitors, registerGlobalShortcuts, setStartup, writeExport, type AppInfo, type MonitorInfo } from '../services/desktop';
+import {
+  closeClockWindow,
+  focusClockWindow,
+  getAppInfo,
+  isDesktop,
+  listClockWindows,
+  listMonitors,
+  openClockWindow,
+  registerGlobalShortcuts,
+  setStartup,
+  writeExport,
+  type AppInfo,
+  type ClockWindowInfo,
+  type MonitorInfo,
+} from '../services/desktop';
 import { checkForUpdate, installUpdate, restartApp, useUpdateState } from '../services/updater';
 
-type SectionId = 'general' | 'display' | 'time' | 'appearance' | 'performance' | 'storage' | 'shortcuts' | 'weather' | 'about';
+type SectionId = 'general' | 'display' | 'time' | 'appearance' | 'screensaver' | 'performance' | 'accessibility' | 'storage' | 'shortcuts' | 'weather' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
   { id: 'general', label: 'General', icon: 'settings' },
   { id: 'display', label: 'Display', icon: 'monitor' },
   { id: 'time', label: 'Time', icon: 'clock' },
   { id: 'appearance', label: 'Appearance', icon: 'palette' },
+  { id: 'screensaver', label: 'Screensaver', icon: 'eye' },
   { id: 'performance', label: 'Performance', icon: 'sparkles' },
+  { id: 'accessibility', label: 'Accessibility', icon: 'type' },
   { id: 'storage', label: 'Storage', icon: 'download' },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'studio' },
   { id: 'weather', label: 'Weather', icon: 'cloud' },
@@ -183,6 +199,8 @@ export function Settings({ onTestClock }: Props) {
             </div>
           ) : null}
 
+          {section === 'display' ? <DisplaysManager /> : null}
+
           {section === 'time' ? (
             <div className="card">
               <h3 className="card-title">Time</h3>
@@ -247,6 +265,64 @@ export function Settings({ onTestClock }: Props) {
             </div>
           ) : null}
 
+          {section === 'screensaver' ? (
+            <div className="card">
+              <h3 className="card-title">Screensaver</h3>
+              <p className="card-desc">After the idle time the app shows either a slowly moving clock (so static pixels do not burn in) or a blank black screen. Any key or mouse movement closes it by default.</p>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Enable screensaver</div>
+                  <div className="setting-row-desc">Works in the main window and in the Windows clock windows. A clock window shows the design it is displaying.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.screensaver.enabled} onChange={(v) => appStore.updateSettings({ screensaver: { ...s.screensaver, enabled: v } })} label="Enable screensaver" /></div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Start after</div>
+                  <div className="setting-row-desc">Minutes without mouse or keyboard input.</div>
+                </div>
+                <div className="setting-row-ctl grow"><Slider value={s.screensaver.idleMinutes} min={1} max={240} step={1} suffix=" min" ariaLabel="Screensaver idle minutes" onChange={(v) => appStore.updateSettings({ screensaver: { ...s.screensaver, idleMinutes: v } })} /></div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">What to show</div>
+                  <div className="setting-row-desc">“Moving clock” drifts the default design around the screen. “Blank screen” shows solid black.</div>
+                </div>
+                <div className="setting-row-ctl">
+                  <Segmented value={s.screensaver.mode} onChange={(v) => appStore.updateSettings({ screensaver: { ...s.screensaver, mode: v as 'clock' | 'blank' } })} options={[{ value: 'clock', label: 'Moving clock' }, { value: 'blank', label: 'Blank screen' }]} ariaLabel="Screensaver mode" />
+                </div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Exit on input</div>
+                  <div className="setting-row-desc">When off, the screensaver stays until you press Esc or click the exit button.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.screensaver.exitOnInput} onChange={(v) => appStore.updateSettings({ screensaver: { ...s.screensaver, exitOnInput: v } })} label="Exit screensaver on input" /></div>
+              </div>
+            </div>
+          ) : null}
+
+          {section === 'performance' ? (
+            <div className="card">
+              <h3 className="card-title">Performance monitor</h3>
+              <p className="card-desc">A small live panel shows frames per second, frame time, slow frames, JavaScript memory (when the browser exposes it) and DOM node count. It samples only while the panel is visible.</p>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Show performance overlay</div>
+                  <div className="setting-row-desc">In the app window: Library, Studio, Utilities and Settings.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.performance.showOverlay} onChange={(v) => appStore.updateSettings({ performance: { ...s.performance, showOverlay: v } })} label="Show performance overlay" /></div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Show overlay on clock windows</div>
+                  <div className="setting-row-desc">Also show the panel in Clock Mode and in Windows clock windows.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.performance.showOnClocks} onChange={(v) => appStore.updateSettings({ performance: { ...s.performance, showOnClocks: v } })} label="Show overlay on clock windows" /></div>
+              </div>
+            </div>
+          ) : null}
+
           {section === 'performance' ? (
             <div className="card">
               <h3 className="card-title">Performance</h3>
@@ -274,6 +350,41 @@ export function Settings({ onTestClock }: Props) {
                   <div className="setting-row-label">Hidden-window behavior</div>
                   <div className="setting-row-desc">The scheduler stops when the window is hidden and resyncs to the system clock when it returns.</div>
                 </div>
+              </div>
+            </div>
+          ) : null}
+
+          {section === 'accessibility' ? (
+            <div className="card">
+              <h3 className="card-title">Accessibility</h3>
+              <p className="card-desc">These options apply across the whole app. The app already supports keyboard use on every control, screen-reader labels, reduced motion and a light or dark theme.</p>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">High contrast</div>
+                  <div className="setting-row-desc">Stronger text, borders and focus rings for bright rooms and low vision.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.accessibility.highContrast} onChange={(v) => appStore.updateSettings({ accessibility: { ...s.accessibility, highContrast: v } })} label="High contrast" /></div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Larger text</div>
+                  <div className="setting-row-desc">Increases the text size of the whole interface by 12.5 percent.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.accessibility.largeText} onChange={(v) => appStore.updateSettings({ accessibility: { ...s.accessibility, largeText: v } })} label="Larger text" /></div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Underline links</div>
+                  <div className="setting-row-desc">Links in text are underlined so they do not rely on colour alone.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.accessibility.underlineLinks} onChange={(v) => appStore.updateSettings({ accessibility: { ...s.accessibility, underlineLinks: v } })} label="Underline links" /></div>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Keyboard hints</div>
+                  <div className="setting-row-desc">Shows shortcut keys next to actions that have one.</div>
+                </div>
+                <div className="setting-row-ctl"><Toggle checked={s.accessibility.keyboardHints} onChange={(v) => appStore.updateSettings({ accessibility: { ...s.accessibility, keyboardHints: v } })} label="Keyboard hints" /></div>
               </div>
             </div>
           ) : null}
@@ -525,6 +636,7 @@ function StorageSection() {
 
   return (
     <>
+      <BackupsCard />
       <div className="card">
         <h3 className="card-title">Where your work lives</h3>
         <p className="card-desc">Designs, alarms, collections and settings are saved on this device only.</p>
@@ -648,6 +760,371 @@ function ShortcutsSection() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+function formatStamp(value: string | number): string {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString();
+}
+
+function backupReasonLabel(reason: string): string {
+  switch (reason) {
+    case 'auto':
+      return 'Automatic';
+    case 'manual':
+      return 'Manual';
+    case 'pre-restore':
+      return 'Before restore';
+    case 'pre-import':
+      return 'Before import';
+    default:
+      return reason;
+  }
+}
+
+function BackupsCard() {
+  const app = useApp();
+  const cfg = app.settings.backups;
+  const [items, setItems] = useState<BackupMeta[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setItems(await appStore.listBackups());
+    } catch {
+      setItems([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, app.lastBackupAt]);
+
+  const backupNow = async () => {
+    setBusy(true);
+    await appStore.createBackup('manual');
+    setBusy(false);
+    await refresh();
+  };
+
+  const restore = async (id: string) => {
+    setConfirmId(null);
+    setBusy(true);
+    await appStore.restoreBackup(id);
+    setBusy(false);
+    await refresh();
+  };
+
+  const remove = async (id: string) => {
+    setBusy(true);
+    await appStore.deleteBackup(id);
+    setBusy(false);
+    await refresh();
+  };
+
+  return (
+    <div className="card">
+      <h3 className="card-title">Automatic backups &amp; recovery</h3>
+      <p className="card-desc">A backup is a full copy of your designs, alarms, collections and settings, kept on this device. If the saved data cannot be read, the newest readable backup is restored automatically at start.</p>
+      <div className="setting-row">
+        <div className="setting-row-text">
+          <div className="setting-row-label">Automatic backups</div>
+          <div className="setting-row-desc">Takes a backup on a timer after your data changes. Off means only manual backups.</div>
+        </div>
+        <div className="setting-row-ctl">
+          <Toggle checked={cfg.auto} onChange={(v) => appStore.updateSettings({ backups: { ...cfg, auto: v } })} label="Automatic backups" />
+        </div>
+      </div>
+      <div className="setting-row">
+        <div className="setting-row-text">
+          <div className="setting-row-label">Backup interval</div>
+          <div className="setting-row-desc">Minutes between automatic backups (1 to 1440).</div>
+        </div>
+        <div className="setting-row-ctl grow">
+          <NumberInput value={cfg.intervalMinutes} min={1} max={1440} step={1} suffix=" min" ariaLabel="Backup interval minutes" onChange={(v) => appStore.updateSettings({ backups: { ...cfg, intervalMinutes: Math.min(1440, Math.max(1, Math.round(v))) } })} />
+        </div>
+      </div>
+      <div className="setting-row">
+        <div className="setting-row-text">
+          <div className="setting-row-label">Backups to keep</div>
+          <div className="setting-row-desc">The oldest backup is removed when a new one passes this limit.</div>
+        </div>
+        <div className="setting-row-ctl grow">
+          <Slider value={cfg.keep} min={1} max={50} step={1} ariaLabel="Backups to keep" onChange={(v) => appStore.updateSettings({ backups: { ...cfg, keep: Math.round(v) } })} />
+        </div>
+      </div>
+      <div className="setting-row">
+        <div className="setting-row-text">
+          <div className="setting-row-label">Back up now</div>
+          <div className="setting-row-desc">{app.lastBackupAt ? `Last backup: ${formatStamp(app.lastBackupAt)}` : 'No backup has been taken yet.'}</div>
+        </div>
+        <div className="setting-row-ctl">
+          <Button icon="save" variant="primary" disabled={busy} onClick={() => void backupNow()}>Back up now</Button>
+        </div>
+      </div>
+      <div className="backup-list" role="list" aria-label="Saved backups">
+        {items.length === 0 ? (
+          <div className="hint-box" style={{ marginTop: '0.6rem' }}>
+            <Icon name="clock" size={15} />
+            <div>No backups yet. Press “Back up now” or wait for the next automatic backup.</div>
+          </div>
+        ) : (
+          items.map((b) => (
+            <div className="setting-row backup-row" role="listitem" key={b.id}>
+              <div className="setting-row-text">
+                <div className="setting-row-label">{formatStamp(b.createdAt)} <span className="badge" style={{ marginLeft: 6 }}>{backupReasonLabel(b.reason)}</span></div>
+                <div className="setting-row-desc">{b.designs} design{b.designs === 1 ? '' : 's'} · {Math.max(1, Math.round(b.size / 1024))} KB</div>
+              </div>
+              <div className="setting-row-ctl">
+                <Button size="sm" icon="reset" disabled={busy} onClick={() => setConfirmId(b.id)}>Restore</Button>
+                <IconButton label={`Delete backup from ${formatStamp(b.createdAt)}`} icon="trash" size="sm" disabled={busy} onClick={() => void remove(b.id)} />
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+      <Modal
+        open={!!confirmId}
+        title="Restore this backup?"
+        onClose={() => setConfirmId(null)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancel</Button>
+            <Button variant="primary" icon="reset" onClick={() => confirmId && void restore(confirmId)}>Restore backup</Button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          Your current designs, settings, alarms and collections are replaced by the backup. A safety backup of the current state is taken first, so you can go back.
+        </p>
+      </Modal>
+    </div>
+  );
+}
+
+const TONE_OPTIONS = [
+  { value: 'auto', label: 'Match app' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+];
+
+function DisplaysManager() {
+  const app = useApp();
+  const s = app.settings;
+  const desktop = isDesktop();
+  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [windows, setWindows] = useState<ClockWindowInfo[]>([]);
+  const [busy, setBusy] = useState(false);
+  const overrides = s.monitors.overrides ?? {};
+  const saved = Array.isArray(s.windows?.saved) ? s.windows.saved : [];
+
+  const refreshMonitors = useCallback(async () => {
+    try {
+      setMonitors(await listMonitors());
+    } catch {
+      setMonitors([]);
+    }
+  }, []);
+
+  const refreshWindows = useCallback(async () => {
+    try {
+      setWindows(await listClockWindows());
+    } catch {
+      setWindows([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshMonitors();
+    void refreshWindows();
+  }, [refreshMonitors, refreshWindows]);
+
+  const designOptions = app.designs.map((d) => ({ value: d.id, label: d.name }));
+  const overrideFor = (key: string): MonitorOverride => overrides[key] ?? { clockTheme: 'auto', alwaysOnTop: false };
+
+  const setOverride = (key: string, patch: Partial<MonitorOverride>) => {
+    const cur = overrideFor(key);
+    appStore.updateSettings({ monitors: { ...s.monitors, overrides: { ...overrides, [key]: { ...cur, ...patch } } } });
+  };
+
+  const openOn = async (m: MonitorInfo) => {
+    const designId = s.monitors.assignments[String(m.id)] ?? s.defaultDesignId;
+    if (!designId) {
+      toast({ title: 'No design assigned', body: `Choose a design for ${m.name} first.`, tone: 'warn' });
+      return;
+    }
+    if (!desktop) {
+      toast({ title: 'Clock windows need the Windows app', body: 'Use Present in the Library to try the clock in this browser.', tone: 'info' });
+      return;
+    }
+    const ov = overrideFor(String(m.id));
+    setBusy(true);
+    const label = await openClockWindow(designId, m.id, `monitor-${m.id}`, ov.clockTheme, ov.alwaysOnTop);
+    setBusy(false);
+    if (label) toast({ title: 'Clock opened', body: `${m.name} · ${label}`, tone: 'success' });
+    else toast({ title: 'Could not open the clock window', tone: 'error' });
+    await refreshWindows();
+  };
+
+  const closeOn = async (m: MonitorInfo) => {
+    setBusy(true);
+    for (const w of windows) {
+      if (w.monitorId === m.id) await closeClockWindow(w.label);
+    }
+    setBusy(false);
+    await refreshWindows();
+  };
+
+  const closeAny = () => {
+    if (!desktop) {
+      toast({ title: 'Clock windows need the Windows app', tone: 'info' });
+      return;
+    }
+    void closeClockWindow(null).then(() => refreshWindows());
+  };
+
+  const addSaved = () => {
+    const designId = s.defaultDesignId ?? app.designs[0]?.id;
+    if (!designId) return;
+    const cfg: ClockWindowConfig = { id: newId('win'), designId, monitorKey: null, alwaysOnTop: false, clockTheme: 'auto' };
+    appStore.updateSettings({ windows: { ...s.windows, saved: [...saved, cfg] } });
+  };
+
+  const updateSaved = (id: string, patch: Partial<ClockWindowConfig>) => {
+    appStore.updateSettings({ windows: { ...s.windows, saved: saved.map((w) => (w.id === id ? { ...w, ...patch } : w)) } });
+  };
+
+  const removeSaved = (id: string) => {
+    appStore.updateSettings({ windows: { ...s.windows, saved: saved.filter((w) => w.id !== id) } });
+  };
+
+  const displayOptions = [{ value: '', label: 'Primary display' }, ...monitors.map((m) => ({ value: String(m.id), label: m.name }))];
+
+  return (
+    <>
+      <div className="card">
+        <h3 className="card-title">Displays and clock windows</h3>
+        <p className="card-desc">Give each display its own design, clock tone and always-on-top setting, then open an independent clock window on it. Every clock window is its own window and stays open while you work in the main app.</p>
+        <div className="setting-row">
+          <div className="setting-row-text">
+            <div className="setting-row-label">Reconcile when displays change</div>
+            <div className="setting-row-desc">When a display is removed, drop its assignment and refresh clock windows after sleep, resume or a display change.</div>
+          </div>
+          <div className="setting-row-ctl">
+            <Toggle checked={s.monitors.reconcileOnChange ?? true} onChange={(v) => appStore.updateSettings({ monitors: { ...s.monitors, reconcileOnChange: v } })} label="Reconcile when displays change" />
+          </div>
+        </div>
+        {monitors.length === 0 ? (
+          <div className="hint-box" style={{ marginTop: '0.6rem' }}>
+            <Icon name="monitor" size={15} />
+            <div>No displays found yet.</div>
+          </div>
+        ) : (
+          monitors.map((m) => {
+            const key = String(m.id);
+            const ov = overrideFor(key);
+            const assignedId = s.monitors.assignments[key] ?? '';
+            const openHere = windows.filter((w) => w.monitorId === m.id);
+            return (
+              <div className="setting-row display-manager-row" key={key}>
+                <div className="setting-row-text">
+                  <div className="setting-row-label">
+                    <Icon name="monitor" size={13} /> {m.name} {m.isPrimary ? <span className="badge" style={{ marginLeft: 6 }}>Primary</span> : null} {m.virtual ? <span className="badge" style={{ marginLeft: 6 }}>Virtual</span> : null}
+                  </div>
+                  <div className="setting-row-desc">
+                    {m.width} × {m.height} px{m.scaleFactor !== 1 ? ` · ${Math.round(m.scaleFactor * 100)}% scaling` : ''}{openHere.length ? ` · ${openHere.length} clock window${openHere.length === 1 ? '' : 's'} open` : ''}
+                  </div>
+                </div>
+                <div className="setting-row-ctl display-manager-ctl">
+                  <Select value={assignedId} onChange={(v) => appStore.assignMonitor(key, v || null)} options={[{ value: '', label: 'No design assigned' }, ...designOptions]} ariaLabel={`Design for ${m.name}`} />
+                  <Select value={ov.clockTheme} onChange={(v) => setOverride(key, { clockTheme: v as MonitorOverride['clockTheme'] })} options={TONE_OPTIONS} ariaLabel={`Clock tone for ${m.name}`} />
+                  <Toggle checked={!!ov.alwaysOnTop} onChange={(v) => setOverride(key, { alwaysOnTop: v })} label={`Always on top on ${m.name}`} />
+                  <Button size="sm" icon="play" disabled={busy} onClick={() => void openOn(m)} aria-label={`Open clock on ${m.name}`}>Open clock</Button>
+                  {openHere.length ? <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={() => void closeOn(m)} aria-label={`Close clock on ${m.name}`}>Close</Button> : null}
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.7rem', flexWrap: 'wrap' }}>
+          <Button size="sm" variant="ghost" icon="reset" onClick={() => { void refreshMonitors(); void refreshWindows(); }}>Refresh displays</Button>
+          <Button size="sm" variant="ghost" icon="monitor" onClick={() => { void refreshWindows(); }}>Refresh windows</Button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="card-title">Saved clock windows</h3>
+        <p className="card-desc">Saved windows reopen with the app in the Windows app. Each one has its own design, display, tone and always-on-top setting.</p>
+        <div className="setting-row">
+          <div className="setting-row-text">
+            <div className="setting-row-label">Restore saved windows on launch</div>
+            <div className="setting-row-desc">Opens every saved clock window when the Windows app starts.</div>
+          </div>
+          <div className="setting-row-ctl">
+            <Toggle checked={s.windows?.restoreOnLaunch ?? true} onChange={(v) => appStore.updateSettings({ windows: { ...s.windows, restoreOnLaunch: v } })} label="Restore saved windows on launch" />
+          </div>
+        </div>
+        {saved.length === 0 ? (
+          <div className="hint-box" style={{ marginTop: '0.6rem' }}>
+            <Icon name="monitor" size={15} />
+            <div>No saved clock windows yet. Add one here, then choose its design, display and tone.</div>
+          </div>
+        ) : (
+          saved.map((w, i) => {
+            const design = app.designs.find((d) => d.id === w.designId);
+            return (
+              <div className="setting-row display-manager-row" key={w.id}>
+                <div className="setting-row-text">
+                  <div className="setting-row-label">Saved window {i + 1} <span className="badge" style={{ marginLeft: 6 }}>{design ? design.name : 'Missing design'}</span></div>
+                  <div className="setting-row-desc">Design, display, clock tone and always-on-top.</div>
+                </div>
+                <div className="setting-row-ctl display-manager-ctl">
+                  <Select value={w.designId} onChange={(v) => updateSaved(w.id, { designId: v })} options={designOptions} ariaLabel={`Design for saved window ${i + 1}`} />
+                  <Select value={w.monitorKey ?? ''} onChange={(v) => updateSaved(w.id, { monitorKey: v === '' ? null : v })} options={displayOptions} ariaLabel={`Display for saved window ${i + 1}`} />
+                  <Select value={w.clockTheme} onChange={(v) => updateSaved(w.id, { clockTheme: v as ClockWindowConfig['clockTheme'] })} options={TONE_OPTIONS} ariaLabel={`Clock tone for saved window ${i + 1}`} />
+                  <Toggle checked={w.alwaysOnTop} onChange={(v) => updateSaved(w.id, { alwaysOnTop: v })} label={`Always on top for saved window ${i + 1}`} />
+                  <IconButton label={`Remove saved window ${i + 1}`} icon="trash" size="sm" onClick={() => removeSaved(w.id)} />
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div style={{ marginTop: '0.7rem' }}>
+          <Button size="sm" icon="plus" onClick={addSaved}>Add saved window</Button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="card-title">Open clock windows</h3>
+        <p className="card-desc">{desktop ? 'Clock windows that are open right now, including ones opened from the Library or the tray.' : 'Clock windows are a Windows app feature. The browser has no separate windows; use Present in the Library.'}</p>
+        {windows.length === 0 ? (
+          <div className="hint-box" style={{ marginTop: '0.6rem' }}>
+            <Icon name="clock" size={15} />
+            <div>No clock windows are open.</div>
+          </div>
+        ) : (
+          windows.map((w) => (
+            <div className="setting-row" key={w.label}>
+              <div className="setting-row-text">
+                <div className="setting-row-label">{w.label} <span className="badge" style={{ marginLeft: 6 }}>{app.designs.find((d) => d.id === w.designId)?.name ?? w.designId ?? 'Default design'}</span></div>
+                <div className="setting-row-desc">{w.monitorId !== null ? monitors.find((m) => m.id === w.monitorId)?.name ?? `Display ${w.monitorId + 1}` : 'Primary display'}{w.theme ? ` · ${w.theme} tone` : ''}</div>
+              </div>
+              <div className="setting-row-ctl">
+                <Button size="sm" icon="eye" onClick={() => { void focusClockWindow(w.label); }} aria-label={`Focus ${w.label}`}>Focus</Button>
+                <IconButton label={`Close ${w.label}`} icon="close" size="sm" onClick={() => { void closeClockWindow(w.label).then(() => refreshWindows()); }} />
+              </div>
+            </div>
+          ))
+        )}
+        {windows.length > 1 ? (
+          <div style={{ marginTop: '0.7rem' }}>
+            <Button size="sm" variant="ghost" icon="close" onClick={closeAny}>Close all clock windows</Button>
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
 

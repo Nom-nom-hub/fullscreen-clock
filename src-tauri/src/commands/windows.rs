@@ -1,7 +1,35 @@
 //! Clock window management: borderless fullscreen, multi-monitor placement.
 //! Clock windows use labels `clock-<n>`. The main window is never closed from here.
 
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use serde::Serialize;
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+/// One open clock window. Built from the window URL (`?design=…&monitor=…&theme=…`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClockWindowInfo {
+    pub label: String,
+    pub design_id: Option<String>,
+    pub monitor_id: Option<u32>,
+    pub theme: Option<String>,
+}
+
+fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>) {
+    let mut design = None;
+    let mut monitor = None;
+    let mut theme = None;
+    if let Ok(url) = window.url() {
+        for (key, value) in url.query_pairs() {
+            match key.as_ref() {
+                "design" => design = Some(value.to_string()),
+                "monitor" => monitor = value.parse::<u32>().ok(),
+                "theme" if value == "light" || value == "dark" => theme = Some(value.to_string()),
+                _ => {}
+            }
+        }
+    }
+    (design, monitor, theme)
+}
 
 fn sanitize_token(s: &str, max: usize) -> String {
     s.chars()
@@ -18,6 +46,8 @@ pub fn open_clock_window(
     design_id: Option<String>,
     monitor_id: Option<u32>,
     display_key: Option<String>,
+    theme: Option<String>,
+    always_on_top: Option<bool>,
 ) -> Result<String, String> {
     let monitors = app.available_monitors().map_err(|e| format!("Could not read displays: {e}"))?;
     let primary_geom = app
@@ -71,6 +101,10 @@ pub fn open_clock_window(
         url.push_str("&displayKey=");
         url.push_str(&k);
     }
+    if let Some(t) = theme.as_deref().filter(|t| *t == "light" || *t == "dark") {
+        url.push_str("&theme=");
+        url.push_str(t);
+    }
 
     let window = WebviewWindowBuilder::new(app, label.as_str(), WebviewUrl::App(url.into()))
         .title("Fullscreen Clock")
@@ -87,6 +121,9 @@ pub fn open_clock_window(
         let _ = window.set_size(PhysicalSize::new(w, h));
     }
     let _ = window.set_fullscreen(true);
+    if always_on_top == Some(true) {
+        let _ = window.set_always_on_top(true);
+    }
     window.show().map_err(|e| format!("Could not show the clock window: {e}"))?;
     let _ = window.set_focus();
     Ok(label)
@@ -98,7 +135,7 @@ pub fn open_clock_window(
 pub fn open_clock_on_default(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
-        if let Err(e) = open_clock_window(&app, None, None, None) {
+        if let Err(e) = open_clock_window(&app, None, None, None, None, None) {
             eprintln!("open_clock from tray failed: {e}");
         }
     });
@@ -111,8 +148,71 @@ pub async fn open_clock(
     design_id: Option<String>,
     monitor_id: Option<u32>,
     display_key: Option<String>,
+    theme: Option<String>,
+    always_on_top: Option<bool>,
 ) -> Result<String, String> {
-    open_clock_window(&app, design_id, monitor_id, display_key)
+    open_clock_window(&app, design_id, monitor_id, display_key, theme, always_on_top)
+}
+
+/// List every open clock window with the design, monitor and tone taken from its URL.
+#[tauri::command]
+pub fn list_clock_windows(app: AppHandle) -> Result<Vec<ClockWindowInfo>, String> {
+    let mut out: Vec<ClockWindowInfo> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| label.starts_with("clock-"))
+        .map(|(label, window)| {
+            let (design_id, monitor_id, theme) = window_params(&window);
+            ClockWindowInfo {
+                label,
+                design_id,
+                monitor_id,
+                theme,
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| a.label.cmp(&b.label));
+    Ok(out)
+}
+
+/// Bring one clock window to the front.
+#[tauri::command]
+pub fn focus_clock(app: AppHandle, label: String) -> Result<(), String> {
+    if !label.starts_with("clock-") {
+        return Err("Not a clock window.".to_string());
+    }
+    let window = app
+        .get_webview_window(&label)
+        .ok_or_else(|| format!("Window {label} not found."))?;
+    window.show().map_err(|e| e.to_string())?;
+    let _ = window.unminimize();
+    window.set_focus().map_err(|e| e.to_string())
+}
+
+/// Re-place every clock window on its display and re-apply fullscreen.
+/// Used after sleep/resume and after a display change.
+pub fn refresh_clock_windows_internal(app: &AppHandle) {
+    let monitors = app.available_monitors().unwrap_or_default();
+    for (label, window) in app.webview_windows() {
+        if !label.starts_with("clock-") {
+            continue;
+        }
+        let (_, monitor_id, _) = window_params(&window);
+        if let Some(mid) = monitor_id {
+            if let Some(m) = monitors.get(mid as usize) {
+                let _ = window.set_position(*m.position());
+                let _ = window.set_size(*m.size());
+            }
+        }
+        let _ = window.set_fullscreen(true);
+        let _ = window.show();
+    }
+}
+
+#[tauri::command]
+pub fn refresh_clock_windows(app: AppHandle) -> Result<(), String> {
+    refresh_clock_windows_internal(&app);
+    Ok(())
 }
 
 /// Close one clock window or all of them. The main window is never touched.

@@ -1937,3 +1937,204 @@ button.clock-hud-pill:hover {
     justify-content: flex-start;
   }
 }
+
+/* ============ Professional foundation: accessibility, perf overlay, screensaver, backups, displays ============ */
+
+/* Skip link: hidden until it receives keyboard focus. */
+.skip-link {
+  position: fixed;
+  top: -80px;
+  left: 12px;
+  z-index: 10000;
+  padding: 0.55rem 0.95rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  transition: top 0.15s ease;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+a:focus-visible {
+  box-shadow: var(--ring);
+  border-radius: 6px;
+}
+
+/* Accessibility: larger text (+12.5%) on top of the interface scale. */
+html[data-text-size='large'] {
+  font-size: calc(16px * var(--ui-scale, 1) * 1.125);
+}
+
+/* Accessibility: underline links. */
+[data-underline-links='true'] a,
+[data-underline-links='true'] a * {
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}
+
+/* Accessibility: high contrast theme overrides (dark and light). */
+[data-contrast='high'][data-theme='dark'] {
+  --bg: #000000;
+  --bg-grad: #000000;
+  --panel: #0b0c10;
+  --panel-2: #12151c;
+  --panel-3: #1b1f2a;
+  --panel-4: #262b39;
+  --line: rgba(255, 255, 255, 0.3);
+  --line-strong: rgba(255, 255, 255, 0.55);
+  --text: #ffffff;
+  --text-2: #e8ebf2;
+  --text-3: #c8cedb;
+  --accent: #ffc27d;
+  --accent-strong: #ffa24a;
+  --accent-ink: #1a0f04;
+  --accent-soft: rgba(255, 194, 125, 0.22);
+  --accent-softer: rgba(255, 194, 125, 0.12);
+  --ring: 0 0 0 2px #000000, 0 0 0 4px #ffd18f;
+}
+[data-contrast='high'][data-theme='light'] {
+  --bg: #ffffff;
+  --bg-grad: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f4f2ee;
+  --panel-3: #e8e4dc;
+  --panel-4: #d8d3c9;
+  --line: rgba(0, 0, 0, 0.34);
+  --line-strong: rgba(0, 0, 0, 0.6);
+  --text: #000000;
+  --text-2: #1d1f25;
+  --text-3: #383d49;
+  --accent: #a63c08;
+  --accent-strong: #7f2c04;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(166, 60, 8, 0.16);
+  --accent-softer: rgba(166, 60, 8, 0.08);
+  --ring: 0 0 0 2px #ffffff, 0 0 0 4px #a63c08;
+}
+[data-contrast='high'] :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+[data-contrast='high'] .card,
+[data-contrast='high'] .setting-row {
+  border-color: var(--line-strong);
+}
+
+/* Performance monitor overlay. */
+.fsc-perf-overlay {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 9000;
+  pointer-events: none;
+  min-width: 172px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(8, 9, 13, 0.84);
+  color: #e9eef7;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font: 600 11px/1.55 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.fsc-perf-overlay.is-clock {
+  top: 64px;
+  right: 18px;
+}
+.fsc-perf-title {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 10px;
+  opacity: 0.7;
+  margin-bottom: 2px;
+}
+.fsc-perf-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.fsc-perf-row span {
+  opacity: 0.68;
+  font-weight: 500;
+}
+
+/* Screensaver overlay. */
+.fsc-screensaver {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: #000000;
+  overflow: hidden;
+}
+.fsc-screensaver-blank {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+}
+.fsc-screensaver-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #05060a;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+  opacity: 0.94;
+}
+.fsc-screensaver-exit {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(10, 10, 14, 0.85);
+  color: #ffffff;
+  font-weight: 600;
+}
+.fsc-screensaver-exit:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Backups list and display manager rows. */
+.backup-list {
+  margin-top: 0.4rem;
+}
+.backup-row {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+.display-manager-row {
+  flex-wrap: wrap;
+  row-gap: 0.45rem;
+}
+.display-manager-ctl {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.display-manager-ctl .select {
+  min-width: 9.5rem;
+}
+
+/* Respect the operating system's reduced-motion preference for app chrome too. */
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

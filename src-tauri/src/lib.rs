@@ -95,10 +95,18 @@ pub fn run() {
             commands::db::backup_database,
             commands::db::restore_database,
             commands::db::get_shortcut_overrides,
+            // automatic JSON backups
+            commands::backups::create_backup,
+            commands::backups::list_backups,
+            commands::backups::read_backup,
+            commands::backups::delete_backup,
             // displays + clock windows
             commands::display::list_monitors,
             commands::windows::open_clock,
             commands::windows::close_clock,
+            commands::windows::list_clock_windows,
+            commands::windows::focus_clock,
+            commands::windows::refresh_clock_windows,
             commands::windows::set_always_on_top,
             commands::windows::set_fullscreen,
             commands::windows::show_main,
@@ -128,6 +136,28 @@ pub fn run() {
                 Ok(errors) => eprintln!("Some global shortcuts could not be registered: {}", errors.join("; ")),
                 Err(e) => eprintln!("Global shortcuts unavailable: {e}"),
             }
+
+            // Sleep/resume watcher: after a suspend the wall clock jumps forward by more than
+            // the 1 s tick, so a gap over 5 s (or a backwards jump) means the machine resumed.
+            // Tell the frontend and re-place the clock windows on their displays.
+            let watcher = app.handle().clone();
+            std::thread::spawn(move || {
+                use std::time::{Duration, SystemTime};
+                let mut last = SystemTime::now();
+                loop {
+                    std::thread::sleep(Duration::from_secs(1));
+                    let now = SystemTime::now();
+                    let jumped = match now.duration_since(last) {
+                        Ok(gap) => gap > Duration::from_secs(5),
+                        Err(_) => true,
+                    };
+                    last = now;
+                    if jumped {
+                        let _ = watcher.emit("system-resume", ());
+                        commands::windows::refresh_clock_windows_internal(&watcher);
+                    }
+                }
+            });
             Ok(())
         })
         .on_window_event(|window, event| {

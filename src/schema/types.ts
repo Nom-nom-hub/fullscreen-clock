@@ -174,6 +174,42 @@ export interface DesignSummary {
   elementCount: number;
 }
 
+/** One saved snapshot of a design, kept by the design version history. */
+export interface DesignVersion {
+  id: string;
+  designId: string;
+  savedAt: string;
+  label: string;
+  reason: 'save' | 'manual' | 'restore' | 'before-restore';
+  design: Design;
+}
+
+export type BackupReason = 'auto' | 'manual' | 'pre-restore' | 'pre-import';
+
+/** Metadata of one automatic or manual state backup. */
+export interface BackupMeta {
+  id: string;
+  createdAt: string;
+  reason: BackupReason;
+  designs: number;
+  size: number; // bytes of the stored JSON
+}
+
+/** A saved, independent clock window setup (design + display + tone). */
+export interface ClockWindowConfig {
+  id: string;
+  designId: string;
+  monitorKey: string | null; // null = primary display
+  alwaysOnTop: boolean;
+  clockTheme: 'auto' | 'dark' | 'light';
+}
+
+/** Per-display overrides on top of the plain design assignment. */
+export interface MonitorOverride {
+  clockTheme: 'auto' | 'dark' | 'light';
+  alwaysOnTop: boolean;
+}
+
 /* ---------- App settings, alarms, collections ---------- */
 
 export interface ShortcutMap {
@@ -217,9 +253,48 @@ export interface Settings {
     exportFolder: string;
     assetFolder: string;
   };
+  /** Automatic backups of the whole app state. */
+  backups: {
+    auto: boolean;
+    intervalMinutes: number; // 1..1440
+    keep: number; // newest N backups are kept (1..50)
+  };
+  /** Design version history. */
+  history: {
+    enabled: boolean;
+    maxPerDesign: number; // versions kept per design (1..100)
+  };
+  /** Screensaver: after idleMinutes without input the app shows a moving clock or a blank screen. */
+  screensaver: {
+    enabled: boolean;
+    idleMinutes: number; // 1..240
+    mode: 'clock' | 'blank';
+    exitOnInput: boolean;
+  };
+  /** Accessibility preferences applied to the whole app. */
+  accessibility: {
+    highContrast: boolean;
+    largeText: boolean;
+    underlineLinks: boolean;
+    keyboardHints: boolean;
+  };
+  /** Performance monitoring overlay. */
+  performance: {
+    showOverlay: boolean;
+    showOnClocks: boolean;
+  };
+  /** Saved independent clock windows. */
+  windows: {
+    saved: ClockWindowConfig[];
+    restoreOnLaunch: boolean;
+  };
   monitors: {
     assignments: Record<string, string>; // monitor key (index or id) -> design id
     perMonitor: boolean;
+    /** Per-display tone and window overrides, keyed by monitor key. */
+    overrides: Record<string, MonitorOverride>;
+    /** Drop assignments for missing displays and refresh clock windows when displays change. */
+    reconcileOnChange: boolean;
   };
   shortcuts: ShortcutMap[];
   weather: { enabled: boolean; city: string; latitude: number; longitude: number; units: 'metric' | 'imperial' };

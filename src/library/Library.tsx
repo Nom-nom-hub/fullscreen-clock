@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StageSurface } from '../clock/Stage';
-import { Button, Icon, IconButton, Modal, Select, TextInput } from '../components/ui';
+import { Button, Icon, IconButton, Modal, Segmented, Select, TextInput, Toggle } from '../components/ui';
 import type { Design } from '../schema/types';
 import { downloadText, exportBundle, exportDesign, importDesignText, safeFileName } from '../schema/io';
 import { appStore, useApp } from '../store/appStore';
 import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
-import { isDesktop, listMonitors, writeExport, type MonitorInfo } from '../services/desktop';
+import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
 
 interface Props {
   onOpenStudio: (id: string) => void;
@@ -25,6 +25,11 @@ export function Library({ onOpenStudio, onPresent }: Props) {
   const [collectionTarget, setCollectionTarget] = useState<Design | null>(null);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [newCollectionOpen, setNewCollectionOpen] = useState(false);
+  const [displayTarget, setDisplayTarget] = useState<Design | null>(null);
+  const [displayKey, setDisplayKey] = useState('');
+  const [displayTone, setDisplayTone] = useState<'auto' | 'dark' | 'light'>('auto');
+  const [displayTop, setDisplayTop] = useState(false);
+  const [displaySave, setDisplaySave] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -77,6 +82,49 @@ export function Library({ onOpenStudio, onPresent }: Props) {
   const presentFromCard = (d: Design) => {
     const key = assignedMonitor(d.id);
     onPresent(d, key === '' ? null : Number(key));
+  };
+
+  const openDisplayDialog = (d: Design) => {
+    const key = assignedMonitor(d.id);
+    const override = key ? app.settings.monitors.overrides?.[key] : undefined;
+    setDisplayTarget(d);
+    setDisplayKey(key);
+    setDisplayTone(override?.clockTheme ?? 'auto');
+    setDisplayTop(override?.alwaysOnTop ?? false);
+    setDisplaySave(false);
+  };
+
+  const openOnDisplay = () => {
+    const d = displayTarget;
+    if (!d) return;
+    const monitorId = displayKey === '' ? null : Number(displayKey);
+    const monitor = monitorId === null ? null : monitors.find((m) => m.id === monitorId) ?? null;
+    if (displaySave) {
+      const savedWindow = {
+        id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `win-${Date.now()}`,
+        designId: d.id,
+        monitorKey: monitor ? String(monitor.id) : null,
+        alwaysOnTop: displayTop,
+        clockTheme: displayTone,
+      };
+      const saved = app.settings.windows.saved.filter(
+        (w) => !(w.designId === savedWindow.designId && w.monitorKey === savedWindow.monitorKey),
+      );
+      appStore.updateSettings({ windows: { ...app.settings.windows, saved: [...saved, savedWindow] } });
+      toast({ title: 'Clock window saved', body: `${d.name} · ${monitor ? monitor.name : 'Primary display'}`, tone: 'success' });
+    }
+    setDisplayTarget(null);
+    if (isDesktop()) {
+      void openClockWindow(d.id, monitorId, null, displayTone === 'auto' ? null : displayTone, displayTop).then((label) => {
+        if (label) {
+          toast({ title: 'Clock window opened', body: `${d.name}${monitor ? ` · ${monitor.name}` : ''}`, tone: 'success' });
+        } else {
+          toast({ title: 'Could not open the clock window', body: 'Try again, or pick another display.', tone: 'error' });
+        }
+      });
+      return;
+    }
+    onPresent(d, monitorId);
   };
 
   const exportOne = async (d: Design) => {
@@ -224,6 +272,7 @@ export function Library({ onOpenStudio, onPresent }: Props) {
                 <div className="design-card-hover">
                   <Button variant="primary" size="sm" icon="studio" onClick={(e) => { e.stopPropagation(); onOpenStudio(d.id); }}>Edit in Studio</Button>
                   <Button size="sm" icon="play" onClick={(e) => { e.stopPropagation(); presentFromCard(d); }}>Present</Button>
+                  <Button size="sm" icon="monitor" onClick={(e) => { e.stopPropagation(); openDisplayDialog(d); }} title="Open on a chosen display with its own tone and window options">Display…</Button>
                 </div>
               </div>
               <div className="design-card-body">
@@ -368,6 +417,67 @@ export function Library({ onOpenStudio, onPresent }: Props) {
           >
             Create
           </Button>
+        </div>
+      </Modal>
+
+      {/* Open on display modal */}
+      <Modal
+        open={!!displayTarget}
+        title={`Open “${displayTarget?.name ?? ''}” on a display`}
+        onClose={() => setDisplayTarget(null)}
+        footer={
+          <>
+            <Button onClick={() => setDisplayTarget(null)}>Cancel</Button>
+            <Button variant="primary" icon="play" onClick={openOnDisplay}>Open</Button>
+          </>
+        }
+      >
+        <div className="open-display-form">
+          <div className="od-field">
+            <span className="od-label">Display</span>
+            <Select
+              ariaLabel="Target display"
+              value={displayKey}
+              onChange={setDisplayKey}
+              options={[
+                { value: '', label: 'Auto (assigned display or primary)' },
+                ...monitors.map((m) => ({ value: String(m.id), label: `${m.name} · ${m.width}×${m.height}` })),
+              ]}
+            />
+          </div>
+          <div className="od-field">
+            <span className="od-label">Clock tone</span>
+            <Segmented
+              full
+              ariaLabel="Clock tone for this window"
+              value={displayTone}
+              onChange={(v) => setDisplayTone(v as 'auto' | 'dark' | 'light')}
+              options={[
+                { value: 'auto', label: 'Auto' },
+                { value: 'dark', label: 'Dark' },
+                { value: 'light', label: 'Light' },
+              ]}
+            />
+          </div>
+          <div className="setting-row" style={{ padding: '0.3rem 0' }}>
+            <div className="setting-row-text">
+              <div className="setting-row-label">Always on top</div>
+              <div className="setting-row-desc">Keep this clock window above other windows.</div>
+            </div>
+            <Toggle checked={displayTop} onChange={setDisplayTop} label="Always on top" />
+          </div>
+          <div className="setting-row" style={{ padding: '0.3rem 0' }}>
+            <div className="setting-row-text">
+              <div className="setting-row-label">Save as clock window</div>
+              <div className="setting-row-desc">Reopen this design on this display at launch and from Settings.</div>
+            </div>
+            <Toggle checked={displaySave} onChange={setDisplaySave} label="Save as clock window" />
+          </div>
+          <p className="od-note">
+            {isDesktop()
+              ? 'Opens a new independent borderless clock window on the chosen display. You can open several at once.'
+              : 'In the browser the clock opens in this window. Virtual displays show a preview label. Real windows open in the Windows app.'}
+          </p>
         </div>
       </Modal>
 

@@ -11,7 +11,7 @@
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/tests-124%20passing-3FA66B?style=flat-square)](#verification-status)
+[![Tests](https://img.shields.io/badge/tests-167%20passing-3FA66B?style=flat-square)](#verification-status)
 
 <img src="docs/screenshots/clock-dark.jpg" alt="Fullscreen Clock in Clock Mode, dark tone" width="100%" />
 
@@ -39,6 +39,17 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 | ![Design Studio](docs/screenshots/studio.jpg) | ![Design Library](docs/screenshots/library.jpg) |
 
 Screenshots are from the live web build in Chromium: Clock Mode at 1600×900, Studio and Library at 1440×900.
+
+## Professional foundation (v1.2.0)
+
+- **Automatic backups and recovery**: a full copy of designs, alarms, collections and settings is saved on a timer after changes (default every 15 minutes, newest 10 kept). Manual "Back up now". If saved data is unreadable, the newest readable backup is restored at start. Settings → Storage lists, restores and deletes backups.
+- **Multiple independent clock windows**: open a separate clock window for any design on any display, with its own tone and always-on-top flag. Saved clock windows reopen at launch. Settings → Display lists open clock windows with Focus and Close.
+- **Advanced monitor assignment**: per-display design, tone override (auto / dark / light), always-on-top and a reconcile toggle that drops assignments for missing displays and refreshes clock windows after sleep, resume or a display change.
+- **Screensaver mode**: after an idle time the app shows either a slowly drifting clock (burn-in safe) or a blank black screen. Any key or mouse movement closes it by default. Works in the main window and in Windows clock windows.
+- **Design version history**: Studio → History keeps previous versions of a design (on save and on demand), shows when they were saved, and restores or deletes them. Restoring a built-in preset creates a new editable design.
+- **Performance monitoring**: optional overlay (Settings → Performance) with FPS, frame time, worst frame, slow frames, JS memory and DOM node count. Can also show on clock windows.
+- **Better accessibility**: high contrast, larger text, underlined links and keyboard hints in Settings → Accessibility, plus a skip-to-content link, visible focus rings and reduced-motion support.
+- **Robust sleep/resume handling**: a wall-clock jump detector (frontend) and a desktop watchdog thread emit a resume signal that restarts idle timers, resets performance counters and re-applies monitor placement and fullscreen on every clock window.
 
 ## What is in V1
 
@@ -75,7 +86,7 @@ Styling uses CSS variables with dark-first tokens and a light theme; every contr
 
 - `npm run dev`: Vite dev server.
 - `npm run build`: typecheck and production build into `dist/`.
-- `npm test`: Vitest suite (124 tests).
+- `npm test`: Vitest suite (167 tests).
 - `npm run tauri build`: Windows installer (MSI + NSIS) from `src-tauri/` on a Windows machine with Rust and the Tauri CLI. The Release workflow runs the same build on every new version.
 
 See `docs/WINDOWS.md` for the Windows shell, installer configuration and native behaviours. See `docs/UPDATES.md` for releases and in-app updates.
@@ -88,17 +99,18 @@ Verified on this Linux cloud machine, in a real browser (Chromium) at 1440×900 
 - Studio interactions: add element, drag, resize, undo/redo, 12h switch, rename, save, save-as-new, persistence across reload, export download, import of a valid design and of a hostile file (unknown element type, invalid time zone, script strings, `javascript:` image URL). The hostile file is sanitised and never runs code.
 - Clock Mode opens from Studio and from a direct clock URL, and Escape exits. Presets render correctly in Clock Mode.
 - Light and dark clocks: in Chromium at 1440×900, with the app in light theme the dark presets render as light clocks and the light Studio preset renders dark in dark theme. Viewed in Clock Mode: light-tone Midnight, Retro, Terminal, OLED, Ambient, Futuristic and Analog Classic, and dark-tone Studio. Also viewed: the Studio editor canvas with light-tone Midnight, and the Clock Mode tone button switching Midnight between light and dark. Unit tests cover the colour transform for all 12 presets.
-- Flip clock: split-flap order fixed (old digit shown whole, top flap falls to reveal the new top half, bottom flap rises with the new bottom half, card resets after the flip). Verified in Chromium on the dev build and the live site.
 - Settings → Appearance shows the “Clock theme” control (Match app / Dark / Light); Settings → About shows the Software updates row and the web-build note in the browser.
-- `tsc --noEmit` passes; `npm run build` passes; 124 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
+- Professional foundation (v1.2.0): Settings → Storage ("Back up now" created a backup and listed it), Settings → Display (per-display design, tone, always-on-top and clock window controls), Library "Display…" dialog (display, tone, always-on-top, save as clock window), Studio → History ("Save version" created a manual version), the performance overlay (FPS, frame time, memory, DOM nodes) and the high-contrast attribute toggle were viewed in Chromium on the dev build. The screensaver overlay, real multi-window placement, sleep/resume and backup recovery were checked by unit tests, not on a Windows PC.
+- `tsc --noEmit` passes; `npm run build` passes; 167 automated tests pass; the deployed site serves the app, a direct clock URL and SPA fallback paths.
 
 Checked by the GitHub Release workflow on a Windows runner:
 
-- `src-tauri/` compiles on Windows (Rust stable), and the build produces the NSIS setup file, the MSI, their `.sig` files and `latest.json`. The v1.0.0 and v1.1.0 releases are published with these assets. `releases/latest/download/latest.json` shows version 1.1.0 and the installer URL in it answers with HTTP 206; its signature matches the published `.sig` asset.
+- `src-tauri/` compiles on Windows (Rust stable), and the build produces the NSIS setup file, the MSI, their `.sig` files and `latest.json`. The v1.2.0 release is published with these assets, and `releases/latest/download/latest.json` and the installer URL in it answer with HTTP 200.
 
 Not verifiable here (needs a real Windows PC):
 
 - Running the installed Windows app: tray icon and menu, global shortcuts, launch at sign-in, native notifications and system monitor enumeration.
+- Independent clock windows, saved clock window restore at launch, backup files in the app data folder, the sleep/resume watchdog thread and installed-app screensaver behaviour.
 - Real multi-display layout and window placement across mixed DPI and unplugged displays. The placement rules are unit-tested in `tests/desktop.test.ts` and mirrored in Rust.
 - The in-app updater as a user sees it: check, download, signature check, install and restart inside the running Windows app. The GitHub check, download, install and restart code paths in the app cannot run in a browser.
 

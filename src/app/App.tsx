@@ -13,9 +13,15 @@ import { registerStoredFonts } from '../storage/state';
 import { timeService } from '../clock/time';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
-import { closeClockWindow, isDesktop, onDesktopEvent, openClockWindow, showMainWindow, listMonitors, type MonitorInfo } from '../services/desktop';
-import { assignedMonitorFor } from '../services/monitors';
+import { closeClockWindow, isDesktop, onDesktopEvent, openClockWindow, refreshClockWindows, showMainWindow, listMonitors, type MonitorInfo } from '../services/desktop';
+import { assignedMonitorFor, reconcileAssignments } from '../services/monitors';
 import { checkForUpdate } from '../services/updater';
+import { applyAccessibility } from '../services/accessibility';
+import { perfResync } from '../services/perf';
+import { startResumeWatcher } from '../services/resume';
+import { isScreensaverDue } from '../services/screensaver';
+import { PerfOverlay } from '../components/PerfOverlay';
+import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
 
 type Env = 'library' | 'studio' | 'utilities' | 'settings';
 
@@ -44,6 +50,9 @@ export function App() {
   const prevEnv = useRef<Env>('library');
   const startupDone = useRef(false);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [screenSaverOn, setScreenSaverOn] = useState(false);
+  const lastInputRef = useRef(Date.now());
+  const restoredWindows = useRef(false);
 
   /* ---------------- Boot ---------------- */
   useEffect(() => {
@@ -63,6 +72,102 @@ export function App() {
     root.style.setProperty('--ui-scale', String(app.settings.uiScale));
     timeService.setFrameRateLimit(app.settings.frameRateLimit);
   }, [app.settings.theme, app.settings.reducedMotion, app.settings.uiScale, app.settings.frameRateLimit]);
+
+  /* ---------------- Accessibility preferences → root attributes ---------------- */
+  useEffect(() => {
+    applyAccessibility(app.settings);
+  }, [
+    app.settings.accessibility.highContrast,
+    app.settings.accessibility.largeText,
+    app.settings.accessibility.underlineLinks,
+    app.settings.accessibility.keyboardHints,
+  ]);
+
+  /* ---------------- Automatic backups (main window only) ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl) return;
+    const tick = () => void appStore.autoBackupTick();
+    const first = window.setTimeout(tick, 8000);
+    const iv = window.setInterval(tick, 60000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [app.ready]);
+
+  /* ---------------- Restore saved clock windows on launch (Windows app) ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl || !isDesktop() || restoredWindows.current) return;
+    restoredWindows.current = true;
+    const cfg = appStore.state.settings.windows;
+    if (!cfg?.restoreOnLaunch || !Array.isArray(cfg.saved) || cfg.saved.length === 0) return;
+    for (const w of cfg.saved) {
+      if (!w || !appStore.getDesign(w.designId)) continue;
+      const num = w.monitorKey !== null && w.monitorKey !== '' ? Number(w.monitorKey) : NaN;
+      const mid = Number.isFinite(num) ? num : null;
+      void openClockWindow(w.designId, mid, mid !== null ? `monitor-${mid}` : null, w.clockTheme ?? 'auto', !!w.alwaysOnTop);
+    }
+  }, [app.ready]);
+
+  /* ---------------- Sleep / resume: resync timers, monitors and clock windows ---------------- */
+  useEffect(() => {
+    if (!app.ready) return;
+    const onResume = () => {
+      perfResync();
+      if (isDesktop()) void refreshClockWindows();
+      listMonitors()
+        .then((ms) => {
+          if (isClockWindowUrl) return;
+          setMonitors(ms);
+          const cur = appStore.state.settings;
+          if (cur.monitors.reconcileOnChange) {
+            const rec = reconcileAssignments(ms, cur.monitors.assignments);
+            if (rec.removed.length > 0) appStore.updateSettings({ monitors: { ...cur.monitors, assignments: rec.assignments } });
+          }
+        })
+        .catch(() => undefined);
+    };
+    const stop = startResumeWatcher(onResume);
+    let cleanups: (() => void)[] = [];
+    let cancelled = false;
+    if (isDesktop()) {
+      void onDesktopEvent('system-resume', () => {
+        if (!cancelled) onResume();
+      }).then((un) => cleanups.push(un));
+    }
+    return () => {
+      cancelled = true;
+      stop();
+      cleanups.forEach((fn) => fn());
+      cleanups = [];
+    };
+  }, [app.ready]);
+
+  /* ---------------- Screensaver idle watcher (main window) ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl) return;
+    lastInputRef.current = Date.now();
+    const onInput = () => {
+      lastInputRef.current = Date.now();
+      setScreenSaverOn((cur) => (cur && appStore.state.settings.screensaver.exitOnInput ? false : cur));
+    };
+    const events: (keyof WindowEventMap)[] = ['mousemove', 'pointerdown', 'keydown', 'touchstart', 'wheel'];
+    events.forEach((ev) => window.addEventListener(ev, onInput, { capture: true, passive: true }));
+    const iv = window.setInterval(() => {
+      const cfg = appStore.state.settings.screensaver;
+      if (!cfg) return;
+      if (isScreensaverDue(lastInputRef.current, Date.now(), cfg.idleMinutes, cfg.enabled)) setScreenSaverOn(true);
+    }, 5000);
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, onInput, true));
+      window.clearInterval(iv);
+    };
+  }, [app.ready]);
 
   /* ---------------- First-run routing ---------------- */
   useEffect(() => {
@@ -216,6 +321,7 @@ export function App() {
   function openClockInternal(design: Design, monitorId: number | null) {
     prevEnv.current = env;
     if (isDesktop()) {
+      const monitorOverride = monitorId !== null ? appStore.state.settings.monitors.overrides?.[String(monitorId)] : undefined;
       // Make sure the desktop window shows what the user sees (persist drafts first).
       let designId = design.id;
       const stored = appStore.getDesign(design.id);
@@ -224,7 +330,7 @@ export function App() {
         designId = saved.id;
         if (editorStore.state.design && editorStore.state.sourceId === design.id && editorStore.state.dirty) editorStore.markSaved(saved);
       }
-      void openClockWindow(designId, monitorId, monitorId !== null ? `monitor-${monitorId}` : null).then((label) => {
+      void openClockWindow(designId, monitorId, monitorId !== null ? `monitor-${monitorId}` : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
         if (!label) {
           // Desktop shell refused (or window creation failed): fall back to an in-window clock.
           setClock({ design: JSON.parse(JSON.stringify(design)), sourceId: design.id, monitorId, desktopWindow: false });
@@ -328,7 +434,9 @@ export function App() {
   const studioAvailable = !!editorStore.state.design;
 
   return (
-    <div className="app">
+    <>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <div className="app">
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark"><Icon name="clock" size={20} /></div>
@@ -369,7 +477,7 @@ export function App() {
         </div>
       </aside>
 
-      <main className="main">
+      <main className="main" id="main-content" tabIndex={-1}>
         {env === 'library' && !clock ? (
           <Library
             onOpenStudio={(id) => openDesignGuarded(id)}
@@ -460,7 +568,16 @@ export function App() {
           </div>
         ))}
       </div>
-    </div>
+      </div>
+      {screenSaverOn ? (
+        <ScreensaverOverlay
+          settings={app.settings}
+          design={appStore.getDesign(app.settings.defaultDesignId) ?? appStore.state.designs[0]}
+          onExit={() => setScreenSaverOn(false)}
+        />
+      ) : null}
+      {app.settings.performance?.showOverlay ? <PerfOverlay /> : null}
+    </>
   );
 
   // Unused guard so `activeDesign` remains available for future default-clock affordances.

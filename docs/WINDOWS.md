@@ -19,9 +19,29 @@ This folder holds the Tauri 2 desktop shell for Fullscreen Clock. The web app in
 
 ## Frontend ↔ backend commands
 
-`load_state`, `save_state`, `list_designs`, `get_design`, `upsert_design`, `delete_design`, `set_favorite`, `list_assets`, `delete_asset`, `backup_database`, `restore_database`, `get_shortcut_overrides`, `list_monitors`, `open_clock`, `close_clock`, `set_always_on_top`, `set_fullscreen`, `show_main`, `set_startup`, `get_startup`, `register_global_shortcuts`, `unregister_global_shortcuts`, `notify`, `write_export`, `save_asset`, `get_info`.
+`load_state`, `save_state`, `list_designs`, `get_design`, `upsert_design`, `delete_design`, `set_favorite`, `list_assets`, `delete_asset`, `backup_database`, `restore_database`, `get_shortcut_overrides`, `list_monitors`, `open_clock` (args `designId`, `monitorId`, `displayKey`, `theme`, `alwaysOnTop`), `close_clock`, `list_clock_windows`, `focus_clock`, `refresh_clock_windows`, `set_always_on_top`, `set_fullscreen`, `show_main`, `set_startup`, `get_startup`, `register_global_shortcuts`, `unregister_global_shortcuts`, `notify`, `write_export`, `save_asset`, `get_info`, `create_backup`, `list_backups`, `read_backup`, `delete_backup`.
 
-Events sent to the frontend: `shortcut` (`{ id: "open-clock" | "show-app" }`) and `navigate` (`"studio" | "library" | "settings"`).
+Events sent to the frontend: `shortcut` (`{ id: "open-clock" | "show-app" }`), `navigate` (`"studio" | "library" | "settings"`) and `system-resume` (no payload; sent after sleep/resume or a clock jump).
+
+## Multiple clock windows and saved layouts
+
+- Each `open_clock` call creates a new independent window `clock-1`, `clock-2`, and so on. A window keeps its own design, display and tone. The URL carries `?env=clock&design=<id>&monitor=<index>&theme=<light|dark>`.
+- `list_clock_windows` returns every open clock window with its label, design id, monitor index and tone, read from the window URL. `focus_clock` brings one window to the front. `close_clock` closes one window (with a label) or all of them.
+- `open_clock` with `theme` adds a fixed clock tone for that window. `alwaysOnTop: true` sets the window above other windows.
+- `refresh_clock_windows` re-places every clock window on its display and re-applies fullscreen. It runs after sleep/resume.
+- Saved layouts (which design, display, tone and always-on-top flag to reopen on launch) live in app settings on the frontend and are opened with `open_clock`.
+
+## Automatic backups
+
+- Every automatic or manual state backup is a JSON file in `%APPDATA%\com.fullscreenclock.app\backups\`, named `backup-<unix millis>-<reason>.json` (`reason` is `auto`, `manual`, `pre-restore` or `pre-import`).
+- `create_backup` writes the snapshot atomically (temp file + rename), checks that it is valid JSON, keeps at most `keep` files and returns its metadata. `list_backups` returns the backups newest first. `read_backup` returns the stored JSON. `delete_backup` removes one file.
+- The SQLite database backup commands (`backup_database`, `restore_database`) are separate and still write to `Documents\FullscreenClock\Backups\`.
+
+## Sleep/resume handling
+
+- A background thread in `lib.rs` checks the wall clock once per second. A gap over 5 seconds (or a backwards jump) means the machine resumed from sleep.
+- On resume the shell sends the `system-resume` event to every window and calls `refresh_clock_windows` so clock windows go back to fullscreen on their display.
+- The frontend also listens to `visibilitychange`, window focus and `pageshow`, and resyncs the clock and timers when the wall clock jumps.
 
 ## Build requirements (Windows 10/11, x64)
 

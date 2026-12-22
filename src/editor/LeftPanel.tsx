@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { StageSurface } from '../clock/Stage';
-import { Icon } from '../components/ui';
+import { Button, Icon, IconButton } from '../components/ui';
 import { ELEMENT_CATEGORIES, ELEMENT_REGISTRY } from '../elements/registry';
 import { BUILTIN_PRESETS } from '../presets';
 import { newId } from '../schema/defaults';
 import type { Design, ElementType } from '../schema/types';
-import { useApp } from '../store/appStore';
+import { appStore, useApp } from '../store/appStore';
 import { editorStore, useEditor } from '../store/editorStore';
 import { toast } from '../services/notify';
 
-type Tab = 'elements' | 'layers' | 'presets';
+type Tab = 'elements' | 'layers' | 'presets' | 'history';
 
 export function LeftPanel() {
   const [tab, setTab] = useState<Tab>('elements');
@@ -19,7 +19,7 @@ export function LeftPanel() {
   const layers = [...design.elements].sort((a, b) => b.z - a.z);
 
   return (
-    <aside className="panel-left" aria-label="Elements, layers and presets">
+    <aside className="panel-left" aria-label="Elements, layers, presets and version history">
       <div className="left-tabs" role="tablist" aria-label="Panel">
         <button type="button" role="tab" aria-selected={tab === 'elements'} className={`left-tab ${tab === 'elements' ? 'is-active' : ''}`} onClick={() => setTab('elements')}>
           <Icon name="plus" size={13} /> Elements
@@ -29,6 +29,9 @@ export function LeftPanel() {
         </button>
         <button type="button" role="tab" aria-selected={tab === 'presets'} className={`left-tab ${tab === 'presets' ? 'is-active' : ''}`} onClick={() => setTab('presets')}>
           <Icon name="sparkles" size={13} /> Presets
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'history'} className={`left-tab ${tab === 'history' ? 'is-active' : ''}`} onClick={() => setTab('history')}>
+          <Icon name="reset" size={13} /> History
         </button>
       </div>
       <div className="left-content">
@@ -114,8 +117,75 @@ export function LeftPanel() {
             </div>
           </>
         ) : null}
+        {tab === 'history' ? <HistoryTab designId={design.id} /> : null}
       </div>
     </aside>
+  );
+}
+
+const VERSION_REASON_LABEL: Record<string, string> = {
+  save: 'Auto (before save)',
+  manual: 'Saved by you',
+  restore: 'Restored',
+  'before-restore': 'Before restore',
+};
+
+function HistoryTab({ designId }: { designId: string }) {
+  const app = useApp();
+  const versions = app.history.filter((v) => v.designId === designId);
+
+  const saveVersion = () => {
+    const draft = editorStore.state.design;
+    if (!draft) return;
+    appStore.snapshotDraft(draft);
+  };
+
+  const restoreVersion = (id: string) => {
+    const ok = window.confirm('Restore this version? The current content is saved as a version first.');
+    if (!ok) return;
+    const restored = appStore.restoreVersion(id);
+    if (restored) {
+      editorStore.open(restored);
+      editorStore.setFlag('preview', false);
+    }
+  };
+
+  return (
+    <>
+      <div className="panel-title">
+        <span>Version history</span>
+        <span>{versions.length}</span>
+      </div>
+      <div className="history-tools">
+        <Button size="sm" variant="default" icon="save" onClick={saveVersion} title="Save a manual snapshot of the current draft">Save version</Button>
+      </div>
+      {versions.length === 0 ? (
+        <div className="ins-empty-note">
+          No versions yet. Press “Save version” to keep a snapshot of this design. Saving a design also keeps the previous content here.
+        </div>
+      ) : (
+        <div className="history-list" role="list" aria-label="Saved versions">
+          {versions.map((v) => (
+            <div className="history-row" role="listitem" key={v.id}>
+              <div className="history-info">
+                <span className="history-label">{v.label || 'Version'}</span>
+                <span className="history-meta">
+                  {new Date(v.savedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} ·{' '}
+                  {VERSION_REASON_LABEL[v.reason] ?? v.reason} · {v.design.elements.length} {v.design.elements.length === 1 ? 'element' : 'elements'}
+                </span>
+              </div>
+              <div className="history-actions">
+                <IconButton label={`Restore version ${v.label || v.savedAt}`} icon="reset" size="sm" onClick={() => restoreVersion(v.id)} title="Restore this version" />
+                <IconButton label={`Delete version ${v.label || v.savedAt}`} icon="trash" size="sm" variant="ghost" onClick={() => appStore.deleteVersion(v.id)} title="Delete this version" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="ins-tip" style={{ marginTop: '0.8rem' }}>
+        <Icon name="reset" size={13} /> Restoring a built-in preset makes a new editable design. Versions are kept on this device.
+      </div>
+    </>
   );
 }
 

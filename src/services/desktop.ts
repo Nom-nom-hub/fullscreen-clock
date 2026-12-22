@@ -60,13 +60,108 @@ export async function listMonitors(): Promise<MonitorInfo[]> {
   ];
 }
 
-export async function openClockWindow(designId: string | null, monitorId: number | null, displayKey?: string | null): Promise<string | null> {
+export interface ClockWindowInfo {
+  label: string;
+  designId: string | null;
+  monitorId: number | null;
+  theme: 'auto' | 'dark' | 'light' | null;
+}
+
+export async function openClockWindow(
+  designId: string | null,
+  monitorId: number | null,
+  displayKey?: string | null,
+  theme?: 'auto' | 'dark' | 'light' | null,
+  alwaysOnTop?: boolean,
+): Promise<string | null> {
   if (!isDesktop()) return null;
   try {
-    return await invoke<string>('open_clock', { designId, monitorId, displayKey: displayKey ?? null });
+    return await invoke<string>('open_clock', {
+      designId,
+      monitorId,
+      displayKey: displayKey ?? null,
+      theme: theme && theme !== 'auto' ? theme : null,
+      alwaysOnTop: alwaysOnTop ?? false,
+    });
   } catch (e) {
     console.warn('open_clock failed', e);
     return null;
+  }
+}
+
+export async function listClockWindows(): Promise<ClockWindowInfo[]> {
+  if (!isDesktop()) return [];
+  try {
+    return await invoke<ClockWindowInfo[]>('list_clock_windows');
+  } catch (e) {
+    console.warn('list_clock_windows failed', e);
+    return [];
+  }
+}
+
+export async function focusClockWindow(label: string): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('focus_clock', { label });
+  } catch (e) {
+    console.warn('focus_clock failed', e);
+  }
+}
+
+/** Re-check display geometry, fullscreen state and always-on-top on every clock window (after sleep/resume or a display change). */
+export async function refreshClockWindows(): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('refresh_clock_windows');
+  } catch (e) {
+    console.warn('refresh_clock_windows failed', e);
+  }
+}
+
+export interface DesktopBackupMeta {
+  id: string;
+  createdAt: string;
+  reason: string;
+  designs: number;
+  size: number;
+}
+
+export async function createDesktopBackup(json: string, reason: string, keep: number): Promise<DesktopBackupMeta | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<DesktopBackupMeta>('create_backup', { json, reason, keep });
+  } catch (e) {
+    console.warn('create_backup failed', e);
+    return null;
+  }
+}
+
+export async function listDesktopBackups(): Promise<DesktopBackupMeta[]> {
+  if (!isDesktop()) return [];
+  try {
+    return await invoke<DesktopBackupMeta[]>('list_backups');
+  } catch (e) {
+    console.warn('list_backups failed', e);
+    return [];
+  }
+}
+
+export async function readDesktopBackup(id: string): Promise<string | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<string>('read_backup', { id });
+  } catch (e) {
+    console.warn('read_backup failed', e);
+    return null;
+  }
+}
+
+export async function deleteDesktopBackup(id: string): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('delete_backup', { id });
+  } catch (e) {
+    console.warn('delete_backup failed', e);
   }
 }
 

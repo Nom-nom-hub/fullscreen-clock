@@ -1,4 +1,5 @@
-import type { Alarm, Collection, Design, Settings } from '../schema/types';
+import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignVersion, Settings } from '../schema/types';
+import { backupId, pruneBackups } from '../services/backups';
 
 export interface PersistedState {
   version: 1;
@@ -7,11 +8,16 @@ export interface PersistedState {
   alarms: Alarm[];
   collections: Collection[];
   favorites: string[];
+  /** Design version history (optional so old payloads still load). */
+  history?: DesignVersion[];
+  /** Timestamp (ms) of the newest backup, used to space automatic backups. */
+  lastBackupAt?: number | null;
 }
 
 const KEY = 'fsc.state.v1';
+const BACKUP_KEY = 'fsc.backups.v1';
 
-function isTauri(): boolean {
+export function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
@@ -19,19 +25,48 @@ export interface StorageAdapter {
   load(): Promise<PersistedState | null>;
   save(state: PersistedState): Promise<void>;
   name: string;
+  listBackups(): Promise<BackupMeta[]>;
+  createBackup(state: PersistedState, reason: BackupReason, keep: number): Promise<BackupMeta | null>;
+  readBackup(id: string): Promise<PersistedState | null>;
+  deleteBackup(id: string): Promise<void>;
+}
+
+interface BackupRecord {
+  meta: BackupMeta;
+  state: PersistedState;
+}
+
+interface BackupFile {
+  version: 1;
+  items: BackupRecord[];
+}
+
+function readBackupFile(): BackupFile {
+  try {
+    const raw = localStorage.getItem(BACKUP_KEY);
+    if (!raw) return { version: 1, items: [] };
+    const parsed = JSON.parse(raw) as Partial<BackupFile>;
+    const items = Array.isArray(parsed.items)
+      ? parsed.items.filter((it): it is BackupRecord => !!it && typeof it === 'object' && !!it.meta && typeof it.meta.id === 'string' && !!it.state && typeof it.state === 'object')
+      : [];
+    return { version: 1, items };
+  } catch {
+    return { version: 1, items: [] };
+  }
+}
+
+function writeBackupFile(file: BackupFile) {
+  localStorage.setItem(BACKUP_KEY, JSON.stringify(file));
 }
 
 /** Web adapter: localStorage. Desktop (Tauri) adapter below stores the same JSON in SQLite. */
 export const webAdapter: StorageAdapter = {
   name: 'browser-local-storage',
   async load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (!raw) return null;
-      return JSON.parse(raw) as PersistedState;
-    } catch {
-      return null;
-    }
+    // Corrupt JSON is thrown so the app store can try the newest backup.
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PersistedState;
   },
   async save(state) {
     try {
@@ -39,6 +74,59 @@ export const webAdapter: StorageAdapter = {
     } catch (e) {
       console.warn('Could not persist state', e);
       throw e;
+    }
+  },
+  async listBackups() {
+    return readBackupFile().items.map((it) => it.meta);
+  },
+  async createBackup(state, reason, keep) {
+    const json = JSON.stringify(state);
+    let size = json.length;
+    try {
+      if (typeof Blob !== 'undefined') size = new Blob([json]).size;
+    } catch {
+      /* keep the character count */
+    }
+    const file = readBackupFile();
+    // Two backups in the same millisecond must not overwrite each other: bump the timestamp until the id is free.
+    let now = Date.now();
+    let id = backupId(now, reason);
+    while (file.items.some((it) => it.meta.id === id)) {
+      now += 1;
+      id = backupId(now, reason);
+    }
+    const meta: BackupMeta = {
+      id,
+      createdAt: new Date(now).toISOString(),
+      reason,
+      designs: Array.isArray(state.designs) ? state.designs.length : 0,
+      size,
+    };
+    let items = pruneBackups([{ meta, state }, ...file.items], keep);
+    // On a full storage quota, drop the oldest backups until the write fits.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        writeBackupFile({ version: 1, items });
+        return meta;
+      } catch (e) {
+        console.warn('Backup write failed', e);
+        if (items.length <= 1) break;
+        items = items.slice(0, items.length - 1);
+      }
+    }
+    return null;
+  },
+  async readBackup(id) {
+    const hit = readBackupFile().items.find((it) => it.meta.id === id);
+    return hit ? hit.state : null;
+  },
+  async deleteBackup(id) {
+    const file = readBackupFile();
+    const items = file.items.filter((it) => it.meta.id !== id);
+    try {
+      writeBackupFile({ version: 1, items });
+    } catch (e) {
+      console.warn('Could not delete backup', e);
     }
   },
 };
@@ -54,6 +142,33 @@ export const desktopAdapter: StorageAdapter = {
   async save(state) {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('save_state', { json: JSON.stringify(state) });
+  },
+  async listBackups() {
+    const d = await import('../services/desktop');
+    const metas = await d.listDesktopBackups();
+    return metas.map((m) => ({
+      id: m.id,
+      createdAt: m.createdAt,
+      reason: (['auto', 'manual', 'pre-restore', 'pre-import'] as BackupReason[]).includes(m.reason as BackupReason) ? (m.reason as BackupReason) : 'auto',
+      designs: m.designs,
+      size: m.size,
+    }));
+  },
+  async createBackup(state, reason, keep) {
+    const d = await import('../services/desktop');
+    const meta = await d.createDesktopBackup(JSON.stringify(state), reason, keep);
+    if (!meta) return null;
+    return { id: meta.id, createdAt: meta.createdAt, reason, designs: meta.designs, size: meta.size };
+  },
+  async readBackup(id) {
+    const d = await import('../services/desktop');
+    const raw = await d.readDesktopBackup(id);
+    if (!raw) return null;
+    return JSON.parse(raw) as PersistedState;
+  },
+  async deleteBackup(id) {
+    const d = await import('../services/desktop');
+    await d.deleteDesktopBackup(id);
   },
 };
 

@@ -1,3 +1,4 @@
+pub mod backups;
 pub mod db;
 pub mod display;
 pub mod filesystem;

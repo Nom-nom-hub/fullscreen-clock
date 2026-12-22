@@ -1,0 +1,184 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { AppStore } from '../src/store/appStore';
+import { webAdapter } from '../src/storage/state';
+import { backupId, isPersistedStateShaped, pickRecoverableBackup, pruneBackups, shouldAutoBackup } from '../src/services/backups';
+import type { BackupMeta } from '../src/schema/types';
+
+const mem = new Map<string, string>();
+(globalThis as unknown as { localStorage: Storage }).localStorage = {
+  getItem: (k: string) => (mem.has(k) ? mem.get(k)! : null),
+  setItem: (k: string, v: string) => void mem.set(k, String(v)),
+  removeItem: (k: string) => void mem.delete(k),
+  clear: () => mem.clear(),
+  key: (i: number) => Array.from(mem.keys())[i] ?? null,
+  get length() {
+    return mem.size;
+  },
+} as Storage;
+
+async function fresh(): Promise<AppStore> {
+  const s = new AppStore();
+  await s.init();
+  return s;
+}
+
+beforeEach(() => {
+  mem.clear();
+});
+
+describe('backup helpers', () => {
+  it('builds stable backup ids', () => {
+    expect(backupId(1700000000000, 'auto')).toBe('backup-1700000000000-auto');
+    expect(backupId(12.7, 'manual')).toBe('backup-12-manual');
+    expect(backupId(-5, 'pre-restore')).toBe('backup-0-pre-restore');
+  });
+
+  it('prunes to the newest N backups, always keeping at least one', () => {
+    const items = [5, 4, 3, 2, 1].map((n) => ({ meta: { id: `b${n}` } as BackupMeta }));
+    expect(pruneBackups(items, 3).map((i) => i.meta.id)).toEqual(['b5', 'b4', 'b3']);
+    expect(pruneBackups(items, 0).map((i) => i.meta.id)).toEqual(['b5']);
+    expect(pruneBackups(items, NaN).map((i) => i.meta.id)).toEqual(['b5']);
+  });
+
+  it('recognises the persisted state shape', () => {
+    expect(isPersistedStateShaped({ version: 1, designs: [], settings: {} })).toBe(true);
+    expect(isPersistedStateShaped({ version: 2, designs: [], settings: {} })).toBe(false);
+    expect(isPersistedStateShaped({ version: 1, designs: 'x', settings: {} })).toBe(false);
+    expect(isPersistedStateShaped({ version: 1, designs: [] })).toBe(false);
+    expect(isPersistedStateShaped(null)).toBe(false);
+    expect(isPersistedStateShaped([])).toBe(false);
+  });
+
+  it('picks the first recoverable backup', () => {
+    const good = { version: 1 as const, designs: [], settings: {} as never, alarms: [], collections: [], favorites: [] };
+    expect(pickRecoverableBackup([null, { version: 2 } as never, good])).toBe(good);
+    expect(pickRecoverableBackup([null, undefined])).toBeNull();
+  });
+
+  it('decides when an automatic backup is due', () => {
+    const now = 10_000_000;
+    expect(shouldAutoBackup(null, now, 15, false, false)).toBe(false);
+    expect(shouldAutoBackup(null, now, 15, false, true)).toBe(true);
+    expect(shouldAutoBackup(now - 60_000, now, 15, true, true)).toBe(false);
+    expect(shouldAutoBackup(now - 60_000, now, 15, false, true)).toBe(false);
+    expect(shouldAutoBackup(now - 16 * 60_000, now, 15, true, true)).toBe(true);
+    expect(shouldAutoBackup(now - 16 * 60_000, now, 15, true, false)).toBe(false);
+  });
+});
+
+describe('web adapter backups', () => {
+  const state = (designName: string) => ({
+    version: 1 as const,
+    designs: [{ id: 'design-1', name: designName } as never],
+    settings: {} as never,
+    alarms: [],
+    collections: [],
+    favorites: [],
+  });
+
+  it('creates, lists, reads and deletes backups', async () => {
+    const meta = await webAdapter.createBackup(state('One'), 'manual', 10);
+    expect(meta).not.toBeNull();
+    expect(meta!.id).toMatch(/^backup-\d+-manual$/);
+    expect(meta!.designs).toBe(1);
+    expect(meta!.size).toBeGreaterThan(0);
+    expect(await webAdapter.listBackups()).toHaveLength(1);
+    const read = await webAdapter.readBackup(meta!.id);
+    expect(read?.designs[0].name).toBe('One');
+    expect(await webAdapter.readBackup('missing')).toBeNull();
+    await webAdapter.deleteBackup(meta!.id);
+    expect(await webAdapter.listBackups()).toHaveLength(0);
+  });
+
+  it('keeps only the newest backups up to keep', async () => {
+    const metas: BackupMeta[] = [];
+    for (let i = 0; i < 5; i++) {
+      const m = await webAdapter.createBackup(state(`Design ${i}`), 'auto', 3);
+      metas.push(m!);
+      if (i < 4) await new Promise((r) => setTimeout(r, 3));
+    }
+    const list = await webAdapter.listBackups();
+    expect(list).toHaveLength(3);
+    expect(list[0].id).toBe(metas[4].id); // newest first
+    expect(list.map((m) => m.id)).not.toContain(metas[0].id);
+    const kept = await webAdapter.readBackup(list[0].id);
+    expect(kept?.designs[0].name).toBe('Design 4');
+  });
+});
+
+describe('app store backups and recovery', () => {
+  it('creates a manual backup and records lastBackupAt', async () => {
+    const s = await fresh();
+    s.createBlankDesign('Mine');
+    const meta = await s.createBackup('manual');
+    expect(meta).not.toBeNull();
+    expect(await s.listBackups()).toHaveLength(1);
+    expect(typeof s.state.lastBackupAt).toBe('number');
+    await s.deleteBackup(meta!.id);
+    expect(await s.listBackups()).toHaveLength(0);
+  });
+
+  it('auto backups run on the first tick and then only after the interval with changes', async () => {
+    const s = await fresh();
+    s.createBlankDesign('Mine');
+    await s.autoBackupTick();
+    expect(await s.listBackups()).toHaveLength(1);
+    const first = (await s.listBackups())[0];
+
+    s.createBlankDesign('Second');
+    await s.autoBackupTick(); // too soon
+    expect(await s.listBackups()).toHaveLength(1);
+
+    s.state = { ...s.state, lastBackupAt: Date.now() - 60 * 60_000 };
+    await s.autoBackupTick();
+    expect(await s.listBackups()).toHaveLength(2);
+    expect((await s.listBackups())[0].id).not.toBe(first.id);
+  });
+
+  it('does not auto-backup when automatic backups are off', async () => {
+    const s = await fresh();
+    s.createBlankDesign('Mine');
+    s.updateSettings({ backups: { auto: false, intervalMinutes: 15, keep: 10 } });
+    await s.autoBackupTick();
+    expect(await s.listBackups()).toHaveLength(0);
+  });
+
+  it('restores a backup and takes a safety backup first', async () => {
+    const s = await fresh();
+    const mine = s.createBlankDesign('Original');
+    const backup = await s.createBackup('manual');
+    s.createBlankDesign('Later');
+    expect(s.state.designs.some((d) => d.name === 'Later')).toBe(true);
+
+    const ok = await s.restoreBackup(backup!.id);
+    expect(ok).toBe(true);
+    expect(s.state.designs.some((d) => d.name === 'Later')).toBe(false);
+    expect(s.state.designs.some((d) => d.name === 'Original')).toBe(true);
+    expect(s.state.designs.some((d) => d.id === mine.id)).toBe(true);
+    const list = await s.listBackups();
+    expect(list.some((m) => m.reason === 'pre-restore')).toBe(true);
+    expect(await s.restoreBackup('does-not-exist')).toBe(false);
+  });
+
+  it('recovers the newest backup when the saved state is corrupt', async () => {
+    const s1 = await fresh();
+    s1.createBlankDesign('Keep Me');
+    await s1.persistNow();
+    await s1.createBackup('manual');
+
+    mem.set('fsc.state.v1', '{broken json');
+    const s2 = new AppStore();
+    await s2.init();
+    expect(s2.state.recoveredFromBackup).toBe(true);
+    expect(s2.state.designs.some((d) => d.name === 'Keep Me')).toBe(true);
+    expect(s2.state.designs.filter((d) => d.origin === 'builtin')).toHaveLength(12);
+    expect(typeof s2.state.lastBackupAt).toBe('number');
+  });
+
+  it('boots clean when there is no backup to recover', async () => {
+    mem.set('fsc.state.v1', '{broken json');
+    const s = await fresh();
+    expect(s.state.recoveredFromBackup).toBe(false);
+    expect(s.state.designs).toHaveLength(12);
+  });
+});

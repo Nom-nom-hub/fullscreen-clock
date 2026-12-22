@@ -4,7 +4,10 @@ import { resolveClockTheme, type ClockTheme } from '../clock/palette';
 import { Icon } from '../components/ui';
 import type { Design, Settings } from '../schema/types';
 import { utilities, useUtilities } from '../services/timers';
-import { closeClockWindow, isDesktop } from '../services/desktop';
+import { closeClockWindow, isDesktop, onDesktopEvent, refreshClockWindows } from '../services/desktop';
+import { startResumeWatcher } from '../services/resume';
+import { PerfOverlay } from '../components/PerfOverlay';
+import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
 
 interface Props {
   design: Design;
@@ -21,12 +24,22 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
   const [idle, setIdle] = useState(false);
   const [dim, setDim] = useState(0);
   // Clock tone for this session: follows Settings until the user flips it from the clock controls.
-  const [themeOverride, setThemeOverride] = useState<ClockTheme | null>(null);
+  // A clock window opened from a saved window config carries its tone in the URL (?theme=light|dark).
+  const [themeOverride, setThemeOverride] = useState<ClockTheme | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('theme');
+    return raw === 'light' || raw === 'dark' ? raw : null;
+  });
   const clockTheme: ClockTheme = themeOverride ?? resolveClockTheme(settings);
   const nextTheme: ClockTheme = clockTheme === 'dark' ? 'light' : 'dark';
   const idleTimer = useRef<number | null>(null);
   const dimTimer = useRef<number | null>(null);
+  const saverTimer = useRef<number | null>(null);
   const exiting = useRef(false);
+  // Desktop clock windows show the screensaver after the idle time too.
+  const [screenSaver, setScreenSaver] = useState(false);
+  const screenSaverRef = useRef(false);
+  screenSaverRef.current = screenSaver;
   const utils = useUtilities();
   const nowRef = useRef(Date.now());
 
@@ -53,6 +66,7 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
   const wake = useCallback(() => {
     setIdle(false);
     setDim(0);
+    setScreenSaver(false);
     nowRef.current = Date.now();
     if (idleTimer.current) window.clearTimeout(idleTimer.current);
     idleTimer.current = window.setTimeout(() => setIdle(true), Math.max(0.5, fs.cursorHideDelay || 3) * 1000);
@@ -60,12 +74,26 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
     if (fs.dimAfter > 0 && fs.dimming > 0) {
       dimTimer.current = window.setTimeout(() => setDim(fs.dimming), fs.dimAfter * 60000);
     }
-  }, [fs.cursorHideDelay, fs.dimAfter, fs.dimming]);
+    if (saverTimer.current) window.clearTimeout(saverTimer.current);
+    const saver = settings.screensaver;
+    if (saver?.enabled && (desktopWindow || isDesktop())) {
+      saverTimer.current = window.setTimeout(() => setScreenSaver(true), Math.max(0.1, saver.idleMinutes || 10) * 60000);
+    }
+  }, [fs.cursorHideDelay, fs.dimAfter, fs.dimming, settings.screensaver, desktopWindow]);
 
   useEffect(() => {
     wake();
     const onMove = () => wake();
     const onKey = (e: KeyboardEvent) => {
+      // While the screensaver is up, the first key closes the screensaver only (Esc never exits the clock then).
+      if (screenSaverRef.current) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        wake();
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -90,8 +118,30 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
       window.removeEventListener('keydown', onKey, true);
       if (idleTimer.current) window.clearTimeout(idleTimer.current);
       if (dimTimer.current) window.clearTimeout(dimTimer.current);
+      if (saverTimer.current) window.clearTimeout(saverTimer.current);
     };
   }, [wake, exit, settings.fullscreen.escapeAction, onOpenEditor, design.id, desktopWindow]);
+
+  // Sleep / resume: restart idle and dim timers cleanly; desktop clock windows also re-check
+  // their display geometry and fullscreen state through the shell.
+  useEffect(() => {
+    const stop = startResumeWatcher(() => wake());
+    let cleanups: (() => void)[] = [];
+    let cancelled = false;
+    if (isDesktop()) {
+      void onDesktopEvent('system-resume', () => {
+        if (cancelled) return;
+        wake();
+        void refreshClockWindows();
+      }).then((un) => cleanups.push(un));
+    }
+    return () => {
+      cancelled = true;
+      stop();
+      cleanups.forEach((fn) => fn());
+      cleanups = [];
+    };
+  }, [wake]);
 
   // Browser fullscreen: leaving it with Esc should also leave clock mode.
   useEffect(() => {
@@ -115,6 +165,8 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
     <div className={`clock-mode ${idle && fs.cursorHide ? 'is-idle' : ''}`} data-clock-mode>
       <StageSurface design={design} settings={settings} mode="safe" theme={clockTheme} />
       <div className="clock-mode-dim" style={{ opacity: dim }} />
+      {settings.performance?.showOnClocks ? <PerfOverlay onClock /> : null}
+      {screenSaver && settings.screensaver?.enabled ? <ScreensaverOverlay settings={settings} design={design} onExit={() => wake()} /> : null}
       <div className="clock-hud">
         <div className="clock-hud-top">
           <span className="clock-hud-pill">
