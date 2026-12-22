@@ -1,18 +1,45 @@
+<div align="center">
+
 # Fullscreen Clock
 
-V1 of Fullscreen Clock: a local-first clock design app. It turns a screen into a fully customizable clock display. Three environments share one design system and one clock engine:
+**Turn any screen into a fully customizable clock.**
+
+[![Live web app](https://img.shields.io/badge/live%20web%20app-open%20in%20browser-E8A05A?style=flat-square&logo=cloudflare&logoColor=white)](https://fullscreen-clock-uanaoy.freebuff.site)
+[![Latest release](https://img.shields.io/github/v/release/Nom-nom-hub/fullscreen-clock?style=flat-square&label=release&color=E8A05A)](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest)
+[![Release build](https://img.shields.io/github/actions/workflow/status/Nom-nom-hub/fullscreen-clock/release.yml?style=flat-square&label=release%20build)](https://github.com/Nom-nom-hub/fullscreen-clock/actions/workflows/release.yml)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows11&logoColor=white)](#download)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
+[![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
+[![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tests](https://img.shields.io/badge/tests-124%20passing-3FA66B?style=flat-square)](#verification-status)
+
+<img src="docs/screenshots/clock-dark.jpg" alt="Fullscreen Clock in Clock Mode, dark tone" width="100%" />
+
+</div>
+
+Fullscreen Clock is a local-first clock design app. It turns a screen into a fully customizable clock display. Three environments share one design system and one clock engine:
 
 - **Clock Mode**: borderless fullscreen display, with optional cursor hiding, dimming and always-on-top (desktop).
 - **Design Studio**: a real visual editor. Drag, resize, snap, align, distribute, layers, undo/redo, inspector, live preview on the same stage that Clock Mode uses.
 - **Design Library**: 12 built-in art-directed presets, plus your own designs, search, favorites, collections, import/export and per-display assignment.
 
-Live web build: <https://fullscreen-clock-uanaoy.freebuff.site>
+## Download
 
-Windows source and releases: <https://github.com/Nom-nom-hub/fullscreen-clock>
-
-- Download the Windows installer from the latest release: <https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest>
+- **Windows installer**: [latest release](https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest) (`Fullscreen.Clock_1.0.0_x64-setup.exe` or the `.msi`).
+- **Web app**: <https://fullscreen-clock-uanaoy.freebuff.site> (always the newest version).
+- **Source and releases**: <https://github.com/Nom-nom-hub/fullscreen-clock>.
 - Installed Windows apps update themselves from inside the app (Settings → About → Check for updates).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
+
+## Screenshots
+
+| Clock Mode, dark tone | Clock Mode, light tone |
+| --- | --- |
+| ![Clock Mode, dark tone](docs/screenshots/clock-dark.jpg) | ![Clock Mode, light tone](docs/screenshots/clock-light.jpg) |
+| **Design Studio** | **Design Library** |
+| ![Design Studio](docs/screenshots/studio.jpg) | ![Design Library](docs/screenshots/library.jpg) |
+
+Screenshots are from the live web build in Chromium: Clock Mode at 1600×900, Studio and Library at 1440×900.
 
 ## What is in V1
 
