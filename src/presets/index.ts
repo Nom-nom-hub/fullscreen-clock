@@ -106,7 +106,7 @@ const minimal = preset(
       fontFamily: 'sans', fontSize: 12, fontWeight: 600, letterSpacing: 0.12, color: '#ffb86b', textAlign: 'right',
     }, { id: 'minimal-progress', name: 'Day progress', x: 1670, y: 96, w: 240, h: 48, z: 2, anim: { type: 'fade', duration: 900, delay: 200 } }),
     el('digital-clock', {
-      hourCycle: '24h', showSeconds: false, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: -0.01, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: false, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: -0.01, timezone: 'local',
     }, {
       fontFamily: 'sans', fontSize: 320, fontWeight: 200, letterSpacing: -0.04, color: '#f4f2ee', textAlign: 'center',
     }, { id: 'minimal-clock', name: 'Main clock', x: 960, y: 478, w: 900, h: 380, z: 3, anim: { type: 'fade', duration: 1200, delay: 0 } }),
@@ -143,7 +143,7 @@ const midnight = preset(
       fontFamily: 'sans', fontSize: 17, fontWeight: 600, letterSpacing: 0.38, textTransform: 'uppercase', color: 'rgba(226,234,255,0.5)', textAlign: 'center',
     }, { id: 'midnight-tz', name: 'Timezone', x: 960, y: 322, w: 420, h: 32, z: 2, anim: { type: 'fade', duration: 1000, delay: 100 } }),
     el('digital-clock', {
-      hourCycle: '24h', showSeconds: true, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: 0.02, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: true, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: 0.02, timezone: 'local',
       hourColor: '#f4f7ff', minuteColor: '#f4f7ff', secondColor: '#ffb86b',
     }, {
       fontFamily: 'sans', fontSize: 188, fontWeight: 200, letterSpacing: -0.02, color: '#f4f7ff', textAlign: 'center',
@@ -194,7 +194,7 @@ const studio = preset(
       fill: '#e2332b', color: '#e2332b',
     }, { id: 'studio-bar', name: 'Red bar', x: 134, y: 476, w: 12, h: 300, z: 2, anim: { type: 'slide', duration: 900, delay: 150, direction: 'up', intensity: 30 } }),
     el('digital-clock', {
-      hourCycle: '24h', showSeconds: false, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: -0.015, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: false, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: -0.015, timezone: 'local',
     }, {
       fontFamily: 'sans', fontSize: 300, fontWeight: 800, letterSpacing: -0.05, color: '#111111', textAlign: 'left',
     }, { id: 'studio-clock', name: 'Main clock', x: 680, y: 462, w: 960, h: 360, z: 3, anim: { type: 'fade', duration: 1000, delay: 0 } }),
@@ -248,7 +248,7 @@ const luxury = preset(
       fill: 'rgba(185,151,91,0.6)', color: 'rgba(185,151,91,0.6)',
     }, { id: 'luxury-rule-r', name: 'Rule right', x: 1220, y: 124, w: 120, h: 1, z: 2, anim: { type: 'fade', duration: 900, delay: 100 } }),
     el('digital-clock', {
-      hourCycle: '24h', showSeconds: false, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: 0.0, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: false, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: 0.0, timezone: 'local',
     }, {
       fontFamily: 'elegant', fontSize: 300, fontWeight: 400, letterSpacing: 0.02, color: '#e8c987', colorGradient: goldText, textAlign: 'center',
       glow: glow('#c9a35a', 26, 0.22),
@@ -303,7 +303,7 @@ const retro = preset(
       glow: glow('#6ff3ff', 18, 0.55),
     }, { id: 'retro-title', name: 'Title', x: 960, y: 172, w: 760, h: 36, z: 3, anim: { type: 'fade', duration: 1000, delay: 100 } }),
     el('digital-clock', {
-      hourCycle: '12h', showSeconds: true, leadingZero: true, ampm: true, separator: ':', separatorBlink: false, digitSpacing: 0.02, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: true, leadingZero: true, ampm: true, separator: ':', separatorBlink: false, digitSpacing: 0.02, timezone: 'local',
       hourColor: '#ff7ad9', minuteColor: '#6ff3ff', secondColor: '#ffe66d',
     }, {
       fontFamily: 'mono', fontSize: 150, fontWeight: 800, letterSpacing: 0.01, color: '#fff7fb', textAlign: 'center',
@@ -350,7 +350,7 @@ const terminal = preset(
       fontFamily: 'mono', fontSize: 18, fontWeight: 600, letterSpacing: 0.12, textTransform: 'uppercase', color: '#3ddc84', textAlign: 'right',
     }, { id: 'terminal-utc', name: 'UTC offset', x: 1680, y: 112, w: 220, h: 30, z: 2, anim: { type: 'fade', duration: 700, delay: 100 } }),
     el('digital-clock', {
-      hourCycle: '24h', showSeconds: true, leadingZero: true, separator: ':', separatorBlink: true, digitSpacing: 0.03, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: true, leadingZero: true, separator: ':', separatorBlink: true, digitSpacing: 0.03, timezone: 'local',
       hourColor: '#7df9c7', minuteColor: '#a9ffe0', secondColor: 'rgba(125,249,199,0.62)',
     }, {
       fontFamily: 'mono', fontSize: 200, fontWeight: 700, letterSpacing: 0.0, color: '#7df9c7', textAlign: 'center',
@@ -417,7 +417,7 @@ const futuristic = preset(
       fontFamily: 'mono', fontSize: 14, fontWeight: 600, letterSpacing: 0.04, color: '#ffb86b', textAlign: 'center',
     }, { id: 'future-ring-day', name: 'Day ring', x: 1620, y: 520, w: 200, h: 200, z: 3, anim: { type: 'scale', duration: 1100, delay: 300 } }),
     el('digital-clock', {
-      hourCycle: '24h', showSeconds: true, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: 0.03, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: true, leadingZero: true, separator: ':', separatorBlink: false, digitSpacing: 0.03, timezone: 'local',
       hourColor: '#e9fbff', minuteColor: '#e9fbff', secondColor: '#5fd7ff',
     }, {
       fontFamily: 'mono', fontSize: 210, fontWeight: 300, letterSpacing: 0.05, color: '#e9fbff', textAlign: 'center',
@@ -432,10 +432,10 @@ const futuristic = preset(
     el('divider', { orientation: 'horizontal', thickness: 1, style: 'solid' }, {
       fill: 'rgba(95,215,255,0.22)', color: 'rgba(95,215,255,0.22)',
     }, { id: 'future-rule-bottom', name: 'Bottom rule', x: 960, y: 760, w: 1680, h: 1, z: 2, anim: { type: 'fade', duration: 900, delay: 450 } }),
-    el('timezone-clock', { timezone: 'Asia/Tokyo', city: 'Tokyo', hourCycle: '24h', showSeconds: false, showDate: false, showOffset: false, separator: ':' }, {
+    el('timezone-clock', { timezone: 'Asia/Tokyo', city: 'Tokyo', hourCycle: 'inherit', showSeconds: false, showDate: false, showOffset: false, separator: ':' }, {
       fontFamily: 'mono', fontSize: 46, fontWeight: 500, letterSpacing: 0.04, textTransform: 'uppercase', color: '#5fd7ff', textAlign: 'center',
     }, { id: 'future-tokyo', name: 'Tokyo', x: 640, y: 858, w: 320, h: 150, z: 3, anim: { type: 'fade', duration: 900, delay: 500 } }),
-    el('timezone-clock', { timezone: 'America/New_York', city: 'New York', hourCycle: '24h', showSeconds: false, showDate: false, showOffset: false, separator: ':' }, {
+    el('timezone-clock', { timezone: 'America/New_York', city: 'New York', hourCycle: 'inherit', showSeconds: false, showDate: false, showOffset: false, separator: ':' }, {
       fontFamily: 'mono', fontSize: 46, fontWeight: 500, letterSpacing: 0.04, textTransform: 'uppercase', color: '#5fd7ff', textAlign: 'center',
     }, { id: 'future-ny', name: 'New York', x: 1280, y: 858, w: 320, h: 150, z: 3, anim: { type: 'fade', duration: 900, delay: 600 } }),
     el('text', { text: 'Orbital standard · sector 07' }, {
@@ -523,7 +523,7 @@ const flipStudio = preset(
       fill: 'rgba(201,163,107,0.55)', color: 'rgba(201,163,107,0.55)',
     }, { id: 'flip-rule-r', name: 'Rule right', x: 1220, y: 140, w: 90, h: 1, z: 2, anim: { type: 'fade', duration: 900, delay: 100 } }),
     el('flip-clock', {
-      hourCycle: '24h', showSeconds: true, showLabels: true, cardColor: '#1a1b1f', flapColor: '#25262c', digitColor: '#f3ead8', hingeColor: 'rgba(0,0,0,0.55)', gap: 10, timezone: 'local',
+      hourCycle: 'inherit', showSeconds: true, showLabels: true, cardColor: '#1a1b1f', flapColor: '#25262c', digitColor: '#f3ead8', hingeColor: 'rgba(0,0,0,0.55)', gap: 10, timezone: 'local',
     }, {
       fontFamily: 'sans', fontSize: 210, fontWeight: 700, color: '#f3ead8', textAlign: 'center',
     }, { id: 'flip-clock', name: 'Flip clock', x: 960, y: 506, w: 1140, h: 356, z: 3, anim: { type: 'fade', duration: 1000, delay: 100 } }),

@@ -595,7 +595,7 @@
           }
         },
         "config": {
-          "hourCycle": "24h",
+          "hourCycle": "inherit",
           "showSeconds": true,
           "showMilliseconds": false,
           "leadingZero": true,
@@ -956,7 +956,7 @@
         "config": {
           "timezone": "Asia/Tokyo",
           "city": "Tokyo",
-          "hourCycle": "24h",
+          "hourCycle": "inherit",
           "showSeconds": false,
           "showDate": false,
           "showOffset": false,
@@ -1046,7 +1046,7 @@
         "config": {
           "timezone": "America/New_York",
           "city": "New York",
-          "hourCycle": "24h",
+          "hourCycle": "inherit",
           "showSeconds": false,
           "showDate": false,
           "showOffset": false,

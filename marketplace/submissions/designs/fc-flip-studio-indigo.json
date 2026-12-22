@@ -419,7 +419,7 @@
           }
         },
         "config": {
-          "hourCycle": "24h",
+          "hourCycle": "inherit",
           "showSeconds": true,
           "showLabels": true,
           "cardColor": "#1a1b1f",

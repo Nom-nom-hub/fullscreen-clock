@@ -417,7 +417,7 @@
           }
         },
         "config": {
-          "hourCycle": "24h",
+          "hourCycle": "inherit",
           "showSeconds": false,
           "showMilliseconds": false,
           "leadingZero": true,
