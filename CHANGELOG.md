@@ -9,6 +9,7 @@ the newest published release.
 ### Fixed
 
 - **The colour picker stays on screen.** The colour popover in Design Studio (Background colour, element colours, gradient stops and other colour fields) was drawn inside the scrollable Inspector panel, so near the right edge or bottom of the window it could be cut off. It is now drawn at the page level with fixed position: its left edge is kept inside the viewport, it opens above the button when there is no room below, and it gets its own scroll bar when the window is short. It closes on a click outside or on Escape.
+- **Marketplace theme palettes look different.** The 28 themed designs in seven families (analog-classic, flip-studio, futuristic, luxury, midnight, minimal, terminal) had four palettes that differed only in faint tints. Each palette now uses its own colour — fern green, lagoon cyan, indigo violet, rose pink — on the background tint, clock, accents, dividers and settings. Descriptions were updated and the catalog rebuilt. A palette test (from PR #11) now fails if two palettes in a family share the same colours.
 - **The Marketplace separates designs, plugins and installed items with tabs.** The Marketplace now has three tabs with live counts: Designs, Plugins and Installed. Designs shows only designs, Plugins shows only plugins, and Installed shows only the installed list. Search and the source filter stay on the Designs and Plugins tabs and are hidden on Installed. Installing an item updates the Installed count.
 
 ### Notes

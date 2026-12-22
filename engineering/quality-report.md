@@ -1,6 +1,78 @@
 # Quality report
 
+## Cycle 1.3.6 — release verification (2026-12-22 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.6, GitHub Pages landing site, local production build (Chromium).
+
+### File-by-file check on main before work (PR #8, `4ce4dfe`)
+
+| Item | Found |
+| --- | --- |
+| `src/components/ui.tsx` | `ColorField` uses `btnRef`, `popRef`, `useLayoutEffect`, `pos` and `createPortal` into `document.body` |
+| `src/styles/app.css` | `.colorfield-pop` with `position: fixed; z-index: 400; width: min(15rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow-y: auto;` and `.mkt-tabs` rules |
+| `src/marketplace/Marketplace.tsx` | `KindFilter = 'design' | 'plugin' | 'installed'`, three Segmented tabs with counts, no "all" kind filter |
+
+All three matched `4ce4dfe` by SHA-1; nothing needed restoring. `4ce4dfe` is an ancestor of the 1.3.5 tag (`e314f34`), so the 1.3.5 tag already contained PR #8.
+
+### Release 1.3.6
+
+| Check | Result |
+| --- | --- |
+| Version | 1.3.6 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.6 section |
+| Tag | `v1.3.6` at commit `bc07580` |
+| Release workflow | Run `51175023898` on `windows-latest` completed with success; `Run Rust tests` 3 passed, `Run frontend tests` 30 files / 299 tests passed, build and publish succeeded |
+| Latest | `releases/latest` → `v1.3.6`, not draft, not pre-release |
+| Assets | Installer 2,754,197 bytes + `.sig`, MSI 3,596,288 bytes + `.sig`, `latest.json` |
+| `latest.json` | names version 1.3.6; installer URL answers HTTP 206 to a 1024-byte range request; MSI HTTP 200; release page HTTP 200 |
+
+Two earlier runs failed at the new frontend test step and were fixed: `51171611533` (CRLF in `tests/regressions.test.ts` on the Windows checkout, fixed in `0dfd203`) and `51173018430` (`tests/theme-palettes.test.ts` from PR #11; the 28 themed designs in seven families had identical palettes; recoloured and catalog rebuilt in `360868f`).
+
+### Colour popover check
+
+Local production build, Chromium. Every open popover was a direct child of `body`, `position: fixed`, `z-index: 400`.
+
+| Viewport | Button | Button top / bottom | Popover left / top / right / bottom | Inside viewport | Above button |
+| --- | --- | --- | --- | --- | --- |
+| 1600×900 | Background colour | 505.3 / 538.9 | 1346.4 / 544.9 / 1586.4 / 721.2 | yes | no (room below) |
+| 1600×900 | Minute colour | 831.6 / 865.2 | 1336.4 / 649.6 / 1576.4 / 825.9 | yes | yes |
+| 1366×700 | Background colour | 505.3 / 538.9 | 1102.4 / 323.3 / 1342.4 / 499.6 | yes | yes |
+| 1366×700 | Minute colour | 631.6 / 665.2 | 1102.4 / 449.6 / 1342.4 / 625.9 | yes | yes |
+| 390×844 | Background colour | 505.3 / 538.9 | 136.4 / 544.9 / 376.4 / 721.2 | yes | no (room below) |
+| 390×844 | Minute colour | 775.6 / 809.2 | 126.4 / 593.6 / 366.4 / 769.9 | yes | yes |
+| 1366×160 | Minute colour | 103.6 / 137.2 | 1102.4 / 8 / 1342.4 / 152 | yes | no (room below; scrolling) |
+
+Short window 1366×160: `max-height: 144px`, `overflow-y: auto`, scrollHeight 172, clientHeight 142, `scrollTop` set to 60 stopped at 30 — the popover scrolls. At 390×844 the Studio panels overlap; the portal opens above them.
+
+Screenshots `docs/screenshots/rel136-popover-1600x900.jpg`, `rel136-popover-bg-1366x700.jpg`, `rel136-popover-1366x700.jpg`, `rel136-popover-bg-390x844.jpg`, `rel136-popover-390x844.jpg`, `rel136-popover-short-1366x160.jpg`.
+
+### Marketplace tabs check
+
+1600×900, local production build, Chromium. Initial tabs: `Designs (51)`, `Plugins (2)`, `Installed (0)`.
+
+| Tab | Cards | Badges | Search / source filter | Check |
+| --- | --- | --- | --- | --- |
+| Designs | 51 | 51 Design, 0 Plugin | present; placeholder "Search designs…"; sources All sources, Official Fullscreen Clock | search "Aurora" → 5 cards, all Design; source official → same 5; clear → 51 |
+| Plugins | 2 | 2 Plugin, 0 Design | present; placeholder "Search plugins…" | search "Neon" → 1 card (Neon Shaders) |
+| Installed (before) | 0 | — | hidden (0 inputs, 0 selects) | installed section says "Nothing installed yet" |
+| Installed (after install) | 0 | — | hidden | one row (Aurora Grid); tab count `Installed (1)` |
+
+Installed Aurora Grid from the Designs tab: the card changed to Uninstall and the tab went from `Installed (0)` to `Installed (1)`. Screenshots `docs/screenshots/rel136-marketplace-designs.jpg`, `rel136-marketplace-plugins.jpg`, `rel136-marketplace-installed-empty.jpg`, `rel136-marketplace-installed.jpg`.
+
+### Guard test and CI
+
+`tests/merged-code-guard.test.ts`: 4 tests (PR #5/#6 schema, PR #7 dedupe, PR #8 popover/tabs, workflow order `cargo test` → `npm test` → build). Release run log confirms `✓ tests/merged-code-guard.test.ts (4 tests)` and `Test Files 30 passed (30)`, `Tests 299 passed (299)`.
+
+### Docs and site
+
+- Landing site `gh-pages` commit `a6aac56`: "New in 1.3.6" section with two cards (colour picker stays on screen; Marketplace tabs), nav link, version 1.3.6 in hero, feature and download copy. Live page checked.
+- `CHANGELOG.md`: 1.3.6 section (popover, tabs, palette fix). `docs/WINDOWS.md`: "Colour picker and Marketplace tabs (1.3.6)" and checklist items 14–15. README: 1.3.6 verification bullet, tests badge 299, website badge kept. Engineering records updated. Docs and records pushed by explicit file list.
+
+Checks: `tsc --noEmit` pass, `vitest run` 30 files / 299 tests pass locally, `npm run build` pass, Rust tests 3 passed (CI), frontend tests 299 passed (CI), marketplace validator pass (53 submissions), validator self-test pass, repo-wide search for internal host names clean.
+
+Not verified (Windows PC only): installed 1.3.6 app, popover on a real Windows webview and touch screen, installed-app Marketplace tab flow, migration of a real 1.3.3 install, `open_in_studio` across real clock windows, updater receiving 1.3.6, tray, shortcuts, native clock windows, multi-monitor, sleep/resume; real microphone input.
+
 ## Cycle 1.3.5 — release verification (2026-12-22 UTC)
+
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, release v1.3.5, GitHub Pages landing site, local production build (Chromium).
 

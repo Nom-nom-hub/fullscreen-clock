@@ -1,8 +1,29 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle 1.3.5
+Updated: 2026-12-22 (UTC), cycle 1.3.6
 
-## Done in this cycle (1.3.5)
+## Done in this cycle (1.3.6)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Confirmed PR #8 (`4ce4dfe`) files on main | check | all three present and matched `4ce4dfe`; PR #8 was already inside the 1.3.5 tag (merged while 1.3.5 was pushed) |
+| 2 | Colour popover at 1600×900, 1366×700, 390×844 and a short window | verification | stayed inside viewport at all sizes, flipped above near bottom, scrolled at 1366×160 (scrollHeight 172 > 142); screenshots `rel136-popover-*.jpg` |
+| 3 | Marketplace tabs | verification | Designs 51 / Plugins 2 / Installed 0, then Installed 1 after installing Aurora Grid; search and source filter on first two, hidden on Installed; screenshots `rel136-marketplace-*.jpg` |
+| 4 | `npm test` in Release workflow; guard test runs in CI | CI | run `51175023898` log: 30 files, 299 tests passed, guard 4 tests |
+| 5 | Fix Windows CI failures | fix | CRLF normalization in `tests/regressions.test.ts` (`0dfd203`); palette colours for 28 designs in 7 families from PR #11 test (`360868f`) |
+| 6 | Cut 1.3.6 and verify URLs | release | tag `v1.3.6` at `bc07580`, run `51175023898`, installer 2,754,197 bytes HTTP 206, MSI HTTP 200, `latest.json` 1.3.6 |
+| 7 | Landing, CHANGELOG, WINDOWS.md, README, engineering records | docs | `gh-pages` commit `a6aac56`; live page checked |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.3.6 installer | Colour popover and tabs are verified in Chromium and CI, not in the installed Windows webview. | Install 1.3.6 over 1.3.5; in Design Studio on a narrow window open background and element colours near edges; in Marketplace switch tabs, search, install one design and check counts; check the 1.3.4/1.3.5 checklist items. |
+| 2 | Review the recoloured palette designs visually | The 28 designs in seven families were recoloured by hue shift to satisfy the palette test; colours were not viewed in the app. | Open a few (minimal, luxury, terminal, futuristic) in Studio or a browser, check contrast and readability, adjust hues if needed. |
+| 3 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 4 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
+
+## Done in cycle 1.3.5
 
 | # | Task | Type | Verification |
 | --- | --- | --- | --- |

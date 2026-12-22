@@ -1,14 +1,14 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.5 release
+Updated: 2026-12-22 (UTC), cycle 1.3.6 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.5**. Release workflow run `51166543591` on `windows-latest` completed with success and published tag `v1.3.5` (commit `e314f34`), marked latest, not draft, not pre-release. The `Run Rust tests` step passed before the build.
-- Release assets: `Fullscreen.Clock_1.3.5_x64-setup.exe` (2,752,913 bytes), its `.sig`, `Fullscreen.Clock_1.3.5_x64_en-US.msi` (3,596,288 bytes), its `.sig`, and `latest.json`.
-- Checked after publish: `releases/latest` → `v1.3.5` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.5"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,596,288 bytes); release page HTTP 200.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `8339624`), live page shows "New in 1.3.5" and version 1.3.5.
-- Previous version: v1.3.4 (run `51163032556`, tag `fc48bd1`).
+- Latest published version: **v1.3.6**. Release workflow run `51175023898` on `windows-latest` completed with success and published tag `v1.3.6` (commit `bc07580`), marked latest, not draft, not pre-release. `Run Rust tests` (3 passed), `Run frontend tests` (vitest: 30 files, 299 tests passed, including 4 guard tests) and `Publish release` all succeeded.
+- Release assets: `Fullscreen.Clock_1.3.6_x64-setup.exe` (2,754,197 bytes), its `.sig`, `Fullscreen.Clock_1.3.6_x64_en-US.msi` (3,596,288 bytes), its `.sig`, and `latest.json`.
+- Checked after publish: `releases/latest` → `v1.3.6` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.6"`; installer URL answers HTTP 206 to a range request (1024 bytes); MSI URL HTTP 200 (3,596,288 bytes); release page HTTP 200.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `a6aac56`), live page shows "New in 1.3.6" and version 1.3.6.
+- Previous version: v1.3.5 (run `51166543591`, tag `e314f34`).
 - Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
 - Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
 - Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
@@ -42,7 +42,7 @@ Updated: 2026-12-22 (UTC), cycle 1.3.5 release
 | Repo-wide search for internal host names | no matches |
 | README top badge | GitHub Pages website badge kept; tests badge 290 |
 
-## Quality gates (last run this cycle)
+## Quality gates (1.3.5)
 
 | Check | Result |
 | --- | --- |
@@ -54,6 +54,33 @@ Updated: 2026-12-22 (UTC), cycle 1.3.5 release
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
 | README top badge | GitHub Pages website badge kept; tests badge 296 |
+
+## Quality gates (last run this cycle)
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | pass |
+| `npx vitest run` | 30 files, 299 tests pass |
+| `npm run build` | pass |
+| Rust `cargo test --lib` (Release CI) | `Run Rust tests` step succeeded: 3 passed |
+| Frontend tests (Release CI) | `Run frontend tests` step succeeded: 30 files, 299 tests passed; guard test 4 tests |
+| `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
+| `node marketplace/scripts/selftest.mjs` | pass |
+| Repo-wide search for internal host names | no matches |
+| README top badge | GitHub Pages website badge kept; tests badge 299 |
+
+## 1.3.6 changes
+
+- **PR #8 (`4ce4dfe`, merged 20:47:58Z on 2026-12-22)**: colour popover stays on screen and Marketplace tabs. Files: `src/components/ui.tsx` (`ColorField` with `btnRef`, `popRef`, `useLayoutEffect`, `pos`, `createPortal` to `document.body`), `src/styles/app.css` (`.colorfield-pop` fixed, z-index 400, clamped width/max-height, `overflow-y: auto`; `.mkt-tabs` rules), `src/marketplace/Marketplace.tsx` (`KindFilter = 'design' | 'plugin' | 'installed'`, three Segmented tabs with counts, no "all" kind filter, search/source filter hidden on Installed).
+- **File-by-file check on main before work**: all three PR #8 items present; all matched `4ce4dfe` by SHA-1. Note: `4ce4dfe` is an ancestor of the 1.3.5 tag (`e314f34`) — PR #8 merged while 1.3.5 was being pushed, so the 1.3.5 tag already contained these files; 1.3.6 is the release that documents and announces them. Nothing needed a restore.
+- **Unrelated PR #11 (`f853a9f`, merged 21:15:58Z during this cycle)**: added `tests/theme-palettes.test.ts` and nothing else; it failed on main for all seven families whose four palettes were identical (analog-classic, flip-studio, futuristic, luxury, midnight, minimal, terminal). Fixed the 28 themed submissions: each palette got one hue (fern green, lagoon cyan, indigo violet, rose pink) on background tint, clock, accents, dividers and settings, with matching descriptions; `marketplace/catalog.json` rebuilt (53 items); validator passes and the test passes.
+- **CI fixes**: first release run `51171611533` failed `Run frontend tests` because `tests/regressions.test.ts` read source with literal LF and the Windows checkout uses CRLF; the helper now normalizes CRLF (commit `0dfd203`). Second run `51173018430` failed `tests/theme-palettes.test.ts`; fixed by the palette change (commit `360868f`). Third run `51175023898` succeeded.
+- **Guard test** `tests/merged-code-guard.test.ts` extended to 4 tests: adds PR #8 markers (`createPortal`, refs, `.colorfield-pop`, `.mkt-tabs`, `KindFilter`, tab labels, no "all" kind) and checks `release.yml` runs `cargo test` then `npm test` before the build.
+- **Browser checks** (local production build, Chromium):
+  - Colour popover: 1600×900 — Background colour popover left 1346.4, top 544.9, right 1586.4, bottom 721.2 inside viewport; Minute colour near bottom (button 831.6–865.2) opened above at top 649.6, bottom 825.9, inside. 1366×700 — Background colour above (button top 505.3, popover 323.3–499.6); Minute colour above (button top 631.6, popover 449.6–625.9); both inside. 390×844 — Background colour below (136.4, 544.9 to 376.4, 721.2); Minute colour above (button top 775.6, popover 593.6–769.9, left 126.4, right 366.4); inside. Short 1366×160 — popover top 8, bottom 152, max-height 144px, scrollHeight 172 > clientHeight 142, `overflow-y: auto`, `scrollTop` set to 60 stops at 30. All popovers had position fixed, z-index 400, direct child of `body`.
+  - Marketplace at 1600×900: tabs `Designs (51)`, `Plugins (2)`, `Installed (0)`; Designs had 51 cards, 51 Design badges, 0 Plugin badges, placeholder "Search designs…", source options All sources / Official Fullscreen Clock, search "Aurora" gave 5 design cards, source official kept 5, cleared restored 51; Plugins had 2 cards, 2 Plugin badges, 0 Design badges, placeholder "Search plugins…", search "Neon" gave 1 card (Neon Shaders); Installed had the installed section ("Nothing installed yet"), 0 cards, no search, no source filter; installing Aurora Grid raised the tab to `Installed (1)` and the Installed tab showed 1 row (Aurora Grid) with no cards, search or source filter.
+  - At 390×844 the Studio side panels overlap; the popover opens above both panels and stays in the viewport.
+- Version 1.3.6 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; CHANGELOG 1.3.6 section; landing site "New in 1.3.6"; `docs/WINDOWS.md` section "Colour picker and Marketplace tabs (1.3.6)" and checklist items 14–15; README and engineering records.
 
 ## 1.3.5 changes
 
