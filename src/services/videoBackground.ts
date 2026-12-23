@@ -6,7 +6,7 @@
  * stores only `asset://<asset id>` plus an optional small poster data URL.
  */
 import { useEffect, useState } from 'react';
-import type { Design, VideoBackground } from '../schema/types';
+import type { VideoBackground } from '../schema/types';
 import { deleteVideoAsset, isDesktop, listVideoAssetsStrict, saveVideoAsset } from './desktop';
 import { MAX_VIDEO_BYTES, bytesToBase64, decodeBase64Strict, sniffVideoContainer, videoMimeTypeForName } from '../schema/portable';
 
@@ -58,22 +58,6 @@ export function isSafePosterUrl(v: unknown): v is string {
 
 const assetUrls = new Map<string, string>();
 const assetErrors = new Set<string>();
-
-/** Local video ids referenced by these designs, including saved variants. Matches `asset://` sources even if the source flag is missing. */
-export function collectVideoAssetIds(designs: Array<Pick<Design, 'canvas' | 'variants'> | null | undefined>): Set<string> {
-  const refs = new Set<string>();
-  const addBackground = (bg: Design['canvas']['background'] | undefined) => {
-    if (!bg || bg.type !== 'video') return;
-    const id = assetIdFromSrc(bg.video.src);
-    if (id) refs.add(id);
-  };
-  for (const d of designs) {
-    if (!d) continue;
-    addBackground(d.canvas.background);
-    for (const v of d.variants ?? []) addBackground(v.background);
-  }
-  return refs;
-}
 
 /**
  * Imported videos are saved a moment before their design is committed. A guard shared through
