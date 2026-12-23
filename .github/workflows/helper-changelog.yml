@@ -1,0 +1,40 @@
+name: Helper changelog
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Add 1.9.0 Shipped section
+        run: |
+          set -euo pipefail
+          git config user.name "Teck"
+          git config user.email "teck@users.noreply.github.com"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('CHANGELOG.md')
+          s = p.read_text()
+          marker = '## 1.8.0 — 2026-12-23'
+          assert marker in s
+          block = '''### Shipped
+
+- **PR #25 merged** to `main` at `9212f46096744c9e15739ee9285e08f97ce912eb`; Windows PR checks run `51306713052` (`windows`) succeeded before merge, and Marketplace run `51306712975` succeeded. Temporary PR checks, import and landing helper workflows are removed from `main`; the `release/1.9.0` branch is deleted. The first Release run `51307919362` passed Rust tests, frontend tests and the Windows build, then failed at `Publish release`; after the workflow notes and publish error capture were updated, Release run `51309059693` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`. Tag `v1.9.0` is at `c195d24f6ed846bb686bfa54f8dcb81eb17a6f86`.
+- **Assets:** `Fullscreen.Clock_1.9.0_x64-setup.exe` 2,836,690 bytes + `.sig` 448 bytes; `Fullscreen.Clock_1.9.0_x64_en-US.msi` 3,690,496 bytes + `.sig` 448 bytes; `latest.json` 751 bytes, version `1.9.0`, `pub_date` 2026-12-23T10:31:07.139Z. All asset URLs returned HTTP 200; the installer range request returned HTTP 206. `releases/latest` is `v1.9.0`, published 2026-12-23T10:31:15Z, not a draft and not a pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commits `36e0813678beb82f59c9c586a619a0a3797159dc` “Landing site: New in 1.9.0” and `1e407eaeb800da515ef725e1016b223d91c26f62` “Landing site: 1.9.0 copy”, authored `Teck`. The live page at 1600×900 and 1280×800 shows the hero `Version 1.9.0`, the three “New in 1.9.0” cards, no `1.7.2` text and no horizontal overflow. Screenshots: `docs/screenshots/rel190-landing-1600.png`, `rel190-landing-1280.png` and `rel190-landing-cards-1600.png`.
+- **Tests in CI:** Rust tests passed (11 test functions); frontend suite 50 files / 515 tests; Windows build and installer build passed. Local checks were the same frontend suite, `npx tsc --noEmit`, `npm run build`, marketplace validator (53 valid), validator selftest and host-name scan.
+
+'''
+          p.write_text(s.replace(marker, block + marker, 1))
+          PY
+          git add CHANGELOG.md
+          git commit -m "Changelog: 1.9.0 shipped details"
+          git push origin HEAD:main
