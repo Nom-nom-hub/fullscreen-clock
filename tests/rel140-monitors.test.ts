@@ -75,14 +75,14 @@ describe('1.4.0 runtime monitors and simple single-display UI', () => {
     expect(settings).toContain('Default design');
     expect(settings).toContain('ariaLabel="Default design"');
 
-    const library = read('src/library/Library.tsx');
+    const library = [read('src/library/Library.tsx'), read('src/library/DesignCard.tsx'), read('src/library/LibraryDialogs.tsx')].join('\n');
     expect(library).toContain('const multiDisplay = showPerMonitorUI(monitors);');
     expect(library).toContain('const monitors = monitorsProp ?? localMonitors;');
     expect(library).toContain('monitorKey(m)');
     expect(library).not.toContain('assignments[String(m.id)]');
     expect(library).toContain('{multiDisplay ? (');
     expect(library).toContain('aria-label={`Display assignment for ${d.name}`}');
-    expect(library).toContain("openDisplayDialog(d);");
+    expect(library).toContain('onOpenDisplay={openDisplayDialog}');
     expect(library).not.toContain('virtual displays 2 and 3');
     // At narrow widths the left shelf toggle must win over the wrapper's inline display: contents,
     // so the Inspector (with the new video controls) can be reached at 390 px.

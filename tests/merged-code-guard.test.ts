@@ -19,7 +19,7 @@ describe('guard: merged PR code stays on main', () => {
     for (const fn of ['designFingerprint', 'baseNameKey', 'dedupeDesigns', 'applyDesignRemap']) {
       expect(dedupe, `dedupe.ts must export ${fn}`).toMatch(new RegExp(`export function ${fn}\\b`));
     }
-    const store = read('src/store/appStore.ts');
+    const store = [read('src/store/appStore.ts'), read('src/store/stateHydration.ts')].join('\n');
     expect(store).toMatch(/import\s*\{[^}]*\bdedupeDesigns\b[^}]*\}\s*from\s*['"]\.\.\/services\/dedupe['"]/);
     expect(store).toMatch(/import\s*\{[^}]*\bapplyDesignRemap\b[^}]*\}\s*from\s*['"]\.\.\/services\/dedupe['"]/);
     expect(store).toMatch(/dedupeDesigns\(/);

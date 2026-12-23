@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
-import { StageSurface } from '../clock/Stage';
-import { Button, Icon, IconButton, Modal, Segmented, Select, TextInput, Toggle } from '../components/ui';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
+import { Button, Icon, IconButton, Select } from '../components/ui';
 import type { Collection, Design } from '../schema/types';
 import { downloadText, MAX_PORTABLE_FILE_BYTES, safeFileName } from '../schema/io';
 import { exportPortableBundle, exportPortableDesign, exportPortableDesigns, importPortableText, planPortableImport, type ImportConflictChoice, type PortableImportPlan } from '../services/portable';
 import { effectiveDesignForMonitor } from '../services/dayNight';
-import { ImportPreviewModal } from '../components/ImportPreviewModal';
 import { appStore, useApp } from '../store/appStore';
 import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
 import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
 import { assignmentForMonitor, monitorKey, showPerMonitorUI, upsertSavedWindow } from '../services/monitors';
-import { designOwnHourCycles, hourCycleLabel } from '../clock/hourCycle';
 import {
   applyBulkToCollectionTarget,
   createBulkCollectionTarget,
@@ -23,6 +20,9 @@ import {
   type LibDrag,
   type LibraryFeedback,
 } from './collectionHelpers';
+import { DesignCard } from './DesignCard';
+import { LibraryDialogs } from './LibraryDialogs';
+import { libraryCollectionSections, libraryFamilies, otherLibraryDesigns, shouldShowCollectionSections, visibleLibraryDesigns } from './libraryView';
 import {
   backupExportFile,
   defaultExportSelection,
@@ -37,37 +37,6 @@ interface Props {
   onPresent: (design: Design, monitorId: number | null) => void;
   /** Live display list from the app shell; falls back to one fetch when mounted alone. */
   monitors?: MonitorInfo[];
-}
-
-/** Pauses a card's clock preview while it is offscreen or while the grid is being scrolled. */
-function CardPreview({ design, scrolling, children }: { design: Design; scrolling: boolean; children: ReactNode }) {
-  const app = useApp();
-  const ownBadge = designOwnHourCycles(design).formats.map(hourCycleLabel).join('/');
-  const holderRef = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = holderRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (rows) => setVisible(rows.some((r) => r.isIntersecting)),
-      { rootMargin: '160px 0px' }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <div ref={holderRef} className="design-card-preview">
-      <StageSurface design={design} settings={app.settings} playing={visible && !scrolling} />
-      <span className="design-card-badge">
-        {design.origin === 'builtin' ? 'Preset' : design.origin === 'imported' ? 'Imported' : 'My design'}
-        {ownBadge ? ` · Own ${ownBadge} format` : ''}
-      </span>
-      {children}
-    </div>
-  );
 }
 
 export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Props) {
@@ -128,43 +97,18 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     };
   }, [monitorsProp]);
 
-  const families = useMemo(() => {
-    const seen: string[] = [];
-    app.designs.forEach((d) => {
-      const f = d.origin === 'user' || d.origin === 'imported' ? 'My Designs' : d.family;
-      if (!seen.includes(f)) seen.push(f);
-    });
-    return seen;
-  }, [app.designs]);
+  const deferredQuery = useDeferredValue(query);
+  const families = useMemo(() => libraryFamilies(app.designs), [app.designs]);
 
   const activeCollection = collectionId ? app.collections.find((x) => x.id === collectionId) ?? null : null;
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matches = (d: Design) => {
-      if (filter === 'favorites' && !app.favorites.includes(d.id)) return false;
-      if (filter !== 'all' && filter !== 'favorites') {
-        const fam = d.origin === 'user' || d.origin === 'imported' ? 'My Designs' : d.family;
-        if (fam !== filter) return false;
-      }
-      if (q && !`${d.name} ${d.family} ${d.description}`.toLowerCase().includes(q)) return false;
-      return true;
-    };
-    if (activeCollection) {
-      // A selected collection keeps the chosen order of its designs.
-      return activeCollection.designIds
-        .map((id) => app.designs.find((d) => d.id === id))
-        .filter((d): d is Design => !!d && matches(d));
-    }
-    return app.designs.filter(matches);
-  }, [app.designs, app.favorites, query, filter, activeCollection]);
+  const visible = useMemo(
+    () => visibleLibraryDesigns(app.designs, app.favorites, deferredQuery, filter, activeCollection),
+    [app.designs, app.favorites, deferredQuery, filter, activeCollection]
+  );
 
-  const showCollectionSections = !collectionId && filter === 'all' && !query.trim() && app.collections.length > 0;
-  const collectionSections = useMemo(() => app.collections.map((c) => ({
-    collection: c,
-    designs: c.designIds.map((id) => app.designs.find((d) => d.id === id)).filter((d): d is Design => !!d),
-  })), [app.collections, app.designs]);
-  const groupedIds = useMemo(() => new Set(app.collections.flatMap((c) => c.designIds)), [app.collections]);
-  const otherDesigns = useMemo(() => app.designs.filter((d) => !groupedIds.has(d.id)), [app.designs, groupedIds]);
+  const showCollectionSections = shouldShowCollectionSections(collectionId, filter, deferredQuery, app.collections);
+  const collectionSections = useMemo(() => libraryCollectionSections(app.collections, app.designs), [app.collections, app.designs]);
+  const otherDesigns = useMemo(() => otherLibraryDesigns(app.designs, app.collections), [app.designs, app.collections]);
   const collectionIndex = (id: string) => app.collections.findIndex((c) => c.id === id);
 
   const toggleSelected = (id: string) => {
@@ -441,107 +385,45 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     onDrop: (e: ReactDragEvent) => dropOnCollection(e, id),
   });
 
-  /** One card renderer, used by flat grids, collection sections and the other-designs section. */
-  const renderDesignCard = (d: Design, collection?: Collection) => {
-    const isFav = app.favorites.includes(d.id);
-    const isBuiltin = d.origin === 'builtin';
-    const assigned = assignedMonitor(d.id);
-    const inCollectionIndex = collection ? collection.designIds.indexOf(d.id) : -1;
-    const isSelected = selectedIds.includes(d.id);
-    const canDrag = !!collection || app.collections.length > 0;
-    const dragging = dragItem?.kind === 'design' && dragItem.id === d.id;
-    const cardDrop = dropTarget === `design:${d.id}`;
-    return (
-      <div
-        key={d.id}
-        className={`design-card ${isSelected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''} ${cardDrop ? 'is-drop-target' : ''}`}
-        role="group"
-        aria-label={`${d.name} design`}
-        draggable={canDrag}
-        onDragStart={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (target?.closest('button,input,select,label,textarea,a')) {
-            e.preventDefault();
-            return;
-          }
-          startDrag(e, { kind: 'design', id: d.id, collectionId: collection?.id ?? null });
-        }}
-        onDragEnd={endDrag}
-        onDragOver={(e) => {
-          if (!collection || dragItem?.kind !== 'design' || dragItem.id === d.id) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setDropTarget(`design:${d.id}`);
-        }}
-        onDrop={(e) => {
-          if (collection) dropDesignOnCard(e, collection.id, d.id);
-        }}
-        onClick={() => onOpenStudio(d.id)}
-      >
-        <label className="design-card-select" onClick={(e) => e.stopPropagation()}>
-          <input
-            type="checkbox"
-            checked={isSelected}
-            aria-label={isSelected ? `Deselect ${d.name}` : `Select ${d.name}`}
-            onChange={() => toggleSelected(d.id)}
-          />
-        </label>
-        <CardPreview design={d} scrolling={scrolling}>
-          <button
-            type="button"
-            className={`design-card-fav ${isFav ? 'is-fav' : ''}`}
-            aria-label={isFav ? `Remove ${d.name} from favorites` : `Add ${d.name} to favorites`}
-            aria-pressed={isFav}
-            onClick={(e) => { e.stopPropagation(); appStore.toggleFavorite(d.id); }}
-          >
-            <Icon name="star" size={15} filled={isFav} />
-          </button>
-          <div className="design-card-hover">
-            <Button variant="primary" size="sm" icon="studio" onClick={(e) => { e.stopPropagation(); onOpenStudio(d.id); }}>Edit in Studio</Button>
-            <Button size="sm" icon="play" onClick={(e) => { e.stopPropagation(); presentFromCard(d); }}>Present</Button>
-            {multiDisplay ? (
-              <Button size="sm" icon="monitor" onClick={(e) => { e.stopPropagation(); openDisplayDialog(d); }} title="Open on a chosen display with its own tone and window options">Display…</Button>
-            ) : null}
-          </div>
-        </CardPreview>
-        <div className="design-card-body">
-          <div className="design-card-name"><span>{d.name}</span></div>
-          <div className="design-card-meta">{isBuiltin ? d.family : d.origin === 'imported' ? 'Imported design' : 'Custom design'} · {d.elements.length} {d.elements.length === 1 ? 'element' : 'elements'}</div>
-          <div className="design-card-foot">
-            <div className="design-card-actions">
-              {collection ? (
-                <>
-                  <IconButton label={`Move ${d.name} up in ${collection.name}`} icon="up" size="sm" disabled={inCollectionIndex <= 0} onClick={(e) => { e.stopPropagation(); moveDesignInCollection(collection, d, -1); }} />
-                  <IconButton label={`Move ${d.name} down in ${collection.name}`} icon="down" size="sm" disabled={inCollectionIndex < 0 || inCollectionIndex >= collection.designIds.length - 1} onClick={(e) => { e.stopPropagation(); moveDesignInCollection(collection, d, 1); }} />
-                  <IconButton label={`Remove ${d.name} from ${collection.name}`} icon="close" size="sm" onClick={(e) => { e.stopPropagation(); appStore.removeFromCollection(collection.id, d.id); }} />
-                </>
-              ) : null}
-              <IconButton label={isBuiltin ? 'Duplicate preset' : 'Duplicate design'} icon="copy" size="sm" onClick={(e) => { e.stopPropagation(); const c = appStore.duplicateDesign(d.id); if (c) toast({ title: 'Duplicated', body: c.name, tone: 'success' }); }} />
-              <IconButton label="Export JSON" icon="download" size="sm" onClick={(e) => { e.stopPropagation(); void exportOne(d); }} />
-              {!isBuiltin ? <IconButton label="Rename" icon="edit" size="sm" onClick={(e) => { e.stopPropagation(); setRenameTarget(d); setRenameValue(d.name); }} /> : null}
-              {!isBuiltin ? <IconButton label="Delete" icon="trash" size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setDeleteTarget(d); }} /> : null}
-              <IconButton label="Add to collection" icon="front" size="sm" onClick={(e) => { e.stopPropagation(); setCollectionTarget(d); }} />
-            </div>
-            {multiDisplay ? (
-              <label className="monitor-pick" onClick={(e) => e.stopPropagation()}>
-                <Icon name="monitor" size={13} />
-                <select
-                  aria-label={`Display assignment for ${d.name}`}
-                  value={assigned}
-                  onChange={(e) => { e.stopPropagation(); assign(d.id, e.target.value); }}
-                >
-                  <option value="">No display</option>
-                  {monitors.map((m) => (
-                    <option key={m.id} value={monitorKey(m)}>{m.name}</option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-          </div>
-        </div>
-      </div>
-    );
+  const dragOverCard = (e: ReactDragEvent, d: Design, collection?: Collection) => {
+    if (!collection || dragItem?.kind !== 'design' || dragItem.id === d.id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTarget(`design:${d.id}`);
   };
+
+  /** One card renderer, used by flat grids, collection sections and the other-designs section. */
+  const renderDesignCard = (d: Design, collection?: Collection) => (
+    <DesignCard
+      key={d.id}
+      design={d}
+      collection={collection}
+      scrolling={scrolling}
+      isFav={app.favorites.includes(d.id)}
+      assigned={assignedMonitor(d.id)}
+      isSelected={selectedIds.includes(d.id)}
+      canDrag={!!collection || app.collections.length > 0}
+      dragging={dragItem?.kind === 'design' && dragItem.id === d.id}
+      cardDrop={dropTarget === `design:${d.id}`}
+      multiDisplay={multiDisplay}
+      monitors={monitors}
+      collectionIndex={collection ? collection.designIds.indexOf(d.id) : -1}
+      onOpenStudio={onOpenStudio}
+      onPresent={presentFromCard}
+      onOpenDisplay={openDisplayDialog}
+      onExportOne={(design) => void exportOne(design)}
+      onRename={(design) => { setRenameTarget(design); setRenameValue(design.name); }}
+      onDelete={setDeleteTarget}
+      onAddToCollection={setCollectionTarget}
+      onToggleSelected={toggleSelected}
+      onMoveInCollection={moveDesignInCollection}
+      onAssign={assign}
+      onDragStart={startDrag}
+      onDragEnd={endDrag}
+      onDragOverCard={dragOverCard}
+      onDropCard={(e, design, target) => { if (target) dropDesignOnCard(e, target.id, design.id); }}
+    />
+  );
 
   const collectionSectionHeader = (c: Collection, count: number) => {
     const idx = collectionIndex(c.id);
@@ -716,323 +598,58 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         </div>
       ) : null}
 
-      {/* Rename modal */}
-      <Modal
-        open={!!renameTarget}
-        title="Rename design"
-        onClose={() => setRenameTarget(null)}
-        footer={
-          <>
-            <Button onClick={() => setRenameTarget(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (renameTarget && appStore.renameDesign(renameTarget.id, renameValue)) {
-                  setRenameTarget(null);
-                }
-              }}
-            >
-              Rename
-            </Button>
-          </>
-        }
-      >
-        <TextInput value={renameValue} onChange={setRenameValue} maxLength={80} autoFocus ariaLabel="New design name" onKeyDown={(e) => {
-          if (e.key === 'Enter' && renameTarget) {
-            if (appStore.renameDesign(renameTarget.id, renameValue)) setRenameTarget(null);
-          }
-        }} />
-      </Modal>
-
-      {/* Delete modal */}
-      <Modal
-        open={!!deleteTarget}
-        title="Delete design?"
-        onClose={() => setDeleteTarget(null)}
-        footer={
-          <>
-            <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button
-              variant="danger"
-              icon="trash"
-              onClick={() => {
-                if (deleteTarget) {
-                  appStore.deleteDesign(deleteTarget.id);
-                  toast({ title: 'Design deleted', body: deleteTarget.name, tone: 'info' });
-                }
-                setDeleteTarget(null);
-              }}
-            >
-              Delete
-            </Button>
-          </>
-        }
-      >
-        <p style={{ margin: 0 }}>
-          “{deleteTarget?.name}” will be removed from this device. This cannot be undone. Built-in presets are never deleted.
-        </p>
-      </Modal>
-
-      {/* Bulk add / move to collection modal */}
-      <Modal
-        open={!!bulkAction}
-        title={bulkAction === 'move' ? `Move ${selectedIds.length} selected to a collection` : `Add ${selectedIds.length} selected to a collection`}
-        onClose={() => setBulkAction(null)}
-      >
-        <p style={{ marginTop: 0 }}>
-          {selectedIds.length === 1 ? '1 design is selected.' : `${selectedIds.length} designs are selected.`}{' '}
-          {bulkAction === 'move' ? 'Moving removes them from every other collection.' : 'Adding keeps them in their other collections too.'}
-        </p>
-        {app.collections.length === 0 ? (
-          <p>No collections yet. Create one below to group the selected designs.</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {app.collections.map((c) => {
-              const allIn = selectedIds.every((id) => c.designIds.includes(id));
-              return (
-                <div key={c.id} className="setting-row collection-pick-row" style={{ padding: '0.45rem 0' }}>
-                  <div className="setting-row-text">
-                    <div className="setting-row-label">{c.name}</div>
-                    <div className="setting-row-desc">{c.designIds.length} {c.designIds.length === 1 ? 'design' : 'designs'}{allIn ? ' · includes all selected' : ''}</div>
-                  </div>
-                  <div className="setting-row-ctl collection-pick-actions">
-                    <Button size="sm" variant={allIn && bulkAction !== 'move' ? 'accentSoft' : 'default'} icon={bulkAction === 'move' ? 'front' : allIn ? 'check' : 'plus'} onClick={() => applyBulkToCollection(c.id, bulkAction === 'move' ? 'move' : 'add')}>
-                      {bulkAction === 'move' ? `Move here` : allIn ? 'Included' : 'Add here'}
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem' }}>
-          <TextInput value={bulkNewCollection} onChange={setBulkNewCollection} placeholder="New collection name" maxLength={60} ariaLabel="New collection name for selected designs" />
-          <Button icon="plus" onClick={bulkCreateCollection}>Create and {bulkAction === 'move' ? 'move' : 'add'}</Button>
-        </div>
-      </Modal>
-
-      {/* Collections modal */}
-      <Modal open={!!collectionTarget} title={`Collections · ${collectionTarget?.name ?? ''}`} onClose={() => setCollectionTarget(null)}>
-        {app.collections.length === 0 ? (
-          <p style={{ marginTop: 0 }}>No collections yet. Create one to group designs for a room, a mood or a monitor.</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {app.collections.map((c) => {
-              const inCol = !!collectionTarget && c.designIds.includes(collectionTarget.id);
-              const inOther = !!collectionTarget && app.collections.some((x) => x.id !== c.id && x.designIds.includes(collectionTarget.id));
-              return (
-                <div key={c.id} className="setting-row collection-pick-row" style={{ padding: '0.45rem 0' }}>
-                  <div className="setting-row-text">
-                    <div className="setting-row-label">{c.name}</div>
-                    <div className="setting-row-desc">{c.designIds.length} {c.designIds.length === 1 ? 'design' : 'designs'}{inCol ? ' · includes this design' : ''}</div>
-                  </div>
-                  <div className="setting-row-ctl collection-pick-actions">
-                    {inOther && !inCol ? (
-                      <Button size="sm" icon="front" title={`Move to ${c.name} from the other collections`} onClick={() => {
-                        if (!collectionTarget) return;
-                        for (const other of app.collections) if (other.id !== c.id) appStore.removeFromCollection(other.id, collectionTarget.id);
-                        appStore.addToCollection(c.id, collectionTarget.id);
-                        toast({ title: 'Moved to collection', body: `${collectionTarget.name} · ${c.name}`, tone: 'success' });
-                      }}>Move here</Button>
-                    ) : null}
-                    <Button size="sm" variant={inCol ? 'accentSoft' : 'default'} icon={inCol ? 'check' : 'plus'} onClick={() => collectionTarget && appStore.toggleInCollection(c.id, collectionTarget.id)}>
-                      {inCol ? 'Included' : 'Add'}
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem' }}>
-          <TextInput value={newCollectionName} onChange={setNewCollectionName} placeholder="New collection name" maxLength={60} ariaLabel="New collection name" />
-          <Button
-            icon="plus"
-            onClick={() => {
-              const name = newCollectionName.trim();
-              if (!name || !collectionTarget) return;
-              const existing = app.collections.find((c) => c.name.trim().toLowerCase() === name.toLowerCase());
-              const existed = !!existing;
-              const c = existing ?? appStore.createCollection(name);
-              const already = c.designIds.includes(collectionTarget.id);
-              appStore.addToCollection(c.id, collectionTarget.id);
-              setNewCollectionName('');
-              toast({
-                title: !existed ? 'Collection created' : already ? 'Already in collection' : 'Added to collection',
-                body: c.name,
-                tone: 'success',
-              });
-            }}
-          >
-            Create
-          </Button>
-        </div>
-      </Modal>
-
-      {/* Open on display modal */}
-      <Modal
-        open={!!displayTarget}
-        title={`Open “${displayTarget?.name ?? ''}” on a display`}
-        onClose={() => setDisplayTarget(null)}
-        footer={
-          <>
-            <Button onClick={() => setDisplayTarget(null)}>Cancel</Button>
-            <Button variant="primary" icon="play" onClick={openOnDisplay}>Open</Button>
-          </>
-        }
-      >
-        <div className="open-display-form">
-          <div className="od-field">
-            <span className="od-label">Display</span>
-            <Select
-              ariaLabel="Target display"
-              value={displayKey}
-              onChange={setDisplayKey}
-              options={[
-                { value: '', label: 'Auto (assigned display or primary)' },
-                ...monitors.map((m) => ({ value: monitorKey(m), label: `${m.name} · ${m.width}×${m.height}` })),
-              ]}
-            />
-          </div>
-          <div className="od-field">
-            <span className="od-label">Clock tone</span>
-            <Segmented
-              full
-              ariaLabel="Clock tone for this window"
-              value={displayTone}
-              onChange={(v) => setDisplayTone(v as 'auto' | 'dark' | 'light')}
-              options={[
-                { value: 'auto', label: 'Auto' },
-                { value: 'dark', label: 'Dark' },
-                { value: 'light', label: 'Light' },
-              ]}
-            />
-          </div>
-          <div className="setting-row" style={{ padding: '0.3rem 0' }}>
-            <div className="setting-row-text">
-              <div className="setting-row-label">Always on top</div>
-              <div className="setting-row-desc">Keep this clock window above other windows.</div>
-            </div>
-            <Toggle checked={displayTop} onChange={setDisplayTop} label="Always on top" />
-          </div>
-          <div className="setting-row" style={{ padding: '0.3rem 0' }}>
-            <div className="setting-row-text">
-              <div className="setting-row-label">Save as clock window</div>
-              <div className="setting-row-desc">Reopen this design on this display at launch and from Settings.</div>
-            </div>
-            <Toggle checked={displaySave} onChange={setDisplaySave} label="Save as clock window" />
-          </div>
-          <p className="od-note">
-            {isDesktop()
-              ? 'Opens a new independent borderless clock window on the chosen display. You can open several at once.'
-              : 'In the browser the clock opens in this window. Virtual displays show a preview label. Real windows open in the Windows app.'}
-          </p>
-        </div>
-      </Modal>
-
-      {/* Export set modal */}
-      <Modal
-        open={exportOpen}
-        title="Export designs"
-        onClose={() => setExportOpen(false)}
-        footer={
-          <>
-            <Button onClick={() => setExportOpen(false)}>Cancel</Button>
-            <Button variant="primary" icon="download" disabled={exportBusy || exportSelected.length === 0} onClick={() => void exportSet()}>
-              {exportBusy ? 'Preparing…' : `Export ${exportSelected.length} ${exportSelected.length === 1 ? 'design' : 'designs'}`}
-            </Button>
-          </>
-        }
-      >
-        <p style={{ marginTop: 0 }}>
-          One portable JSON file with the chosen designs and the video files they use. Import it from the Library on another machine. Built-in presets travel as copies.
-        </p>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
-          <Button size="sm" variant="ghost" onClick={() => setExportSelected(app.designs.map((d) => d.id))}>Select all</Button>
-          <Button size="sm" variant="ghost" onClick={() => setExportSelected(app.designs.filter((d) => d.origin !== 'builtin').map((d) => d.id))}>Only my designs</Button>
-          <Button size="sm" variant="ghost" onClick={() => setExportSelected([])}>Clear</Button>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxHeight: '18rem', overflowY: 'auto' }}>
-          {app.designs.map((d) => {
-            const on = exportSelected.includes(d.id);
-            return (
-              <div key={d.id} className="setting-row" style={{ padding: '0.35rem 0' }}>
-                <div className="setting-row-text">
-                  <div className="setting-row-label">{d.name}</div>
-                  <div className="setting-row-desc">{d.origin === 'builtin' ? 'Built-in preset' : d.origin === 'imported' ? 'Imported design' : 'Custom design'} · {d.elements.length} {d.elements.length === 1 ? 'element' : 'elements'}</div>
-                </div>
-                <Toggle checked={on} onChange={(v) => setExportSelected((cur) => (v ? [...cur, d.id] : cur.filter((id) => id !== d.id)))} label={`Include ${d.name}`} />
-              </div>
-            );
-          })}
-        </div>
-        <p className="od-note" style={{ marginBottom: 0 }}>
-          Your library holds {app.designs.filter((d) => d.origin !== 'builtin').length} of 200 custom designs. Imports that would pass 200 are refused with a clear message; nothing is dropped silently.
-        </p>
-      </Modal>
-
-      {/* Import preview modal */}
-      <ImportPreviewModal
-        plan={importPlan}
-        choices={importChoices}
-        onChoice={(index, choice) => setImportChoices((cur) => ({ ...cur, [index]: choice }))}
-        onCancel={() => { if (!importBusy) { setImportPlan(null); setPendingImportText(null); setImportChoices({}); } }}
-        onConfirm={() => void confirmImport()}
-        busy={importBusy}
+      <LibraryDialogs
+        app={app}
+        monitors={monitors}
+        renameTarget={renameTarget}
+        renameValue={renameValue}
+        setRenameTarget={setRenameTarget}
+        setRenameValue={setRenameValue}
+        deleteTarget={deleteTarget}
+        setDeleteTarget={setDeleteTarget}
+        bulkAction={bulkAction}
+        setBulkAction={setBulkAction}
+        selectedIds={selectedIds}
+        applyBulkToCollection={applyBulkToCollection}
+        bulkNewCollection={bulkNewCollection}
+        setBulkNewCollection={setBulkNewCollection}
+        bulkCreateCollection={bulkCreateCollection}
+        collectionTarget={collectionTarget}
+        setCollectionTarget={setCollectionTarget}
+        newCollectionName={newCollectionName}
+        setNewCollectionName={setNewCollectionName}
+        displayTarget={displayTarget}
+        setDisplayTarget={setDisplayTarget}
+        openOnDisplay={openOnDisplay}
+        displayKey={displayKey}
+        setDisplayKey={setDisplayKey}
+        displayTone={displayTone}
+        setDisplayTone={setDisplayTone}
+        displayTop={displayTop}
+        setDisplayTop={setDisplayTop}
+        displaySave={displaySave}
+        setDisplaySave={setDisplaySave}
+        exportOpen={exportOpen}
+        setExportOpen={setExportOpen}
+        exportBusy={exportBusy}
+        exportSelected={exportSelected}
+        setExportSelected={setExportSelected}
+        exportSet={exportSet}
+        importPlan={importPlan}
+        importChoices={importChoices}
+        setImportChoices={setImportChoices}
+        importBusy={importBusy}
+        setImportPlan={setImportPlan}
+        setPendingImportText={setPendingImportText}
+        confirmImport={confirmImport}
+        renameCollectionTarget={renameCollectionTarget}
+        setRenameCollectionTarget={setRenameCollectionTarget}
+        renameCollectionValue={renameCollectionValue}
+        setRenameCollectionValue={setRenameCollectionValue}
+        newCollectionOpen={newCollectionOpen}
+        setNewCollectionOpen={setNewCollectionOpen}
+        setCollectionId={setCollectionId}
       />
-
-      {/* Rename collection modal */}
-      <Modal
-        open={!!renameCollectionTarget}
-        title="Rename collection"
-        onClose={() => setRenameCollectionTarget(null)}
-        footer={
-          <>
-            <Button onClick={() => setRenameCollectionTarget(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (renameCollectionTarget && appStore.renameCollection(renameCollectionTarget.id, renameCollectionValue)) setRenameCollectionTarget(null);
-                else toast({ title: 'That name is already used', body: 'Choose a different collection name.', tone: 'warn' });
-              }}
-            >
-              Rename
-            </Button>
-          </>
-        }
-      >
-        <TextInput value={renameCollectionValue} onChange={setRenameCollectionValue} maxLength={60} autoFocus ariaLabel="Collection name" />
-      </Modal>
-
-      {/* New collection modal */}
-      <Modal
-        open={newCollectionOpen}
-        title="New collection"
-        onClose={() => setNewCollectionOpen(false)}
-        footer={
-          <>
-            <Button onClick={() => setNewCollectionOpen(false)}>Cancel</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                const name = newCollectionName.trim();
-                if (!name) return;
-                if (app.collections.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) {
-                  toast({ title: 'That name is already used', body: 'Choose a different collection name.', tone: 'warn' });
-                  return;
-                }
-                const c = appStore.createCollection(name);
-                setNewCollectionOpen(false);
-                setCollectionId(c.id);
-              }}
-            >
-              Create collection
-            </Button>
-          </>
-        }
-      >
-        <TextInput value={newCollectionName} onChange={setNewCollectionName} placeholder="e.g. Living room, Focus, Night" maxLength={60} autoFocus ariaLabel="Collection name" />
-      </Modal>
     </div>
   );
 }
