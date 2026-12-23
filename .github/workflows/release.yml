@@ -94,9 +94,9 @@ jobs:
           cat latest.json
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-              gh release create "$TAG" --verify-tag --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates."
+              gh release create "$TAG" --verify-tag --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates. Upgrading from an older version (1.5.0 or 1.6.0): your library, collections, saved clock windows, per-display assignments and day/night settings are kept. The installer is not code-signed, so Windows SmartScreen may show a prompt; choose More info > Run anyway."
             else
-              gh release create "$TAG" --target "${GITHUB_SHA}" --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates."
+              gh release create "$TAG" --target "${GITHUB_SHA}" --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates. Upgrading from an older version (1.5.0 or 1.6.0): your library, collections, saved clock windows, per-display assignments and day/night settings are kept. The installer is not code-signed, so Windows SmartScreen may show a prompt; choose More info > Run anyway."
             fi
           fi
           for f in "$NSIS" "$MSI" src-tauri/target/release/bundle/nsis/*.sig src-tauri/target/release/bundle/msi/*.sig; do
