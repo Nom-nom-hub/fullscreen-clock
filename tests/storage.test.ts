@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AppStore } from '../src/store/appStore';
+import { AppStore, HOUR_CYCLE_MIGRATION } from '../src/store/appStore';
 import { BUILTIN_PRESETS } from '../src/presets';
 import { importDesignText } from '../src/schema/io';
 
@@ -273,5 +273,97 @@ describe('import, alarms, settings and monitors', () => {
     expect(s.state.settings.monitors.assignments).toEqual({ '0': 'preset-midnight', '1': 'preset-oled' });
     s.assignMonitor('0', null);
     expect(s.state.settings.monitors.assignments).toEqual({ '1': 'preset-oled' });
+  });
+});
+
+describe('hour-cycle migration for existing marketplace installs (PR #4)', () => {
+  function seedOldInstall(extra: Record<string, unknown> = {}) {
+    const design = clone(BUILTIN_PRESETS[0]);
+    design.id = 'design-market-1';
+    design.name = 'Old Market Clock';
+    design.origin = 'imported';
+    design.createdAt = '2026-12-01T00:00:00Z';
+    design.updatedAt = '2026-12-01T00:00:00Z';
+    for (const el of design.elements) {
+      if (['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type)) el.config.hourCycle = '24h';
+      if (el.type === 'word-clock') el.config.mode = '24h';
+    }
+    design.elements[0].name = 'My edited name';
+    const clockEl = design.elements.find((el) => ['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type))!;
+    design.variants = [
+      {
+        id: 'variant-night-139',
+        name: 'Night Variant',
+        durationSec: 5,
+        elements: [{ ...JSON.parse(JSON.stringify(clockEl)), id: `${clockEl.id}-variant`, name: 'Variant Clock', config: { ...JSON.parse(JSON.stringify(clockEl.config)), hourCycle: '24h' } }],
+      },
+    ];
+    mem.set(
+      'fsc.state.v1',
+      JSON.stringify({
+        version: 1,
+        designs: [design],
+        settings: { theme: 'light' },
+        alarms: [],
+        collections: [],
+        favorites: ['design-market-1'],
+        marketplace: {
+          sources: [],
+          installed: [
+            {
+              installId: 'mkt-1',
+              catalogId: 'old-market-clock',
+              sourceId: 'official',
+              kind: 'design',
+              name: 'Old Market Clock',
+              version: '1.0.0',
+              installedAt: '2026-12-01T00:00:00Z',
+              designIds: ['design-market-1'],
+              componentIds: [],
+              shaderIds: [],
+            },
+          ],
+          shaders: [],
+          catalogs: {},
+        },
+        ...extra,
+      })
+    );
+  }
+
+  it('switches installed marketplace clocks to inherit on first load and keeps other edits', async () => {
+    seedOldInstall();
+    const s = await fresh();
+    const d = s.getDesign('design-market-1')!;
+    expect(d.name).toBe('Old Market Clock');
+    expect(d.elements[0].name).toBe('My edited name');
+    for (const el of d.elements) {
+      if (['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type)) expect(el.config.hourCycle).toBe('inherit');
+      if (el.type === 'word-clock') expect(el.config.mode).toBe('inherit');
+    }
+    // Saved variants of an installed design migrate too, keeping their own edits.
+    expect(d.variants).toHaveLength(1);
+    expect(d.variants![0].name).toBe('Night Variant');
+    expect(d.variants![0].durationSec).toBe(5);
+    const variantClock = d.variants![0].elements.find((el) => ['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type))!;
+    expect(variantClock.name).toBe('Variant Clock');
+    expect(variantClock.config.hourCycle).toBe('inherit');
+    expect(s.state.migrations).toContain(HOUR_CYCLE_MIGRATION);
+    await s.persistNow();
+    const saved = JSON.parse(mem.get('fsc.state.v1')!);
+    expect(saved.migrations).toContain(HOUR_CYCLE_MIGRATION);
+  });
+
+  it('does not override an explicit hour cycle chosen after the migration', async () => {
+    seedOldInstall({ migrations: [HOUR_CYCLE_MIGRATION] });
+    const raw = JSON.parse(mem.get('fsc.state.v1')!);
+    for (const el of raw.designs[0].elements) {
+      if (['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type)) el.config.hourCycle = '12h';
+    }
+    mem.set('fsc.state.v1', JSON.stringify(raw));
+    const s = await fresh();
+    const d = s.getDesign('design-market-1')!;
+    const clock = d.elements.find((el) => ['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type))!;
+    expect(clock.config.hourCycle).toBe('12h');
   });
 });

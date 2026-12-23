@@ -16,6 +16,15 @@ export interface PersistedState {
   components?: ReusableComponent[];
   /** Marketplace sources, installed items, plugin shaders and cached catalogs. */
   marketplace?: MarketplaceData;
+  /** Revision of the saved snapshot this state was loaded from (SQLite optimistic lock). */
+  revision?: number;
+  /** One-time state migrations that have already run. */
+  migrations?: string[];
+}
+
+export interface SaveResult {
+  saved: boolean;
+  revision: number;
 }
 
 const KEY = 'fsc.state.v1';
@@ -25,9 +34,14 @@ export function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+export interface SaveOptions {
+  /** Bypass the revision check when replacing unreadable data with a recovered backup. */
+  force?: boolean;
+}
+
 export interface StorageAdapter {
   load(): Promise<PersistedState | null>;
-  save(state: PersistedState): Promise<void>;
+  save(state: PersistedState, opts?: SaveOptions): Promise<SaveResult | void>;
   name: string;
   listBackups(): Promise<BackupMeta[]>;
   createBackup(state: PersistedState, reason: BackupReason, keep: number): Promise<BackupMeta | null>;
@@ -143,9 +157,9 @@ export const desktopAdapter: StorageAdapter = {
     if (!raw) return null;
     return JSON.parse(raw) as PersistedState;
   },
-  async save(state) {
+  async save(state, opts) {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('save_state', { json: JSON.stringify(state) });
+    return await invoke<SaveResult>('save_state', { json: JSON.stringify(state), force: opts?.force ?? false });
   },
   async listBackups() {
     const d = await import('../services/desktop');

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { AppStore } from '../src/store/appStore';
-import { webAdapter } from '../src/storage/state';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AppStore, HOUR_CYCLE_MIGRATION } from '../src/store/appStore';
+import { webAdapter, desktopAdapter, type PersistedState, type SaveOptions } from '../src/storage/state';
 import { backupId, isPersistedStateShaped, pickRecoverableBackup, pruneBackups, shouldAutoBackup } from '../src/services/backups';
 import type { BackupMeta } from '../src/schema/types';
 
@@ -180,5 +180,150 @@ describe('app store backups and recovery', () => {
     const s = await fresh();
     expect(s.state.recoveredFromBackup).toBe(false);
     expect(s.state.designs).toHaveLength(12);
+  });
+});
+
+describe('stale desktop saves keep local edits, fail restores and force backup recovery', () => {
+  type WinLike = { __TAURI_INTERNALS__?: unknown; setTimeout?: (fn: () => void, ms: number) => number };
+  const g = globalThis as unknown as { window?: WinLike };
+  const prevWindow = g.window;
+  const originals = {
+    load: desktopAdapter.load,
+    save: desktopAdapter.save,
+    listBackups: desktopAdapter.listBackups,
+    createBackup: desktopAdapter.createBackup,
+    readBackup: desktopAdapter.readBackup,
+    deleteBackup: desktopAdapter.deleteBackup,
+  };
+  const state = (designs: unknown[], revision: number): PersistedState => ({
+    version: 1,
+    designs: designs as never,
+    settings: {} as never,
+    alarms: [],
+    collections: [],
+    favorites: [],
+    revision,
+    migrations: [HOUR_CYCLE_MIGRATION],
+  });
+
+  beforeEach(() => {
+    g.window = { __TAURI_INTERNALS__: {}, setTimeout: () => 0 };
+  });
+
+  afterEach(() => {
+    Object.assign(desktopAdapter, originals);
+    g.window = prevWindow;
+  });
+
+  it('merges edits made while a save is in flight and persists them on the newer revision', async () => {
+    const baseDesign = { id: 'design-base', name: 'Base', origin: 'user', elements: [] };
+    const remoteDesign = { id: 'design-remote', name: 'Remote Edit', origin: 'user', elements: [] };
+    const savedPayloads: Array<{ state: PersistedState; opts?: SaveOptions }> = [];
+    let releaseBlocked: () => void = () => undefined;
+    const blocked = new Promise<void>((r) => {
+      releaseBlocked = r;
+    });
+    desktopAdapter.load = async () => state([baseDesign], 1);
+    desktopAdapter.save = async (payload, opts) => {
+      savedPayloads.push({ state: JSON.parse(JSON.stringify(payload)), opts });
+      if (savedPayloads.length === 1) {
+        await blocked;
+        return { saved: false, revision: 2 };
+      }
+      return { saved: true, revision: 3 };
+    };
+    const s = new AppStore();
+    await s.init();
+    expect(s.state.revision).toBe(1);
+
+    const firstSave = s.persistNow();
+    await Promise.resolve();
+    // Local edit after the payload was captured, while the save is waiting.
+    const local = s.createBlankDesign('Local Edit');
+    expect(local.name).toBe('Local Edit');
+    // The first save comes back stale because another window saved revision 2.
+    desktopAdapter.load = async () => state([baseDesign, remoteDesign], 2);
+    releaseBlocked();
+    const ok = await firstSave;
+    expect(ok).toBe(true);
+    expect(savedPayloads).toHaveLength(2);
+    expect(savedPayloads[0].state.revision).toBe(1);
+    // The retried save is based on revision 2 and carries both the remote and local designs.
+    expect(savedPayloads[1].state.revision).toBe(2);
+    expect(savedPayloads[1].state.designs.map((d) => d.name).sort()).toEqual(['Base', 'Local Edit', 'Remote Edit']);
+    expect(s.state.revision).toBe(3);
+    expect(s.state.designs.map((d) => d.name)).toEqual(expect.arrayContaining(['Base', 'Local Edit', 'Remote Edit']));
+  });
+
+  it('serializes overlapping saves from the same window so the second adopts the new revision', async () => {
+    const baseDesign = { id: 'design-base', name: 'Base', origin: 'user', elements: [] };
+    const savedPayloads: Array<{ state: PersistedState; opts?: SaveOptions }> = [];
+    let releaseFirst: () => void = () => undefined;
+    const blocked = new Promise<void>((r) => {
+      releaseFirst = r;
+    });
+    desktopAdapter.load = async () => state([baseDesign], 1);
+    desktopAdapter.save = async (payload, opts) => {
+      savedPayloads.push({ state: JSON.parse(JSON.stringify(payload)), opts });
+      if (savedPayloads.length === 1) {
+        await blocked;
+        return { saved: true, revision: 2 };
+      }
+      return { saved: true, revision: 3 };
+    };
+    const s = new AppStore();
+    await s.init();
+    const first = s.persistNow();
+    await Promise.resolve();
+    s.createBlankDesign('Second Save');
+    const second = s.persistNow();
+    releaseFirst();
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(savedPayloads).toHaveLength(2);
+    expect(savedPayloads[0].state.revision).toBe(1);
+    // The second save is built after the first accepted revision 2, never stale.
+    expect(savedPayloads[1].state.revision).toBe(2);
+    expect(savedPayloads[1].state.designs.some((d) => d.name === 'Second Save')).toBe(true);
+    expect(s.state.revision).toBe(3);
+  });
+
+  it('restoreBackup reports failure when the save is rejected by a newer revision', async () => {
+    const baseDesign = { id: 'design-base', name: 'Base', origin: 'user', elements: [] };
+    const remoteDesign = { id: 'design-remote', name: 'Remote Edit', origin: 'user', elements: [] };
+    const backupDesign = { id: 'design-backup', name: 'Backup Design', origin: 'user', elements: [] };
+    desktopAdapter.load = async () => state([baseDesign], 1);
+    desktopAdapter.save = async () => ({ saved: false, revision: 2 });
+    desktopAdapter.listBackups = async () => [];
+    desktopAdapter.createBackup = async () => ({ id: 'bk-1', createdAt: new Date().toISOString(), reason: 'pre-restore', designs: 1, size: 10 });
+    desktopAdapter.readBackup = async () => state([backupDesign], 0);
+    const s = new AppStore();
+    await s.init();
+    desktopAdapter.load = async () => state([baseDesign, remoteDesign], 2);
+    const ok = await s.restoreBackup('bk-1');
+    expect(ok).toBe(false);
+    expect(s.state.designs.some((d) => d.name === 'Backup Design')).toBe(false);
+    expect(s.state.designs.some((d) => d.name === 'Remote Edit')).toBe(true);
+  });
+
+  it('forces a recovered older backup over the newer database revision', async () => {
+    const backupDesign = { id: 'design-backup', name: 'Backup Design', origin: 'user', elements: [] };
+    let savedForce: boolean | undefined;
+    desktopAdapter.load = async () => {
+      throw new Error('unreadable database state');
+    };
+    desktopAdapter.save = async (_payload, opts) => {
+      savedForce = opts?.force;
+      return { saved: true, revision: 7 };
+    };
+    desktopAdapter.listBackups = async () => [{ id: 'bk-1', createdAt: new Date().toISOString(), reason: 'manual', designs: 1, size: 10 }];
+    desktopAdapter.readBackup = async () => state([backupDesign], 0);
+    desktopAdapter.createBackup = async () => ({ id: 'bk-2', createdAt: new Date().toISOString(), reason: 'pre-restore', designs: 1, size: 10 });
+    const s = new AppStore();
+    await s.init();
+    expect(s.state.recoveredFromBackup).toBe(true);
+    expect(savedForce).toBe(true);
+    expect(s.state.revision).toBe(7);
+    expect(s.state.designs.some((d) => d.name === 'Backup Design')).toBe(true);
   });
 });

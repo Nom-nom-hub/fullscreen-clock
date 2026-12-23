@@ -8,8 +8,23 @@ use std::path::Path;
 
 pub const SCHEMA_VERSION: i64 = 1;
 
+/// Reserved state_extra key for the whole-state revision (optimistic lock).
+const REVISION_KEY: &str = "__state_revision";
+
 fn db_err(e: rusqlite::Error) -> String {
     format!("Database error: {e}")
+}
+
+fn stored_revision(conn: &Connection) -> Result<i64, String> {
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT value FROM state_extra WHERE key = ?1",
+            params![REVISION_KEY],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db_err)?;
+    Ok(raw.and_then(|s| s.parse::<i64>().ok()).unwrap_or(0))
 }
 
 /// Open (or create) the database and run migrations.
@@ -91,10 +106,28 @@ fn migrate(conn: &Connection) -> Result<(), String> {
 /* ------------------------------ Whole-state API ------------------------------ */
 
 /// Persist the complete frontend state in one transaction. `json` must be an object.
-pub fn save_state_impl(conn: &mut Connection, json: &str) -> Result<(), String> {
+/// Returns `(saved, revision)`: a snapshot older than the stored revision is ignored.
+pub fn save_state_impl(conn: &mut Connection, json: &str) -> Result<(bool, i64), String> {
+    save_state_impl_with_force(conn, json, false)
+}
+
+/// Like `save_state_impl`, with `force` bypassing the revision check (used only
+/// when replacing unreadable data with a recovered backup).
+pub fn save_state_impl_with_force(conn: &mut Connection, json: &str, force: bool) -> Result<(bool, i64), String> {
     let value: Value = serde_json::from_str(json).map_err(|e| format!("Invalid state JSON: {e}"))?;
     let obj = value.as_object().ok_or_else(|| "State must be a JSON object.".to_string())?;
     let tx = conn.transaction().map_err(db_err)?;
+    let current_revision = stored_revision(&tx)?;
+    let incoming_revision = obj.get("revision").and_then(|v| v.as_i64());
+    if !force {
+        // A snapshot with no revision comes from an older app build and counts as
+        // revision 0; once the database has advanced it must not overwrite newer data.
+        let base = incoming_revision.unwrap_or(0);
+        if base < current_revision {
+            // Another window saved a newer snapshot. Never let an older one overwrite it.
+            return Ok((false, current_revision));
+        }
+    }
 
     tx.execute("DELETE FROM designs", []).map_err(db_err)?;
     if let Some(designs) = obj.get("designs").and_then(|d| d.as_array()) {
@@ -176,7 +209,7 @@ pub fn save_state_impl(conn: &mut Connection, json: &str) -> Result<(), String> 
     // Everything not stored in a table of its own (marketplace installs and sources,
     // reusable components, version history, backup timestamp, ...) goes in state_extra
     // as one JSON value per top-level key, so it survives restarts and updates.
-    const HANDLED: [&str; 7] = ["version", "designs", "settings", "alarms", "collections", "favorites", "shortcuts"];
+    const HANDLED: [&str; 8] = ["version", "designs", "settings", "alarms", "collections", "favorites", "shortcuts", "revision"];
     tx.execute("DELETE FROM state_extra", []).map_err(db_err)?;
     {
         let mut stmt = tx.prepare("INSERT INTO state_extra (key, value) VALUES (?1, ?2)").map_err(db_err)?;
@@ -190,9 +223,15 @@ pub fn save_state_impl(conn: &mut Connection, json: &str) -> Result<(), String> 
             stmt.execute(params![k, v.to_string()]).map_err(db_err)?;
         }
     }
+    let next_revision = current_revision.max(incoming_revision.unwrap_or(current_revision)) + 1;
+    tx.execute(
+        "INSERT INTO state_extra (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![REVISION_KEY, next_revision.to_string()],
+    )
+    .map_err(db_err)?;
 
     tx.commit().map_err(db_err)?;
-    Ok(())
+    Ok((true, next_revision))
 }
 
 /// Load the whole state as a JSON string. Returns None on first run.
@@ -203,7 +242,11 @@ pub fn load_state_impl(conn: &Connection) -> Result<Option<String>, String> {
     let settings_count: i64 = conn
         .query_row("SELECT COUNT(*) FROM settings", [], |r| r.get(0))
         .map_err(db_err)?;
-    if design_count == 0 && settings_count == 0 {
+    let extra_count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM state_extra", [], |r| r.get(0))
+        .map_err(db_err)?;
+    let revision = stored_revision(conn)?;
+    if design_count == 0 && settings_count == 0 && extra_count == 0 {
         return Ok(None);
     }
 
@@ -273,6 +316,7 @@ pub fn load_state_impl(conn: &Connection) -> Result<Option<String>, String> {
         "alarms": alarms,
         "collections": collections,
         "favorites": favorites,
+        "revision": revision,
     });
     {
         let mut stmt = conn.prepare("SELECT key, value FROM state_extra").map_err(db_err)?;
@@ -282,6 +326,9 @@ pub fn load_state_impl(conn: &Connection) -> Result<Option<String>, String> {
         if let Some(map) = state.as_object_mut() {
             for row in rows {
                 let (k, v) = row.map_err(db_err)?;
+                if k == REVISION_KEY {
+                    continue;
+                }
                 if let Ok(parsed) = serde_json::from_str::<Value>(&v) {
                     map.insert(k, parsed);
                 }
@@ -535,6 +582,140 @@ mod tests {
         assert_eq!(out["marketplace"]["installed"][0]["sourceId"], "official");
         assert_eq!(out["designs"].as_array().unwrap().len(), 1);
         assert_eq!(out["designs"][0]["id"], "design-1");
+        drop(conn);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn extras_alone_count_as_saved_state() {
+        let (mut conn, path) = temp_db("extras-only");
+        // No designs or settings, but marketplace records live in state_extra.
+        let input = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "alarms": [],
+            "collections": [],
+            "favorites": [],
+            "marketplace": {"installed": [{"installId": "mkt-1", "catalogId": "aurora-grid"}]}
+        });
+        let (saved, revision) = save_state_impl(&mut conn, &input.to_string()).expect("save extras");
+        assert!(saved);
+        assert_eq!(revision, 1);
+        let raw = load_state_impl(&conn).expect("load").expect("state with only extras");
+        let out: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(out["marketplace"]["installed"][0]["catalogId"], "aurora-grid");
+        assert_eq!(out["revision"], 1);
+        drop(conn);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn stale_snapshot_does_not_overwrite_newer_install_records() {
+        let (mut conn, path) = temp_db("stale");
+        let newer = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "marketplace": {"installed": [{"installId": "mkt-new", "catalogId": "aurora-grid"}]}
+        });
+        let (saved, rev1) = save_state_impl(&mut conn, &newer.to_string()).expect("save newer");
+        assert!(saved);
+        assert_eq!(rev1, 1);
+
+        // A second window still holds the snapshot it loaded before the install (revision 0).
+        let older = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "revision": 0,
+            "marketplace": {"installed": []}
+        });
+        let (saved, rev2) = save_state_impl(&mut conn, &older.to_string()).expect("stale save");
+        assert!(!saved, "an older snapshot must not be written");
+        assert_eq!(rev2, 1);
+        let raw = load_state_impl(&conn).expect("load").expect("state");
+        let out: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(out["marketplace"]["installed"][0]["installId"], "mkt-new");
+        assert_eq!(out["revision"], 1);
+
+        // A save based on the current revision is accepted and advances it.
+        let current = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "revision": 1,
+            "marketplace": {"installed": []}
+        });
+        let (saved, rev3) = save_state_impl(&mut conn, &current.to_string()).expect("current save");
+        assert!(saved);
+        assert_eq!(rev3, 2);
+        let raw2 = load_state_impl(&conn).expect("load 2").expect("state 2");
+        let out2: Value = serde_json::from_str(&raw2).unwrap();
+        assert_eq!(out2["marketplace"]["installed"].as_array().unwrap().len(), 0);
+        assert_eq!(out2["revision"], 2);
+        drop(conn);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn snapshot_without_revision_is_rejected_after_first_save() {
+        let (mut conn, path) = temp_db("legacy-stale");
+        let newer = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "marketplace": {"installed": [{"installId": "mkt-new", "catalogId": "aurora-grid"}]}
+        });
+        let (saved, rev1) = save_state_impl(&mut conn, &newer.to_string()).expect("save newer");
+        assert!(saved);
+        assert_eq!(rev1, 1);
+
+        // An older app build writes no revision field at all.
+        let legacy = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "marketplace": {"installed": []}
+        });
+        let (saved, rev2) = save_state_impl(&mut conn, &legacy.to_string()).expect("legacy save");
+        assert!(!saved, "a snapshot with no revision must not overwrite revision 1");
+        assert_eq!(rev2, 1);
+        let raw = load_state_impl(&conn).expect("load").expect("state");
+        let out: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(out["marketplace"]["installed"][0]["installId"], "mkt-new");
+        drop(conn);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn force_save_replaces_a_newer_snapshot_for_backup_recovery() {
+        let (mut conn, path) = temp_db("force");
+        let newer = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "marketplace": {"installed": [{"installId": "mkt-new", "catalogId": "aurora-grid"}]}
+        });
+        let (saved, rev1) = save_state_impl(&mut conn, &newer.to_string()).expect("save newer");
+        assert!(saved);
+        assert_eq!(rev1, 1);
+
+        // A recovered backup predates the current revision and is written on purpose.
+        let recovered = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "revision": 0,
+            "marketplace": {"installed": []}
+        });
+        let (saved, rev2) = save_state_impl_with_force(&mut conn, &recovered.to_string(), true).expect("force save");
+        assert!(saved);
+        assert_eq!(rev2, 2);
+        let raw = load_state_impl(&conn).expect("load").expect("state");
+        let out: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(out["marketplace"]["installed"].as_array().unwrap().len(), 0);
+        assert_eq!(out["revision"], 2);
         drop(conn);
         let _ = std::fs::remove_file(path);
     }

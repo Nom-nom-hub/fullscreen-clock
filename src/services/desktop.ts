@@ -2,6 +2,8 @@
  * Bridge to the Tauri Windows shell. In the browser every function degrades gracefully
  * so the whole app remains usable as a local-first web app.
  */
+import { normalizeOpenDesignRequest, type PendingOpenDesign } from './pendingOpen';
+
 export interface MonitorInfo {
   id: number;
   name: string;
@@ -252,6 +254,28 @@ export async function openInStudio(designId: string): Promise<boolean> {
   } catch (e) {
     console.warn('open_in_studio failed', e);
     return false;
+  }
+}
+
+/** Reads and clears a design request stored by the shell while the main window was loading. */
+export async function takePendingOpenDesign(): Promise<PendingOpenDesign | null> {
+  if (!isDesktop()) return null;
+  try {
+    const raw = await invoke<unknown>('take_pending_open_design');
+    return normalizeOpenDesignRequest(raw);
+  } catch (e) {
+    console.warn('take_pending_open_design failed', e);
+    return null;
+  }
+}
+
+/** Clears the stored design request after the main window received the live event. */
+export async function clearPendingOpenDesign(seq?: number): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('clear_pending_open_design', { seq: seq ?? null });
+  } catch (e) {
+    console.warn('clear_pending_open_design failed', e);
   }
 }
 

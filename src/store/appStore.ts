@@ -18,6 +18,7 @@ import { SCHEMA_VERSION } from '../schema/types';
 import { createAlarm, createDesign, defaultSettings, newId } from '../schema/defaults';
 import { sanitizeComponent, validateDesign } from '../schema/validate';
 import { activeAdapter, type PersistedState } from '../storage/state';
+import { threeWayMerge } from '../services/stateMerge';
 import { BUILTIN_PRESETS } from '../presets';
 import { applyDesignRemap, baseNameKey, dedupeDesigns, designFingerprint } from '../services/dedupe';
 import { clearPreviews } from '../marketplace/previews';
@@ -54,6 +55,54 @@ export interface AppState {
   components: ReusableComponent[];
   /** Marketplace sources, installed items, plugin shaders and cached catalogs. */
   marketplace: MarketplaceData;
+  /** Revision of the saved snapshot this state was loaded from. */
+  revision: number;
+  /** One-time state migrations that have already run. */
+  migrations: string[];
+}
+
+export const HOUR_CYCLE_MIGRATION = 'hour-cycle-inherit-installs';
+const HOUR_CYCLE_ELEMENT_TYPES = new Set(['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock']);
+
+/**
+ * One-time switch of installed marketplace clocks from a fixed 12h/24h cycle to "inherit".
+ * Only the hour-cycle key changes; other edits in those designs stay as they are.
+ */
+export function migrateInstalledHourCycles(
+  designs: Design[],
+  installed: InstalledMarketplaceItem[],
+  alreadyDone: boolean
+): { designs: Design[]; changed: boolean } {
+  if (alreadyDone) return { designs, changed: false };
+  const installedIds = new Set(installed.flatMap((it) => it.designIds ?? []));
+  let changed = false;
+  const migrateElements = (elements: DesignElement[]): { elements: DesignElement[]; changed: boolean } => {
+    let localChanged = false;
+    const next = elements.map((el) => {
+      const cfg = el.config as Record<string, unknown>;
+      let key: 'hourCycle' | 'mode' | null = null;
+      if (HOUR_CYCLE_ELEMENT_TYPES.has(el.type) && (cfg.hourCycle === '12h' || cfg.hourCycle === '24h')) key = 'hourCycle';
+      else if (el.type === 'word-clock' && (cfg.mode === '12h' || cfg.mode === '24h')) key = 'mode';
+      if (!key) return el;
+      localChanged = true;
+      return { ...el, config: { ...cfg, [key]: 'inherit' } };
+    });
+    return { elements: localChanged ? next : elements, changed: localChanged };
+  };
+  const out = designs.map((design) => {
+    if (!installedIds.has(design.id)) return design;
+    const base = migrateElements(design.elements);
+    const variants = design.variants?.map((variant) => {
+      if (!Array.isArray(variant.elements)) return variant;
+      const migrated = migrateElements(variant.elements);
+      return migrated.changed ? { ...variant, elements: migrated.elements } : variant;
+    });
+    const variantsChanged = !!variants && variants.some((variant, i) => variant !== design.variants![i]);
+    if (!base.changed && !variantsChanged) return design;
+    changed = true;
+    return { ...design, elements: base.elements, ...(variants ? { variants } : {}) };
+  });
+  return { designs: changed ? out : designs, changed };
 }
 
 const cloneDesign = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -167,10 +216,16 @@ export class AppStore {
     recoveredFromBackup: false,
     components: [],
     marketplace: emptyMarketplaceData(),
+    revision: 0,
+    migrations: [],
   };
   private listeners = new Set<() => void>();
   private saveTimer: number | null = null;
   private dirtySinceBackup = false;
+  /** Saves from this window run one at a time so each adopts the previous revision. */
+  private saveChain: Promise<unknown> = Promise.resolve();
+  /** Snapshot that matches the stored revision, used as the merge base on conflicts. */
+  private savedBase: PersistedState | null = null;
 
   subscribe = (cb: () => void) => {
     this.listeners.add(cb);
@@ -192,7 +247,10 @@ export class AppStore {
 
   /** Same shape that is written to storage (also used for backups). */
   private buildPersisted(): PersistedState {
-    const s = this.state;
+    return this.buildPersistedFrom(this.state);
+  }
+
+  private buildPersistedFrom(s: AppState): PersistedState {
     return {
       version: 1,
       designs: s.designs.filter((d) => d.origin !== 'builtin'),
@@ -204,14 +262,76 @@ export class AppStore {
       lastBackupAt: s.lastBackupAt,
       components: s.components,
       marketplace: s.marketplace,
+      revision: s.revision,
+      migrations: s.migrations,
     };
   }
 
-  async persistNow() {
+  /**
+   * Persist the current state, serialized with any earlier save from this window.
+   * Returns true when the write was accepted (or was a browser save with no
+   * revision result). On a stale revision conflict the newer snapshot is loaded
+   * and three-way merged with local edits, then saved on the newer revision.
+   */
+  persistNow(opts: { force?: boolean; mergeOnConflict?: boolean; retried?: boolean } = {}): Promise<boolean> {
+    const run = () => this.persistNowUnlocked(opts);
+    const result = this.saveChain.then(run, run);
+    this.saveChain = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  private async persistNowUnlocked(opts: { force?: boolean; mergeOnConflict?: boolean; retried?: boolean } = {}): Promise<boolean> {
+    const payload = this.buildPersisted();
+    const clonePayload = (p: PersistedState): PersistedState => JSON.parse(JSON.stringify(p)) as PersistedState;
     try {
-      await activeAdapter().save(this.buildPersisted());
+      const result = await activeAdapter().save(payload, { force: opts.force });
+      if (!result || typeof result !== 'object') {
+        this.savedBase = clonePayload(payload);
+        return true;
+      }
+      if (result.saved) {
+        this.state = { ...this.state, revision: result.revision };
+        this.savedBase = { ...clonePayload(payload), revision: result.revision };
+        return true;
+      }
+      // Another window saved a newer snapshot. Reload it instead of overwriting it.
+      const loaded = await activeAdapter().load();
+      if (!loaded || !isPersistedStateShaped(loaded)) return false;
+      const refreshed = this.stateFromPersisted(loaded, cloneBuiltins());
+      const remoteRevision = typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : result.revision;
+      const remotePersisted = this.buildPersistedFrom({ ...this.state, ...refreshed, revision: remoteRevision });
+      if (opts.mergeOnConflict === false) {
+        // Caller asked for an all-or-nothing write (backup restore): report failure.
+        this.state = { ...this.state, ...refreshed, revision: remoteRevision };
+        this.savedBase = remotePersisted;
+        this.listeners.forEach((cb) => cb());
+        this.syncRuntimeRegistries();
+        return false;
+      }
+      const base = this.savedBase ?? payload;
+      const latest = this.buildPersisted();
+      const merged = threeWayMerge(base, latest, remotePersisted) as PersistedState;
+      const needsSave = JSON.stringify(merged) !== JSON.stringify(remotePersisted);
+      const mergedState = this.stateFromPersisted(merged, cloneBuiltins());
+      this.state = { ...this.state, ...mergedState, revision: remoteRevision };
+      this.listeners.forEach((cb) => cb());
+      this.syncRuntimeRegistries();
+      if (!needsSave) {
+        this.savedBase = remotePersisted;
+        toast({ title: 'Reloaded newer saved data', body: 'Another window saved changes. This window now shows the newest data.', tone: 'warn' });
+        return true;
+      }
+      if (opts.retried) {
+        this.savedBase = remotePersisted;
+        toast({ title: 'Could not save all changes', body: 'Another window kept saving. Your local edits are shown but not saved yet.', tone: 'error' });
+        return false;
+      }
+      const savedAgain = await this.persistNowUnlocked({ retried: true });
+      if (savedAgain) toast({ title: 'Merged local changes', body: 'Your edits made during the save were kept with the newer saved data.', tone: 'warn' });
+      return savedAgain;
     } catch {
       toast({ title: 'Could not save changes', body: 'Local storage is full or unavailable. Export a backup first.', tone: 'error' });
+      return false;
     }
   }
 
@@ -247,7 +367,7 @@ export class AppStore {
 
   /** Turn a persisted payload into clean state (built-ins are always reloaded from code). */
   private stateFromPersisted(loaded: PersistedState, builtins: Design[]): Omit<AppState, 'ready' | 'storageName' | 'recoveredFromBackup'> {
-    const userDesigns: Design[] = [];
+    let userDesigns: Design[] = [];
     for (const raw of Array.isArray(loaded.designs) ? loaded.designs : []) {
       const res = validateDesign(raw);
       if (res.ok && res.design && res.design.origin !== 'builtin') {
@@ -272,6 +392,13 @@ export class AppStore {
       history = remapped.history;
       marketplace.installed = remapped.installed ?? marketplace.installed;
     }
+    const migrations = (Array.isArray(loaded.migrations) ? loaded.migrations : []).filter((m): m is string => typeof m === 'string');
+    const hourCycleDone = migrations.includes(HOUR_CYCLE_MIGRATION);
+    const migrated = migrateInstalledHourCycles(userDesigns, marketplace.installed, hourCycleDone);
+    if (!hourCycleDone) {
+      userDesigns = migrated.designs;
+      migrations.push(HOUR_CYCLE_MIGRATION);
+    }
     const ids = new Set([...builtins, ...userDesigns].map((d) => d.id));
     favorites = favorites.filter((id) => ids.has(id));
     const alarms = (Array.isArray(loaded.alarms) ? loaded.alarms : []).filter((a) => a && typeof a.id === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time));
@@ -285,6 +412,8 @@ export class AppStore {
       lastBackupAt: typeof loaded.lastBackupAt === 'number' && Number.isFinite(loaded.lastBackupAt) ? loaded.lastBackupAt : null,
       components: sanitiseComponents(loaded.components),
       marketplace,
+      revision: typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : 0,
+      migrations,
     };
   }
 
@@ -342,12 +471,16 @@ export class AppStore {
         recoveredFromBackup: false,
         components: [],
         marketplace: emptyMarketplaceData(),
+        revision: 0,
+        migrations: [],
       };
+      this.savedBase = this.buildPersisted();
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
       return;
     }
     const fromLoaded = this.stateFromPersisted(loaded, builtins);
+    const migratedNow = !Array.isArray(loaded.migrations) || !loaded.migrations.includes(HOUR_CYCLE_MIGRATION);
     if (recovered && fromLoaded.lastBackupAt === null) fromLoaded.lastBackupAt = Date.now();
     this.state = {
       ready: true,
@@ -355,13 +488,15 @@ export class AppStore {
       storageName: adapter.name,
       recoveredFromBackup: recovered,
     };
+    this.savedBase = this.buildPersisted();
     this.dirtySinceBackup = false;
     this.syncRuntimeRegistries();
     if (recovered) {
       toast({ title: 'Recovered from backup', body: 'The saved state was unreadable. The newest backup was restored.', tone: 'warn' });
     }
     this.listeners.forEach((cb) => cb());
-    if (recovered) void this.persistNow();
+    if (recovered) await this.persistNow({ force: true });
+    else if (migratedNow) await this.persistNow();
   }
 
   /* ----- Backups and recovery ----- */
@@ -418,12 +553,18 @@ export class AppStore {
       }
       const builtins = cloneBuiltins();
       const restored = this.stateFromPersisted(payload, builtins);
+      // A restored backup replaces the database on purpose: base it on the current revision.
+      restored.revision = this.state.revision;
       if (restored.lastBackupAt === null) restored.lastBackupAt = Date.now();
       this.state = { ...this.state, ...restored, recoveredFromBackup: false };
       this.dirtySinceBackup = false;
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
-      await this.persistNow();
+      const saved = await this.persistNow({ mergeOnConflict: false });
+      if (!saved) {
+        toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
+        return false;
+      }
       toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
       return true;
     } catch (e) {
