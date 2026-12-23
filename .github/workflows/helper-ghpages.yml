@@ -1,0 +1,42 @@
+name: Helper landing
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 'Landing commit message'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Check out main source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+
+      - name: Copy landing page and push as Teck
+        shell: bash
+        run: |
+          cp main-src/.landing/index.html site/index.html
+          cd site
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add index.html
+          if git diff --cached --quiet; then
+            echo "No landing changes"
+            exit 0
+          fi
+          git commit -m "${{ inputs.message }}"
+          git push origin HEAD:gh-pages
