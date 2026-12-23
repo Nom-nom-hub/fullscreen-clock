@@ -12,6 +12,25 @@ import { toast } from '../services/notify';
 import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
 import { assignmentForMonitor, monitorKey, showPerMonitorUI, upsertSavedWindow } from '../services/monitors';
 import { designOwnHourCycles, hourCycleLabel } from '../clock/hourCycle';
+import {
+  applyBulkToCollectionTarget,
+  createBulkCollectionTarget,
+  dropDesignOnCardTarget,
+  dropOnCollectionTarget,
+  moveCollectionByDelta,
+  moveDesignInCollectionByDelta,
+  parseLibDrag,
+  type LibDrag,
+  type LibraryFeedback,
+} from './collectionHelpers';
+import {
+  backupExportFile,
+  defaultExportSelection,
+  designSetExportFile,
+  importOutcomeToast,
+  initialImportChoices,
+  singleExportFile,
+} from './importHelpers';
 
 interface Props {
   onOpenStudio: (id: string) => void;
@@ -19,8 +38,6 @@ interface Props {
   /** Live display list from the app shell; falls back to one fetch when mounted alone. */
   monitors?: MonitorInfo[];
 }
-
-type LibDrag = { kind: 'collection'; id: string } | { kind: 'design'; id: string; collectionId: string | null };
 
 /** Pauses a card's clock preview while it is offscreen or while the grid is being scrolled. */
 function CardPreview({ design, scrolling, children }: { design: Design; scrolling: boolean; children: ReactNode }) {
@@ -162,16 +179,20 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     setLiveMessage('Selection cleared.');
   };
 
+  const applyFeedback = (feedback: LibraryFeedback | null) => {
+    if (!feedback) return;
+    if (feedback.liveMessage) setLiveMessage(feedback.liveMessage);
+    if (feedback.toast) toast(feedback.toast);
+  };
+
   // Keyboard and screen-reader equivalents of every collection drag move.
   const moveCollectionBy = (c: Collection, delta: -1 | 1) => {
-    const from = collectionIndex(c.id);
-    if (!appStore.reorderCollection(c.id, delta)) return;
-    setLiveMessage(`Moved collection ${c.name} to position ${Math.max(1, from + delta + 1)} of ${app.collections.length}.`);
+    const msg = moveCollectionByDelta(app.collections, c, delta);
+    if (msg) setLiveMessage(msg);
   };
   const moveDesignInCollection = (collection: Collection, d: Design, delta: -1 | 1) => {
-    const from = collection.designIds.indexOf(d.id);
-    if (!appStore.reorderCollectionDesign(collection.id, d.id, delta)) return;
-    setLiveMessage(`Moved ${d.name} to position ${Math.max(1, from + delta + 1)} of ${collection.designIds.length} in ${collection.name}.`);
+    const msg = moveDesignInCollectionByDelta(collection, d, delta);
+    if (msg) setLiveMessage(msg);
   };
 
   const startDrag = (e: ReactDragEvent, item: LibDrag) => {
@@ -191,10 +212,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   const readDrag = (e: ReactDragEvent): LibDrag | null => {
     if (dragItem) return dragItem;
     try {
-      const raw = e.dataTransfer?.getData('text/plain');
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as LibDrag;
-      return parsed && (parsed.kind === 'collection' || parsed.kind === 'design') ? parsed : null;
+      return parseLibDrag(e.dataTransfer?.getData('text/plain') ?? '');
     } catch {
       return null;
     }
@@ -206,34 +224,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     const item = readDrag(e);
     endDrag();
     if (!item) return;
-    const target = app.collections.find((c) => c.id === targetCollectionId);
-    if (!target) return;
-    if (item.kind === 'collection') {
-      const targetIndex = collectionIndex(targetCollectionId);
-      if (item.id !== targetCollectionId && appStore.moveCollectionTo(item.id, targetIndex)) {
-        const moved = app.collections.find((c) => c.id === item.id);
-        const msg = `Moved collection ${moved?.name ?? item.id} to position ${targetIndex + 1} of ${app.collections.length}.`;
-        setLiveMessage(msg);
-        toast({ title: 'Collection moved', body: msg, tone: 'success' });
-      }
-      return;
-    }
-    const design = app.designs.find((d) => d.id === item.id);
-    if (!design) return;
-    if (item.collectionId === targetCollectionId) return;
-    if (item.collectionId) {
-      // Dragging into another collection moves the design out of every other collection.
-      const moved = appStore.applyDesignsToCollection(targetCollectionId, [item.id], 'move');
-      if (moved > 0) {
-        const msg = `Moved ${design.name} to the end of ${target.name}.`;
-        setLiveMessage(msg);
-        toast({ title: 'Moved to collection', body: `${design.name} · ${target.name}`, tone: 'success' });
-      }
-    } else if (appStore.addToCollection(targetCollectionId, item.id)) {
-      const msg = `Added ${design.name} to the end of ${target.name}.`;
-      setLiveMessage(msg);
-      toast({ title: 'Added to collection', body: `${design.name} · ${target.name}`, tone: 'success' });
-    }
+    applyFeedback(dropOnCollectionTarget(item, app.collections, app.designs, targetCollectionId));
   };
 
   const dropDesignOnCard = (e: ReactDragEvent, targetCollectionId: string, targetDesignId: string) => {
@@ -241,59 +232,25 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     e.stopPropagation();
     const item = readDrag(e);
     endDrag();
-    if (!item || item.kind !== 'design' || item.id === targetDesignId) return;
-    const collection = app.collections.find((c) => c.id === targetCollectionId);
-    const design = app.designs.find((d) => d.id === item.id);
-    if (!collection || !design) return;
-    if (item.collectionId === targetCollectionId) {
-      const fromIndex = collection.designIds.indexOf(item.id);
-      const targetIndex = collection.designIds.indexOf(targetDesignId);
-      if (targetIndex < 0 || fromIndex < 0) return;
-      // Dropping onto a card places the dragged design before that card, also when dragged downward.
-      const insertIndex = fromIndex < targetIndex ? targetIndex - 1 : targetIndex;
-      if (appStore.moveCollectionDesignTo(targetCollectionId, item.id, insertIndex)) {
-        const msg = `Moved ${design.name} to position ${insertIndex + 1} of ${collection.designIds.length} in ${collection.name}.`;
-        setLiveMessage(msg);
-      }
-    } else if (item.collectionId) {
-      if (appStore.applyDesignsToCollection(targetCollectionId, [item.id], 'move') > 0) {
-        const msg = `Moved ${design.name} into ${collection.name}.`;
-        setLiveMessage(msg);
-        toast({ title: 'Moved to collection', body: `${design.name} · ${collection.name}`, tone: 'success' });
-      }
-    } else if (appStore.addToCollection(targetCollectionId, item.id)) {
-      const msg = `Added ${design.name} to ${collection.name}.`;
-      setLiveMessage(msg);
-      toast({ title: 'Added to collection', body: `${design.name} · ${collection.name}`, tone: 'success' });
-    }
+    if (!item) return;
+    applyFeedback(dropDesignOnCardTarget(item, app.collections, app.designs, targetCollectionId, targetDesignId));
   };
 
   const applyBulkToCollection = (targetId: string, mode: 'add' | 'move') => {
-    // Read the store directly: a collection created in this same handler is not in this render's `app.collections` yet.
-    const target = appStore.state.collections.find((c) => c.id === targetId);
-    if (!target || selectedIds.length === 0) return;
-    const changed = appStore.applyDesignsToCollection(targetId, selectedIds, mode);
-    const verb = mode === 'add' ? 'Added' : 'Moved';
-    const msg = changed > 0
-      ? `${verb} ${selectedIds.length} ${selectedIds.length === 1 ? 'design' : 'designs'} ${mode === 'add' ? 'to' : 'into'} ${target.name}.`
-      : `No ${mode === 'add' ? 'new designs to add to' : 'designs to move into'} ${target.name}.`;
-    setLiveMessage(msg);
-    toast({ title: mode === 'add' ? 'Added to collection' : 'Moved to collection', body: `${changed > 0 ? `${selectedIds.length} selected` : 'No change'} · ${target.name}`, tone: changed > 0 ? 'success' : 'info' });
+    const feedback = applyBulkToCollectionTarget(targetId, mode, selectedIds);
+    if (!feedback) return;
+    applyFeedback(feedback);
     setBulkAction(null);
-    if (changed > 0) setSelectedIds([]);
+    if ((feedback.changed ?? 0) > 0) setSelectedIds([]);
   };
 
   const bulkCreateCollection = () => {
-    const name = bulkNewCollection.trim();
-    if (!name || selectedIds.length === 0) return;
-    const existing = app.collections.find((c) => c.name.trim().toLowerCase() === name.toLowerCase());
-    if (existing) {
-      toast({ title: 'That name is already used', body: 'Pick the existing collection from the list.', tone: 'warn' });
-      return;
-    }
-    const c = appStore.createCollection(name);
-    applyBulkToCollection(c.id, bulkAction === 'move' ? 'move' : 'add');
+    const result = createBulkCollectionTarget(bulkNewCollection, bulkAction, selectedIds, app.collections);
+    if (result.feedback) applyFeedback(result.feedback);
+    if (!result.created) return;
     setBulkNewCollection('');
+    setBulkAction(null);
+    if ((result.feedback?.changed ?? 0) > 0) setSelectedIds([]);
   };
 
   const multiDisplay = showPerMonitorUI(monitors);
@@ -389,8 +346,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   const exportOne = async (d: Design) => {
     try {
       const { text, assetCount } = await exportPortableDesign(d);
-      const name = safeFileName(d.name, 'json');
-      await saveExport(name, text, 'Design exported', `${name} downloaded${assetCount ? ` · ${assetCount} video ${assetCount === 1 ? 'file' : 'files'} included` : ''}`);
+      const { name, body } = singleExportFile(d, assetCount);
+      await saveExport(name, text, 'Design exported', body);
     } catch (e) {
       toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
     }
@@ -403,8 +360,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         collections: app.collections,
         settings: { ...app.settings, shortcuts: app.settings.shortcuts },
       });
-      const name = safeFileName('fullscreen-clock-backup', 'json');
-      await saveExport(name, text, 'Backup exported', `Your designs, alarms and settings are in one file${assetCount ? `, with ${assetCount} video ${assetCount === 1 ? 'file' : 'files'}` : ''}.`);
+      const { name, body } = backupExportFile(assetCount);
+      await saveExport(name, text, 'Backup exported', body);
     } catch (e) {
       toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
     }
@@ -412,7 +369,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
 
   const openExportSet = () => {
     // Preselect custom/imported designs; presets can still be ticked.
-    setExportSelected(app.designs.filter((d) => d.origin !== 'builtin').map((d) => d.id));
+    setExportSelected(defaultExportSelection(app.designs));
     setExportOpen(true);
   };
 
@@ -425,8 +382,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     setExportBusy(true);
     try {
       const { text, assetCount } = await exportPortableDesigns(chosen);
-      const name = safeFileName(chosen.length === 1 ? chosen[0].name : `fullscreen-clock-designs-${chosen.length}`, 'json');
-      await saveExport(name, text, 'Designs exported', `${chosen.length} ${chosen.length === 1 ? 'design' : 'designs'} in one file${assetCount ? `, with ${assetCount} video ${assetCount === 1 ? 'file' : 'files'}` : ''}.`);
+      const { name, body } = designSetExportFile(chosen, assetCount);
+      await saveExport(name, text, 'Designs exported', body);
       setExportOpen(false);
     } catch (e) {
       toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
@@ -442,10 +399,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
       if (file.size > MAX_PORTABLE_FILE_BYTES) throw new Error('File is too large (max 72 MB).');
       const text = await file.text();
       const plan = planPortableImport(text, appStore);
-      const initial: Record<number, ImportConflictChoice> = {};
-      for (const item of plan.items) if (item.duplicate) initial[item.index] = 'keep';
       setPendingImportText(text);
-      setImportChoices(initial);
+      setImportChoices(initialImportChoices(plan));
       setImportPlan(plan);
     } catch (e) {
       toast({ title: 'Import failed', body: (e as Error).message, tone: 'error' });
@@ -459,18 +414,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     setImportBusy(true);
     try {
       const outcome = await importPortableText(pendingImportText, appStore, { choices: importChoices });
-      const names = [...outcome.replaced, ...outcome.added].map((d) => d.name).join(', ');
-      const parts: string[] = [`${outcome.added.length} added`];
-      if (outcome.replaced.length) parts.push(`${outcome.replaced.length} replaced`);
-      if (outcome.skipped) parts.push(`${outcome.skipped} skipped`);
-      const body = `${names}${outcome.warnings.length ? ` · ${outcome.warnings[0]}` : ''}${outcome.skipped ? ` · ${parts.join(', ')}` : outcome.replaced.length ? ` · ${parts.join(', ')}` : ''}${outcome.settingsRestored ? ' · settings restored' : ''}`;
-      toast({
-        title: outcome.importedCount === 0
-          ? 'Nothing imported'
-          : `Imported ${outcome.importedCount} ${outcome.importedCount === 1 ? 'design' : 'designs'}`,
-        body,
-        tone: outcome.importedCount === 0 ? 'info' : 'success',
-      });
+      toast(importOutcomeToast(outcome));
       setImportPlan(null);
       setPendingImportText(null);
       setImportChoices({});
