@@ -1,6 +1,18 @@
 # Task queue
 
-Updated: 2026-12-23 (UTC), cycle 1.3.9
+Updated: 2026-12-23 (UTC), cycle 1.4.0
+
+## Done in this cycle (1.4.0)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Local video backgrounds from disk | feature | Studio Video file picker, IndexedDB `fullscreen-clock-assets` / desktop `assets/` via `save_asset` + SQLite metadata, `asset://` + poster in design JSON only, `assetProtocol` scope `$APPDATA/assets/**`, `protocol-asset` Cargo feature, missing/unreadable colour fallback, reduced-motion still, cleanup of unused assets; unit + Rust tests + browser checks |
+| 2 | Idle and fullscreen screensaver | feature | `mode: fullscreen` default, idle timer + Settings button + global `Ctrl+Alt+L` (`screensaver`), cursor hidden, unconditional exit on any key/mouse/pointer/touch/wheel, per-display saver windows, sibling dismissal, activity relay, pending-launch cancel, partial-launch fallback; unit/source tests + browser checks |
+| 3 | Per-monitor design assignment | feature | runtime monitor refresh on focus/resize/visibility/refresh event/15s/resume, stable monitor keys (name+resolution), preserved assignments across unplug/reorder, live monitor props for Library/Settings, single-display UI hides pickers/manager but keeps saved-window management; unit/source tests + browser checks |
+| 4 | Review PR #16 (Sourcery 21 + CodeRabbit 18) | review | all 39 findings read and fixed before merge; full triage table in `engineering/quality-report.md`; local gates re-run after fixes |
+| 5 | Local gates | checks | `tsc` pass; vitest 35 files / 368 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host scan clean |
+| 6 | Cut 1.4.0 and verify URLs | release | tag `v1.4.0` at `ca20266`, run `51219734798` success (10 Rust tests, 35 files / 368 frontend tests), installer 2,792,919 bytes HTTP 206, MSI 3,645,440 bytes HTTP 200, `latest.json` 1.4.0 (751 bytes), latest release v1.4.0 |
+| 7 | Landing, CHANGELOG, WINDOWS.md, README, engineering records | docs | `gh-pages` `73be7b3` “Landing site: New in 1.4.0”, live New in 1.4.0 (2) / Version 1.4.0 (3); docs updated with real release facts |
 
 ## Done in this cycle (1.3.9)
 
@@ -20,11 +32,11 @@ Updated: 2026-12-23 (UTC), cycle 1.3.9
 
 | # | Task | Why | First step |
 | --- | --- | --- | --- |
-| 1 | Windows PC smoke test of the 1.3.9 installer | 1.3.9 fixes are verified in Chromium/unit tests and CI, not in the installed Windows webview. | Run the short checklist in `docs/WINDOWS.md` “Windows smoke-test checklist for 1.3.6, 1.3.7, 1.3.8 and 1.3.9”: hour-cycle migration, Settings navigation/cancel, Edit in Studio windows, save merge/recovery. |
-| 2 | Add Sourcery + CodeRabbit review handling to every new PR | Owner standing rule: every PR must be followed by reading Sourcery and CodeRabbit comments and fixing valid findings before the next release. | After opening a PR, fetch `pulls/{n}/comments` and issue comments; record findings in the next cycle's triage table before cutting the release. |
-| 3 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
-| 4 | Review the recoloured palette designs visually | The 28 designs in seven families were recoloured by hue shift in 1.3.6 and not viewed on a Windows display. | Open a few (minimal, luxury, terminal, futuristic) in Studio or a clock window; check contrast and readability. |
-| 5 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
+| 1 | Windows PC smoke test of the 1.4.0 installer | Local video storage/asset protocol, desktop screensaver windows, global hotkey and real multi-monitor placement are verified in unit/Rust/CI and browser checks, not in an installed Windows app. | Run the short checklist in `docs/WINDOWS.md` “Windows smoke-test checklist for 1.3.6, 1.3.7, 1.3.8, 1.3.9 and 1.4.0”, especially the four 1.4.0 items (local video background, screensaver, per-monitor assignment, narrow Studio). |
+| 2 | Check the new Settings single-display Saved/Open clock windows cards visually | Review fixes kept these existing cards available on one display after the 1.4.0 browser pass. | Open Settings → Display on one display in dark and light at 1600x900, 1366x700 and 390x844; confirm no overflow or clutter. |
+| 3 | Add Sourcery + CodeRabbit review handling to every new PR | Owner standing rule: every PR must be followed by reading Sourcery and CodeRabbit comments and fixing valid findings before the next release. | After opening a PR, fetch `pulls/{n}/comments` and issue comments; record findings in the next cycle's triage table before cutting the release. |
+| 4 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
+| 5 | Review the recoloured palette designs visually | The 28 designs in seven families were recoloured by hue shift in 1.3.6 and not viewed on a Windows display. | Open a few (minimal, luxury, terminal, futuristic) in Studio or a clock window; check contrast and readability. |
 
 ## Done in this cycle (1.3.8)
 

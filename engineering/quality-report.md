@@ -2,6 +2,67 @@
 
 # Quality report
 
+## Cycle 1.4.0 — local video backgrounds, fullscreen screensaver, per-monitor UI, PR #16 review and release (2026-12-23 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, PR #16 (`release/1.4.0`), release v1.4.0, GitHub Pages landing site, local production build (Chromium).
+
+### PR #16 review triage (Sourcery 21 + CodeRabbit 18 = 39 comments)
+
+Fetched `pulls/16/comments`, issue comments and reviews. **39 valid and fixed, 0 skipped, 0 rejected.** Sourcery posted 21 inline comments; CodeRabbit posted 18 inline comments after its review completed. Every fixed finding has a unit/Rust/source test or a browser check where applicable.
+
+| Bot | Comment id | File | Finding | Verdict | Fix / evidence |
+| --- | --- | --- | --- | --- | --- |
+| Sourcery | 5026291660 | `filesystem.rs` | Existing video assets overwritten at same-ms timestamp | Fixed | Unique asset id chosen before write, checked on disk and DB; Rust test `asset_ids_are_unique_within_the_same_millisecond` |
+| Sourcery | 5026291665 | `ClockMode.tsx` | Saver stays open on other displays | Fixed | Input closes every screensaver-labelled window via `listClockWindows` + `screensaver` flag; helper/source tests |
+| Sourcery | 5026291669 | `Inspector.tsx` | Pending import attaches to another design | Fixed | Capture design id/source and import generation; stale completions cleaned up and ignored; source test |
+| Sourcery | 5026291676 | `App.tsx` | Partial saver launch covers only some displays | Fixed | Any failed/empty open closes opened windows and uses in-window overlay; source test |
+| Sourcery | 5026291682 | `App.tsx` | Saved monitor assignments disappear on stale list | Fixed | `reconcileAssignments` keeps absent displays; failed discovery returns empty and app keeps last list; tests |
+| Sourcery | 5026291686 | `Background.tsx` | Poster disappears while loading/remount | Fixed | Loading state shows validated poster; renderer shows poster while play has no loaded frame; remount keyed on state kind; tests |
+| Sourcery | 5026291691 | `videoBackground.ts` | Lookup failure marks videos missing | Fixed | `listVideoAssetsStrict` returns null on failure; hydration stays incomplete and retries; test |
+| Sourcery | 5026291699 | `videoBackground.ts` | URL video errors do not render | Fixed | `useVideoAsset` subscribes for nonempty URL sources; background source test + existing error test |
+| Sourcery | 5026291704 | `Settings.tsx` | Library/Settings show stale displays | Fixed | App passes live monitors to Library, Settings, MonitorSummary and DisplaysManager; source tests |
+| Sourcery | 5026291709 | `ClockMode.tsx` | Clock windows run competing savers | Fixed | Desktop fullscreen saver timer disabled in ordinary clock windows; main window coordinates saver windows; source test |
+| Sourcery | 5026291716 | `App.tsx` | Clock use does not reset idle timer | Fixed | `relay_user_activity` emits `user-activity` from clock window (throttled) and App resets idle timer; source tests |
+| Sourcery | 5026291722 | `App.tsx` | Saver labels forgotten on lookup failure | Fixed | `tryListClockWindows` returns null on failure; idle tick preserves tracked labels; source test |
+| Sourcery | 5026291729 | `Inspector.tsx` | Removed videos keep disk space | Fixed | Unused-video cleanup checks designs, draft and history, then deletes desktop/browser assets; test |
+| Sourcery | 5026291733 | `filesystem.rs` | Failed save leaves orphan file | Fixed | Insert failure removes newly written file; source/Rust checks |
+| Sourcery | 5026291738 | `App.tsx` | Input cannot cancel saver startup | Fixed | Generation counter checked after every await; input/hotkey cancels pending launch and closes opened windows; source test |
+| Sourcery | 5026291742 | `videoBackground.ts` | Removed video shows missing-file warning | Fixed | Empty local source returns `color` before missing checks; test |
+| Sourcery | 5026291749 | `lib.rs` | Custom saver hotkey resets on restart | Fixed | App registers saved shortcuts after settings load; desktop converts `Mod` and Settings warns on failure; source tests |
+| Sourcery | 5026291756 | `App.tsx` | Assignments follow monitor slots | Fixed | Stable monitor keys (name+resolution) in Rust and browser; migration and reorder test |
+| Sourcery | 5026291761 | `defaults.ts` | README screensaver description outdated | Fixed | README screensaver section updated for fullscreen default and unconditional exit |
+| Sourcery | 5026291768 | `rel140-monitors.test.ts` | Monitor wrapper regressions pass | Fixed | Added `listMonitors()` browser globals test asserting single vs preview UI state |
+| Sourcery | 5026291773 | `rel140-screensaver.test.ts` | Keyboard exit regressions pass | Fixed | Added `bindScreensaverExit` event dispatch test for key/mouse/pointer/touch/wheel + unbind |
+| CodeRabbit | 5026373319 | `shortcuts.rs` | `Mod` not parsed; unregister before validation | Fixed | Convert `Mod` to `CommandOrControl` in desktop; Rust parses all before unregistering; Settings reports failure |
+| CodeRabbit | 5026373326 | `lib.rs` | Saved screensaver shortcut not applied after load | Fixed | App registers saved accelerators after settings load; source test |
+| CodeRabbit | 5026373336 | `tauri.conf.json` | Missing `protocol-asset` Cargo feature | Fixed | Added `protocol-asset` to `tauri` features in `Cargo.toml`; Release CI build passed |
+| CodeRabbit | 5026373343 | `App.tsx` | Failed discovery deletes assignments | Fixed | Desktop `listMonitors` failure returns empty; App ignores empty desktop result and reconcile preserves assignments |
+| CodeRabbit | 5026373353 | `ClockMode.tsx` | Resume wakes launched screensaver | Fixed | Resume handlers skip `wake()` for launched saver; source check |
+| CodeRabbit | 5026373362 | `ClockMode.tsx` | Input closes only one saver window | Fixed | `exitSaver` closes all screensaver-labelled windows; source test |
+| CodeRabbit | 5026373368 | `Background.tsx` | Loop correction uses unbounded start | Fixed | Added `boundedVideoStart` used by metadata and loop correction; unit test |
+| CodeRabbit | 5026373376 | `Inspector.tsx` | URL sources not resolved for Studio error | Fixed | Inspector passes `bg.video.src` for all video sources; source test |
+| CodeRabbit | 5026373381 | `Inspector.tsx` | Stale import overwrites new source/design | Fixed | Import generation + ownership check; completion merges into current video settings; source test |
+| CodeRabbit | 5026373388 | `Library.tsx` | Library never sees new displays | Fixed | Library consumes live monitors prop from App; source test |
+| CodeRabbit | 5026373396 | `videoBackground.ts` | IDB write resolves before commit | Fixed | Wait for transaction `oncomplete`/error/abort; tests |
+| CodeRabbit | 5026373401 | `videoBackground.ts` | Hydration cannot recover from failure | Fixed | Strict listing + incomplete hydration retry test |
+| CodeRabbit | 5026373407 | `videoBackground.ts` | URL sources not subscribed to errors | Fixed | `useVideoAsset` subscribes for nonempty URL sources; source test |
+| CodeRabbit | 5026373417 | `videoBackground.ts` | Long filename loses extension | Fixed | Rust sanitizer truncates keeping extension; Rust test |
+| CodeRabbit | 5026373423 | `videoBackground.ts` | Poster hidden during hydration | Fixed | Loading state sets `showPoster` from validated poster; test |
+| CodeRabbit | 5026373431 | `Settings.tsx` | Settings gate uses stale list | Fixed | Settings consumes live monitors prop; source test |
+| CodeRabbit | 5026373439 | `Settings.tsx` | Saved windows hidden on one display | Fixed | Per-display card gated by `multiDisplay`; Saved/Open clock windows cards stay visible; source test |
+| CodeRabbit | 5026373443 | `Settings.tsx` | Old shortcut lists miss screensaver default | Fixed | `buildSettings` merges defaults by id preserving custom accelerators; storage test |
+
+### Release 1.4.0
+
+| Check | Result |
+| --- | --- |
+| Version / PR | 1.4.0 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; PR #16 branch `596690a69a6c3c426af9c1e0263eb42625a641a0` merged to `main` at `ca20266bddce744bd436188b05b75ae6e8dedd57`; tag `v1.4.0` at `ca20266` |
+| Local gates | `npx tsc --noEmit` pass; `npx vitest run` 35 files / 368 tests pass; `npm run build` pass; marketplace validator 53 valid; validator selftest pass; host-name scan clean |
+| Browser checks (local production build, Chromium) | Local WebM import, 320×180 JPEG poster, IndexedDB `fullscreen-clock-assets`, `asset://` + poster with no `data:video/` in saved design, playback `readyState` 4, survives reload; reduced motion shows still poster, no `<video>`; missing asset shows badge + Studio error and design colour. Fullscreen screensaver `is-fullscreen`, `cursor: none`, no exit button, exits on mouse move/key, toggles with `Ctrl+Alt+L`. Single-display Library 0 pickers/Display buttons; Settings no Monitors card or per-display manager; `?previewDisplays=2` shows 13 pickers/buttons and two-row manager. UI at 1600×900, 1366×700, 390×844 dark and light, 0 horizontal overflow; Inspector reachable at 390 with left shelf collapsed. Review fixes after this pass were logic/source-tested; saved-window cards on single display were not re-imaged. |
+| Release workflow / assets | Run `51219734798` on `windows-latest` succeeded: `Run Rust tests` (10 tests), `Run frontend tests` (35 files, 368 tests), `Build app and installers`, `Publish release`. Assets: `Fullscreen.Clock_1.4.0_x64-setup.exe` 2,792,919 bytes, its `.sig` 448 bytes, `Fullscreen.Clock_1.4.0_x64_en-US.msi` 3,645,440 bytes, its `.sig` 448 bytes, `latest.json` 751 bytes. `releases/latest` → `v1.4.0` (not draft, not pre-release); `latest.json` → version 1.4.0; installer range HTTP 206 (1024 bytes), MSI HTTP 200, release page HTTP 200. |
+| Landing site | `gh-pages` `73be7b31aa76fefb5adacc0dc451bb8b7fe353f8` “Landing site: New in 1.4.0” (authored `github-actions[bot]`); live page has `New in 1.4.0` (2), `Version 1.4.0` (3), `id="new140"` (1), no `1.3.9`; temporary landing workflow removed; `main` workflows are `marketplace.yml` and `release.yml`. |
+| Not checked | Real Windows PC (asset protocol playback, app data writes, desktop saver windows, global shortcut registration, per-monitor placement/reordering with a real second monitor) and visual re-check of the two retained Settings cards on a single display after review fixes. No local Rust toolchain; Rust tests and Windows build ran in Release CI. |
+
 ## Cycle 1.3.9 — Older bot review triage, PR #15 review fixes and release verification (2026-12-22/23 UTC)
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, older review comments on PRs #2, #4, #5, #6, #10 and #11, new PR #15 review comments, release v1.3.9, GitHub Pages landing site, local production build (Chromium).

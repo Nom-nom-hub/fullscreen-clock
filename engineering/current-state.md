@@ -1,22 +1,32 @@
 # Current state
 
-Updated: 2026-12-23 (UTC), cycle 1.3.9 release
+Updated: 2026-12-23 (UTC), cycle 1.4.0 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.9**. Tag `v1.3.9` points at `cebb7d5ad01299bb4036f3081f0066591bd0f060` (merged PR #15 at `1e0375b`, version bump and Rust test fix). First Release run `51206718815` failed at `Run Rust tests`: the existing `whole_state_keeps_marketplace_and_other_extras` test saved snapshots without revisions and the second save was rejected by the new lock. Test fixed in `cebb7d5` to carry the loaded revision; tag moved to `cebb7d5`; Release run `51209231562` on `windows-latest` completed with success. `Run Rust tests` (7 passed: the 5 existing tests plus `snapshot_without_revision_is_rejected_after_first_save` and `force_save_replaces_a_newer_snapshot_for_backup_recovery`), `Run frontend tests` (32 files, 335 tests), `Build app and installers` and `Publish release` all succeeded.
-- Release assets: `Fullscreen.Clock_1.3.9_x64-setup.exe` (2,762,542 bytes), its `.sig` (448 bytes), `Fullscreen.Clock_1.3.9_x64_en-US.msi` (3,600,384 bytes), its `.sig` (448 bytes), and `latest.json` (751 bytes).
-- Checked after publish: `releases/latest` → `v1.3.9` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.9"`; installer URL answers HTTP 206 to a 1024-byte range request; MSI answers HTTP 200; release page HTTP 200.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `bfdce5a20fb8c49de228340dfbf1658a2ba1a2e9`, “Landing site: New in 1.3.9”), live page shows `New in 1.3.9` (2) and `Version 1.3.9` (3).
-- Previous version: v1.3.8 (run `51189638590`, tag `v1.3.8` at `2038ac1`; 31 files / 313 tests; installer 2,757,220 bytes; MSI 3,596,288 bytes; landing `cee980c`).
-- Source for 1.3.9: merged PR #15 at `1e0375b5af7d1f1992735aecfc1e1e9ae9f0ee11`; release commit and tag `cebb7d5ad01299bb4036f3081f0066591bd0f060`; temporary workflows removed (`430ff9c`, part of `cebb7d5` history); workflows on main are `marketplace.yml` and `release.yml`.
-- Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
-- Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
-- Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
-- Tag `v1.3.2` points to commit `f6c014f` (version bump, changelog, Windows note). The release was built from `main` commit `d2e4b29` (same app code, with the corrected release workflow).
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (GitHub Pages, `gh-pages` branch commit `c2541a5`), live page shows "New in 1.3.2" section and version 1.3.2.
-- Previous version: v1.3.1.
-- Browser checks ran in Chromium on a local production build (`npm run build`, `dist` served locally by `vite preview`), not on a hosted copy.
+- Latest published version: **v1.4.0**. Tag `v1.4.0` points at `ca20266bddce744bd436188b05b75ae6e8dedd57` (merge of PR #16 from branch `596690a69a6c3c426af9c1e0263eb42625a641a0`). Release workflow run `51219734798` on `windows-latest` completed with success: `Run Rust tests` succeeded (10 tests: 7 existing db tests plus 3 filesystem tests), `Run frontend tests` succeeded (35 files, 368 tests), `Build app and installers` and `Publish release` succeeded.
+- Release assets: `Fullscreen.Clock_1.4.0_x64-setup.exe` (2,792,919 bytes), its `.sig` (448 bytes), `Fullscreen.Clock_1.4.0_x64_en-US.msi` (3,645,440 bytes), its `.sig` (448 bytes), and `latest.json` (751 bytes).
+- Checked after publish: `releases/latest` → `v1.4.0` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.4.0"` (751 bytes); installer URL answers HTTP 206 to a 1024-byte range request (`bytes 0-1023/2792919`); MSI answers HTTP 200; release page HTTP 200.
+- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `73be7b31aa76fefb5adacc0dc451bb8b7fe353f8`, “Landing site: New in 1.4.0”, authored `github-actions[bot]`); live page shows `New in 1.4.0` (2), `Version 1.4.0` (3), `id="new140"` (1), and no `1.3.9` text.
+- Source for 1.4.0: PR #16 reviewed (Sourcery 21 + CodeRabbit 18 comments, all valid findings fixed) and merged to `main` at `ca20266bddce744bd436188b05b75ae6e8dedd57`; tag `v1.4.0` at the same commit; temporary workflows removed from `main` (`a6423ae1...`); workflows on `main` are `marketplace.yml` and `release.yml`.
+- Previous version: v1.3.9 (run `51209231562`, tag `v1.3.9` at `cebb7d5`, 32 files / 335 tests; installer 2,762,542 bytes; MSI 3,600,384 bytes; landing `bfdce5a`).
+- Browser checks ran in Chromium on a local production build (`npm run build`, `dist` served by `vite preview`), not on a hosted copy.
+- Not checked on a real Windows PC: local video storage under `%APPDATA%\com.fullscreenclock.app\assets\` and `asset://` playback, desktop fullscreen screensaver windows across real displays, global `Ctrl+Alt+L` registration and per-monitor placement/reordering with a real second monitor. No local Rust toolchain was available; Rust tests and the Windows build ran in Release CI.
+
+## Quality gates (1.4.0)
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | pass |
+| `npx vitest run` | 35 files, 368 tests pass |
+| `npm run build` | pass |
+| Rust `cargo test --lib` (Release CI) | `Run Rust tests` succeeded (10 tests in source) |
+| Frontend tests (Release CI) | `Run frontend tests` succeeded (35 files, 368 tests) |
+| `node marketplace/scripts/validate.mjs --all` | 53 submissions valid |
+| `node marketplace/scripts/selftest.mjs` | pass |
+| Repo-wide search for internal host names | no matches |
+| README top badge | tests badge 368 |
+| Browser checks (Chromium, local production build) | video import/poster/playback/reload/reduced-motion/missing state; screensaver fullscreen/cursor/exit/hotkey; single vs preview multi-display Library and Settings; viewports 1600x900, 1366x700, 390x844 dark and light; 0 horizontal overflow |
 
 ## Quality gates (1.3.4)
 
