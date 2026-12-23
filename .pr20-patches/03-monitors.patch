@@ -1,0 +1,70 @@
+--- a/src/services/monitors.ts
++++ b/src/services/monitors.ts
+@@ -63,6 +63,67 @@
+   return monitors.find((m) => m.isPrimary) ?? monitors[0];
+ }
+ 
++/**
++ * The value a saved-window display picker should show. Legacy numeric slot keys map to the
++ * stable key of the display in that slot, so the picker keeps showing the saved display.
++ */
++export function savedWindowDisplayValue(monitors: MonitorLike[], savedKey: string | null | undefined): string {
++  const key = typeof savedKey === 'string' ? savedKey.trim() : '';
++  if (!key) return '';
++  if (monitors.some((m) => monitorKey(m) === key)) return key;
++  const legacyId = Number(key);
++  if (Number.isFinite(legacyId)) {
++    const byIndex = monitors.find((m) => m.id === legacyId);
++    if (byIndex) return monitorKey(byIndex);
++  }
++  return key;
++}
++
++/**
++ * Resolve a saved clock window to the display and launch arguments used to open it.
++ * Tests and the app both use this so a reordered display is opened by its new slot id.
++ */
++export function savedWindowRestoreTarget(monitors: MonitorLike[], savedKey: string | null | undefined): { monitor: MonitorLike | null; monitorId: number | null; displayKey: string | null } {
++  const monitor = resolveSavedWindowMonitor(monitors, savedKey);
++  return { monitor, monitorId: monitor ? monitor.id : null, displayKey: monitor ? `monitor-${monitor.id}` : null };
++}
++
++/** The physical display id a saved-window key points at, including legacy numeric keys. */
++export function savedWindowTargetId(monitors: MonitorLike[], savedKey: string | null | undefined): number | null {
++  const monitor = resolveSavedWindowMonitor(monitors, savedKey);
++  return monitor ? monitor.id : null;
++}
++
++/**
++ * Migrate legacy numeric saved-window keys to stable display keys. Returns the same array
++ * when nothing changed, so callers can skip a settings write.
++ */
++export function migrateSavedWindowKeys<T extends { designId: string; monitorKey: string | null }>(monitors: MonitorLike[], saved: T[]): T[] {
++  let changed = false;
++  const next = saved.map((w) => {
++    const key = typeof w.monitorKey === 'string' ? w.monitorKey.trim() : '';
++    if (!key) return w;
++    const stable = savedWindowDisplayValue(monitors, key);
++    if (stable === key) return w;
++    changed = true;
++    return { ...w, monitorKey: stable };
++  });
++  return changed ? next : saved;
++}
++
++/**
++ * Add or replace a saved clock window for the same design and physical display. A legacy
++ * numeric key and the matching stable key count as the same display, so resaving cannot
++ * leave two entries that open duplicate windows at launch.
++ */
++export function upsertSavedWindow<T extends { designId: string; monitorKey: string | null }>(monitors: MonitorLike[], saved: T[], next: T): T[] {
++  const targetId = savedWindowTargetId(monitors, next.monitorKey);
++  return [
++    ...saved.filter((w) => !(w.designId === next.designId && savedWindowTargetId(monitors, w.monitorKey) === targetId)),
++    next,
++  ];
++}
++
+ /** Saved assignment for a display, including legacy index-keyed assignments until they are migrated. */
+ export function assignmentForMonitor(assignments: Record<string, string>, monitor: MonitorLike): string | undefined {
+   return assignments[monitorKey(monitor)] ?? assignments[String(monitor.id)];
