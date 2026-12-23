@@ -1,6 +1,30 @@
 # Task queue
 
-Updated: 2026-12-22 (UTC), cycle 1.3.8
+Updated: 2026-12-23 (UTC), cycle 1.3.9
+
+## Done in this cycle (1.3.9)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Triage all Sourcery inline comments on PRs #2, #4, #5, #6, #10, #11 | review | 23 comments judged against main: 16 fixed, 7 skipped as already fixed/no longer real, 0 rejected; full table in `engineering/quality-report.md` |
+| 2 | Fix valid PR #2/#4 findings | fix | Settings section handoff accepted-only (`navigate.ts`, `App.tsx`, `Settings.tsx`); `hour-cycle-inherit-installs` migration incl. variants; starter template `inherit`; tests + browser |
+| 3 | Fix valid PR #5 findings | fix | extras-only load, revision lock/force in `db.rs`, serialized saves + saved-base three-way merge in `appStore.ts`/`stateMerge.ts`; Rust + TS tests |
+| 4 | Fix valid PR #6 findings | fix | `guardOpenDesign` keep-draft, `pendingOpen.ts` queue/sequence handshake with listener-before-take/retries, Rust pending seq/conditional clear, labelled-only close after accept, modal above clock; tests + browser |
+| 5 | Fix valid PR #10/#11 findings | fix | `tests/theme-palettes.test.ts` active-visible colours, rgba/hsl/8-digit parsing, transparent/dormant exclusion, empty image/video fallback; self-tests |
+| 6 | Address Sourcery + CodeRabbit review on new PR #15 | fix | Sourcery 12/12 fixed, CodeRabbit 9/9 fixed (2 already fixed before posting); CodeRabbit skipped re-review (<10 stars); commits `3171ec46`, `d1e4528b`, merged `1e0375b` |
+| 7 | Local gates | checks | `tsc` pass; vitest 32 files / 335 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host scan clean |
+| 8 | Cut 1.3.9 and verify URLs | release | pending Release workflow; update with run ID, tag, asset sizes, Rust/TS counts and landing commit |
+| 9 | Landing, CHANGELOG, WINDOWS.md, README, engineering records | docs | landing `gh-pages` pending; docs locally updated for 1.3.9 |
+
+## Next (ordered by value)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.3.9 installer | 1.3.9 fixes are verified in Chromium/unit tests and CI, not in the installed Windows webview. | Run the short checklist in `docs/WINDOWS.md` “Windows smoke-test checklist for 1.3.6, 1.3.7, 1.3.8 and 1.3.9”: hour-cycle migration, Settings navigation/cancel, Edit in Studio windows, save merge/recovery. |
+| 2 | Add Sourcery + CodeRabbit review handling to every new PR | Owner standing rule: every PR must be followed by reading Sourcery and CodeRabbit comments and fixing valid findings before the next release. | After opening a PR, fetch `pulls/{n}/comments` and issue comments; record findings in the next cycle's triage table before cutting the release. |
+| 3 | Studio → History restore check in a real browser | Backup recovery is verified; History restore is still unit-tested only. | Save two versions of a design, restore the older one, confirm the canvas and saved data. |
+| 4 | Review the recoloured palette designs visually | The 28 designs in seven families were recoloured by hue shift in 1.3.6 and not viewed on a Windows display. | Open a few (minimal, luxury, terminal, futuristic) in Studio or a clock window; check contrast and readability. |
+| 5 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |
 
 ## Done in this cycle (1.3.8)
 

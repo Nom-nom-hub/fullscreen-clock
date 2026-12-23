@@ -2,6 +2,77 @@
 
 # Quality report
 
+## Cycle 1.3.9 — Older bot review triage, PR #15 review fixes and release verification (2026-12-22/23 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, older review comments on PRs #2, #4, #5, #6, #10 and #11, new PR #15 review comments, release v1.3.9, GitHub Pages landing site, local production build (Chromium).
+
+### Triage of older PRs #2, #4, #5, #6, #10 and #11 (23 Sourcery inline comments)
+
+Fetched `pulls/{2,4,5,6,10,11}/comments` and issue comments. PR #2/#4/#5/#10 CodeRabbit reviews reported “Review failed (PR closed)”; PR #11 reached its review limit; no CodeRabbit defects. **16 valid and fixed, 7 skipped (already fixed on main or no longer real), 0 rejected.**
+
+| PR | Comment id | Finding | Verdict | Fix / evidence |
+| --- | --- | --- | --- | --- |
+| #2 | 5022012105 | `goToSettings(section)` does nothing while Settings is already open | Fixed | Shared Settings listener switches section from the event detail while mounted (`createSettingsSectionListener`); browser: direct `settings:weather` switched to Weather |
+| #2 | 5022012119 | `settings:<section>` from another page opens General | Fixed | `createAppSettingsNavigationListener` carries the section; accepted navigation remembers it for Settings (`rememberSettingsSection`); browser: Utilities → Weather settings opened Weather |
+| #4 | 5022352073 | Existing installed marketplace clocks keep fixed 12h/24h | Fixed | One-time `hour-cycle-inherit-installs` migration covers base + `variants[].elements`, keeps other edits; storage tests + browser seeded old install |
+| #4 | 5022352091 | Copied starter template clocks ignore the app setting | Fixed | `marketplace/templates/design-submission.json` both sample clocks use `hourCycle: "inherit"`; `tests/hour-cycle.test.ts` asserts it |
+| #5 | 5023383144 | Saved extras disappear when no designs/settings rows exist | Fixed | `load_state_impl` counts all `state_extra` rows; Rust test `extras_alone_count_as_saved_state` |
+| #5 | 5023383148 | Older snapshot erases newer install records | Fixed | Revision optimistic lock (`__state_revision`) rejects stale and revision-less snapshots; force save only for recovery; Rust tests + AppStore merge/serialization tests |
+| #6 | 5023433460 | Unsaved same-design draft discarded when opening in Studio | Fixed | `guardOpenDesign` keeps `keep-draft`; App uses it; editor test + browser: dirty draft name stayed after Present → Edit in Studio |
+| #6 | 5023433469 | Main window misses request sent before listener registration | Fixed | `startPendingOpenHandshake` awaits listener then takes pending; Rust stores numbered request; regression handshake test |
+| #6 | 5023433516 | Request dropped when design is still loading | Fixed | Pending queue stays until `appStore.getDesign` finds the id; retry effect `[app.ready, app.designs]`; queue test |
+| #6 | 5023433528 | Clock webview closes before open request is sent | Fixed | `ClockMode.openEditor` calls `onOpenEditor` first; desktop App sends `openInStudio` then closes its labelled window; source test |
+| #6 | 5023433540 | Edit in Studio closes every clock window | Fixed | Close passes the current window label only; source test |
+| #6 | 5023433549 | Cancelled edit confirmation traps the clock | Fixed | `ClockMode` leaves fullscreen/exits only when result !== false; desktop keeps clock on failed request; source test |
+| #10 | 5024051905 | Version metadata advertises 1.3.4 (below published 1.3.5) | Skipped | Already fixed: main was 1.3.8; release 1.3.9 bumps all three version files to 1.3.9 |
+| #10 | 5024051908 | Duplicate marketplace designs remain in library | Skipped | Already fixed in 1.3.5: `src/services/dedupe.ts` and adoption exist on main; tests pass |
+| #10 | 5024051912 | Minimal palettes still look alike | Skipped | Already fixed in 1.3.6: 28 submissions recoloured; palette test passes |
+| #10 | 5024051920 | RGBA palette differences fail the palette test | Fixed | `tests/theme-palettes.test.ts` parses rgba/hsla/8-digit hex; self-tests |
+| #10 | 5024051929 | Picker controls get clipped near edges | Skipped | Already fixed in 1.3.6: `ColorField` portal + clamp + `.colorfield-pop`; present on main |
+| #10 | 5024051934 | Escape no longer closes the colour picker | Skipped | Already fixed: `ColorField` has the keydown Escape listener on main |
+| #10 | 5024051944 | Picker open state is not announced | Skipped | Already fixed: trigger has `aria-pressed={open}` on main |
+| #10 | 5024051950 | Dormant colors satisfy the palette check | Fixed | `colorSignature` reads only the selected background, enabled overlay and visible elements; self-test for hidden/inactive colors |
+| #11 | 5024051187 | Valid rgba/8-digit palette hues fail uniqueness check | Fixed | Same parser upgrade in `tests/theme-palettes.test.ts`; self-test includes rgba and 8-digit hex |
+| #11 | 5024051198 | Terminal Lagoon theme renders green, not cyan | Skipped | Already fixed: `fc-terminal-lagoon.json` uses cyan lagoon colours; verified on main |
+| #11 | 5024051209 | Identical palettes pass uniqueness via inactive config fields | Fixed | Active-only visible signature; self-test ignores inactive gradient/animated fields |
+
+### PR #15 review comments (Sourcery 12 + CodeRabbit 9)
+
+PR #15 was opened for the fixes above. All inline comments were read after each push. Sourcery posted 12 comments: **12 valid and fixed** across follow-up commits. CodeRabbit posted 9 comments on the first commit: **9 valid and fixed** (2 were already fixed in the next commit before those comments posted), then skipped re-review of later commits because the repository has fewer than 10 stars.
+
+| Bot | Comment id | File | Finding | Verdict | Fix / evidence |
+| --- | --- | --- | --- | --- | --- |
+| Sourcery | 5025549251 | `db.rs` | Older build without revision overwrites newer data | Fixed | Missing revision counts as 0; rejected once DB revision > 0; Rust test `snapshot_without_revision_is_rejected_after_first_save` |
+| Sourcery | 5025549260 | `appStore.ts` | Local edits disappear after stale save reload | Fixed | Three-way merge (`stateMerge.ts`) with saved-base snapshot + retry; `tests/state-merge.test.ts`, stale-save test |
+| Sourcery | 5025549268 | `appStore.ts` | Recovered older backup rejected as stale | Fixed | Recovery uses `persistNow({ force: true })`; Rust force test + backup recovery test |
+| Sourcery | 5025549277 | `appStore.ts` | Backup restore reports false success | Fixed | `persistNow` returns boolean; restore checks result and reloads newer state on rejection; test |
+| Sourcery | 5025549285 | `App.tsx` | Startup misses pending design requests | Fixed | Listener awaited before startup take, then focus/visibility/interval retries; handshake test |
+| Sourcery | 5025549292 | `windows.rs` | Failed emission strands stored request | Fixed | Request stored with seq and command returns Ok; main window retries pending slot; Rust + handshake test |
+| Sourcery | 5025549299 | `App.tsx` | Older concurrent request opens the wrong design | Fixed | Monotonic seq in Rust, ordered queue rejects stale seq, conditional clear by seq; tests |
+| Sourcery | 5025549310 | `App.tsx` | Clock closes when design fails to open | Fixed | Return before close when `openInStudio` fails; source test checks `if (!asked)` early return |
+| Sourcery | 5025549317 | `App.tsx` | Cancelled settings navigation leaves stale section | Fixed | `goToSettings` does not store; App remembers only in accepted callback; browser: Cancel then Settings opened General |
+| Sourcery | 5025549320 | `regressions.test.ts` | Navigation wiring test passes without listeners | Fixed | Tests dispatch `fsc:navigate` through shared App/Settings listener helpers and assert handoff |
+| Sourcery | 5025549324 | `regressions.test.ts` | Pending handoff test only checks source strings | Fixed | Queue/order tests + `startPendingOpenHandshake` test covers listener-before-take, late/stale events, retry |
+| Sourcery | 5025549329 | `editor.test.ts` | Draft-discard test ignores App path | Fixed | Test runs `guardOpenDesign` with real editorStore; regression test checks App uses it |
+| CodeRabbit | 5025641838 | `App.tsx` | Register live listener before startup take | Fixed | Already fixed in follow-up commit: `startPendingOpenHandshake` awaits listen before take; handshake test |
+| CodeRabbit | 5025641852 | `App.tsx` | StrictMode cancellation consumes pending request | Fixed | Handshake checks `isCancelled` before calling take, so replay still reads the slot |
+| CodeRabbit | 5025641861 | `App.tsx` | App recreates section handoff after Settings consumed it | Fixed | App listener returns early when Settings is mounted; browser: Weather → Library → Settings opened General |
+| CodeRabbit | 5025641870 | `App.tsx` | Confirmation hidden behind retained clock | Fixed | `.modal-backdrop` z-index 500 above `.clock-mode` 400; browser: dialog visible above clock, Cancel kept clock |
+| CodeRabbit | 5025641878 | `appStore.ts` | Saved variants keep fixed hour cycle | Fixed | Migration maps `variants[].elements` too; storage test asserts variant name/duration kept |
+| CodeRabbit | 5025641886 | `appStore.ts` | Overlapping saves from one window submit same revision | Fixed | `saveChain` serializes saves; second payload built after first revision; concurrency test |
+| CodeRabbit | 5025641896 | `appStore.ts` | Rejected backup restore reported as success | Fixed | Same `persistNow` boolean outcome fix as Sourcery 5025549277; test |
+| CodeRabbit | 5025641904 | `theme-palettes.test.ts` | Fully transparent colours split signatures | Fixed | Alpha 0 rejected in hex8/rgb/rgba/hsl/hsla; self-test |
+| CodeRabbit | 5025641914 | `theme-palettes.test.ts` | Empty image/video backdrop colour ignored | Fixed | `bg.color` included when image/video `src` is empty; self-test |
+
+### Release 1.3.9
+
+| Check | Result |
+| --- | --- |
+| Version / PR | 1.3.9 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; fixes merged from PR #15 (merge commit `1e0375b`); release commit and tag recorded after publish |
+| Local gates | `npx tsc --noEmit` pass; `npx vitest run` 32 files / 335 tests pass; `npm run build` pass; marketplace validator 53 valid; validator self-test pass; host-name scan clean |
+| Browser checks (local production build, Chromium) | Hour-cycle migration: seeded installed 24h clock switched to `inherit`, name/other edits kept, marker saved, later explicit 12h kept. Settings: direct `settings:weather` while open showed Weather, then Library → Settings opened General; cancelled dirty-draft navigation then sidebar Settings opened General. Studio: dirty same-design draft survived Present → Edit in Studio; dirty different design showed confirm dialog above retained clock (z 500 vs 400), Cancel kept clock. |
+| Release workflow / assets | Pending verification after publish |
+
 ## Cycle 1.3.8 — Sourcery triage, Utilities redesign and release verification (2026-12-22 UTC)
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, PRs #7, #9, #13 and #14 review comments, release v1.3.8, GitHub Pages landing site, local production build (Chromium).

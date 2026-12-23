@@ -4,6 +4,21 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.3.9 — 2026-12-22
+
+### Fixed
+
+- **Older Sourcery review findings triaged (PRs #2, #4, #5, #6, #10 and #11).** 23 inline comments were judged against main: **16 valid and fixed, 7 skipped** (already fixed on main or no longer real). Full table in `engineering/quality-report.md` (Cycle 1.3.9).
+  - **Settings navigation (#2).** `goToSettings(section)` and direct `settings:<section>` events reach the requested section even when Settings is already open. The section is remembered only when navigation is accepted, so cancelling a dirty-draft prompt never leaves a stale section for the next visit. Bare `settings` opens General or consumes the pending handoff.
+  - **Hour cycle on existing installs (#4).** A one-time migration (`hour-cycle-inherit-installs`) switches clocks in installed marketplace designs from a fixed `12h`/`24h` to `inherit`, in the base elements and saved variants, without touching other edits. Explicit choices made after the migration stay untouched. The marketplace starter template now uses `inherit` in both sample clocks.
+  - **Persistence edge cases (#5).** `load_state` returns a snapshot when only `state_extra` rows exist. Saves carry an optimistic revision lock stored in a reserved key; a stale snapshot (including one from an older build with no revision field) cannot overwrite newer installs. Saves from the same window are serialized. On a cross-window conflict the newer state is three-way merged with local edits and saved again. Recovered backups force-save over a newer revision, and a rejected backup restore reports failure instead of success.
+  - **Edit in Studio and clock windows (#6).** A dirty same-design draft is kept; a different dirty draft asks before replacing. Clock-window requests are numbered, stored until the main window consumes them, and the live listener is registered before the startup take, with focus/visibility and periodic retries. Only the labelled clock window closes, and only after the request is accepted. The confirmation dialog sits above a retained clock, and cancelling leaves the clock open.
+  - **Palette tests (#10/#11).** The palette signature compares only colours visible in the selected background, enabled overlays and visible elements; it parses hex, rgb/rgba, hsl/hsla and eight-digit hex; fully transparent colours and dormant background fields are ignored. Visible empty image/video fallbacks count.
+
+### Notes
+
+- Shipped from merged PR #15. Sourcery reviewed that PR too: 12 inline comments, all valid and fixed in follow-up commits (startup listener order, cancellation safety, stale section handoff, modal above clock, variants migration, serialized saves, backup restore failure, transparent/empty backdrop palette cases). CodeRabbit posted 9 inline comments on the first commit; all were fixed (2 were already fixed before those comments posted), and CodeRabbit then skipped re-review of later commits because the repository has fewer than 10 stars. Suite: 32 files, 335 tests; Rust tests: 7.
+
 ## 1.3.8 — 2026-12-22
 
 ### Added

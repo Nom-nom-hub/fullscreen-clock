@@ -1,14 +1,15 @@
 # Current state
 
-Updated: 2026-12-22 (UTC), cycle 1.3.8 release
+Updated: 2026-12-23 (UTC), cycle 1.3.9 release
 
 ## Release and repository
 
-- Latest published version: **v1.3.8**. Release workflow run `51189638590` on `windows-latest` completed with success and published tag `v1.3.8` (commit `2038ac1`), marked latest, not draft, not pre-release. `Run Rust tests` (3 passed), `Run frontend tests` (vitest: 31 files, 313 tests passed, including `tests/marketplace.test.ts` 25, `tests/accent-color.test.ts` 9 and 4 guard tests), `Build app and installers` and `Publish release` all succeeded.
-- Release assets: `Fullscreen.Clock_1.3.8_x64-setup.exe` (2,757,220 bytes), its `.sig` (448 bytes), `Fullscreen.Clock_1.3.8_x64_en-US.msi` (3,596,288 bytes), its `.sig` (448 bytes), and `latest.json` (751 bytes).
-- Checked after publish: `releases/latest` → `v1.3.8` (not draft, not pre-release); `releases/latest/download/latest.json` → `"version": "1.3.8"`; installer URL answers HTTP 206 to a 1024-byte range request; MSI answers HTTP 200; release page HTTP 200.
-- Public site: https://nom-nom-hub.github.io/fullscreen-clock/ (`gh-pages` commit `cee980c`, “Landing site: New in 1.3.8”), live page shows "New in 1.3.8" (2) and "Version 1.3.8" (3).
-- Previous version: v1.3.7 (run `51179910167`, tag `47d4ab7`). Source commit for 1.3.8: `08ddb9f` (Sourcery fixes, Utilities redesign, version bump); temp push workflow removed `2038ac1` (the tag target).
+- Latest published version: **v1.3.9** — release pending; update after the Release workflow completes.
+- Release assets: pending.
+- Checked after publish: pending.
+- Public site: pending `gh-pages` update to “New in 1.3.9”; previous `cee980c` (“New in 1.3.8”).
+- Previous version: v1.3.8 (run `51189638590`, tag `v1.3.8` at `2038ac1`; 31 files / 313 tests; installer 2,757,220 bytes; MSI 3,596,288 bytes; landing `cee980c`).
+- Source for 1.3.9: merged PR #15 at `1e0375b5af7d1f1992735aecfc1e1e9ae9f0ee11`; release commit and tag pending.
 - Release 1.3.2 facts (for the record): run `51150078339`, tag `f6c014f`, release built from `d2e4b29`, assets installer 2,749,083 bytes / MSI 3,592,192 bytes, landing page `c2541a5`. Release workflow run `51150078339` on `windows-latest` completed with success at 19:35 UTC and published tag `v1.3.2`, marked latest, not draft, not pre-release.
 - Release assets: `Fullscreen.Clock_1.3.2_x64-setup.exe` (2,749,083 bytes), its `.sig`, `Fullscreen.Clock_1.3.2_x64_en-US.msi` (3,592,192 bytes), its `.sig`, and `latest.json`.
 - Checked after publish: `releases/latest` → `v1.3.2` (not draft, not pre-release); `releases/latest/download/latest.json` → HTTP 200, `"version": "1.3.2"`; installer URL from `latest.json` → HTTP 206 to a range request (1024 bytes); MSI URL → HTTP 200; release page → HTTP 200.
@@ -68,6 +69,18 @@ Updated: 2026-12-22 (UTC), cycle 1.3.8 release
 | `node marketplace/scripts/selftest.mjs` | pass |
 | Repo-wide search for internal host names | no matches |
 | README top badge | GitHub Pages website badge kept; tests badge 313 |
+
+## 1.3.9 changes
+
+- **Older bot review triage (PRs #2, #4, #5, #6, #10, #11)**: 23 Sourcery inline comments reviewed; 16 valid fixed, 7 skipped as already fixed/no longer real. Full table in `engineering/quality-report.md` (Cycle 1.3.9).
+  - PR #2: `goToSettings(section)` and `settings:<section>` reach the requested section in place and from another page; section remembered only when navigation is accepted.
+  - PR #4: one-time `hour-cycle-inherit-installs` migration switches installed marketplace clocks (base + saved variants) from fixed 12h/24h to `inherit`; other edits kept; starter template uses `inherit`.
+  - PR #5: `load_state` accepts extras-only saves; optimistic revision lock (`__state_revision`) rejects stale and revision-less snapshots; force save for recovery; same-window save serialization; cross-window three-way merge (`src/services/stateMerge.ts`); restore failure reports false.
+  - PR #6: `guardOpenDesign` keeps same-design dirty draft; pending open requests numbered (`PendingOpenDesign { designId, seq }`) with handshake listener-before-take and retries; only the labelled clock closes, only after accept; confirm modal above clock; cancel keeps clock.
+  - PR #10/#11: palette test scans only active/visible colours incl. empty image/video fallbacks, parses rgba/hsl/8-digit hex, rejects transparent and dormant colours.
+- **PR #15 review**: Sourcery 12 inline comments triaged, all valid and fixed in commits `3171ec46` and `d1e4528b`; CodeRabbit 9 inline comments all fixed (2 already fixed before posting); CodeRabbit skipped re-review of later commits (<10 stars). Added helpers `src/services/pendingOpen.ts`, `src/services/stateMerge.ts`; new tests `tests/state-merge.test.ts`, plus regression/storage/backup/editor/theme-palettes/Rust tests.
+- **Local checks**: `npx tsc --noEmit` pass; `npx vitest run` 32 files / 335 tests pass; `npm run build` pass; marketplace validator 53 valid; selftest pass; host-name scan clean. Rust tests (expected 7) only in Release CI (no local cargo).
+- **Browser checks** (local production build, Chromium): Settings direct `settings:weather` switched to Weather while mounted, then Library → Settings opened General; cancelled dirty-draft navigation then sidebar Settings opened General; seeded 24h installed design + variant migrated to `inherit` keeping name/first element/marker, later explicit 12h kept; dirty same-design draft preserved through Present → Edit in Studio; dirty different design showed confirm dialog above retained clock (`.modal-backdrop` z 500 vs `.clock-mode` 400, `topIsInDialog=true`), Cancel kept clock mounted.
 
 ## 1.3.8 changes
 

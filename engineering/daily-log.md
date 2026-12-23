@@ -1,5 +1,16 @@
 # Daily log
 
+## 2026-12-23 — cycle 1.3.9 (older bot review triage, PR #15 review fixes, release)
+
+All times UTC.
+
+- Triaged all Sourcery inline comments on older PRs #2 (2), #4 (2), #5 (2), #6 (6), #10 (8), #11 (3): 23 total. **16 valid and fixed, 7 skipped (already fixed on main or no longer real), 0 rejected.** CodeRabbit had no defects (PRs #2/#4/#5/#10 review failed because PRs were closed; PR #11 review limit). Full tables in `engineering/quality-report.md` (Cycle 1.3.9).
+- Fixes: Settings section handoff in place/cross-page; one-time `hour-cycle-inherit-installs` migration incl. variants + starter template `inherit`; DB extras-only load, revision lock (`__state_revision`), force save recovery, same-window serialization, cross-window three-way merge (`stateMerge.ts`), restore failure reporting; `guardOpenDesign` draft keep, numbered pending open request + listener-before-take handshake with retries, labelled-only clock close after accept, modal z-index above clock; palette test active-visible colours incl. transparent/rgba/8-digit/empty image-video fallback.
+- PR #15 (`fix/139-bot-triage`) opened and merged into `main` at `1e0375b5af7d1f1992735aecfc1e1e9ae9f0ee11` (commits `110fb68`, `3171ec46`, `d1e4528b`). Sourcery review on PR #15: 12 inline comments all fixed; CodeRabbit review: 9 inline comments all fixed (2 already fixed before posting), then skipped re-review of later commits because repo has <10 stars.
+- Local gates: `npx tsc --noEmit` pass; `npx vitest run` 32 files / 335 tests pass; `npm run build` pass; marketplace validator 53 valid; selftest pass; host-name scan clean. No local Rust toolchain; Rust tests (7 expected) run in Release CI.
+- Browser checks (local production build, Chromium): Settings `settings:weather` in-place switch, cross-page Weather, cancel prompt → General; hour-cycle migration seeded 24h base + variant → `inherit`, marker set, second load kept explicit 12h; dirty same-design draft preserved Present → Edit in Studio; dirty different design confirm modal above retained clock, Cancel kept clock.
+- Release 1.3.9: pending publish and URL verification after Release workflow.
+
 ## 2026-12-22 — cycle 1.3.8 (Sourcery review triage, Utilities redesign, release)
 
 All times UTC.
