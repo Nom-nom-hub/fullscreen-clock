@@ -54,54 +54,59 @@ jobs:
           set -o pipefail
           npm run tauri build 2>&1 | tee build.log
 
-      - name: Save build log on failure
-        if: failure()
-        shell: bash
-        run: |
-          tail -c 7000 build.log > build-error.txt || true
-          tail -c 7000 publish.log > publish-error.txt || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B ci-log
-          git add -f build-error.txt publish-error.txt
-          git commit -m "CI build error" || true
-          git push --force origin ci-log
-
       - name: Publish release
         if: success()
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -x
-          exec > >(tee publish.log) 2>&1
+          set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
           TAG="v$V"
           NSIS="src-tauri/target/release/bundle/nsis/Fullscreen Clock_${V}_x64-setup.exe"
           MSI="src-tauri/target/release/bundle/msi/Fullscreen Clock_${V}_x64_en-US.msi"
           SIG="${NSIS}.sig"
-          ls -la "$NSIS" "$MSI" "$SIG"
-          # gh release upload replaces spaces in asset names with dots, so the URL uses the dotted name.
-          ASSET="Fullscreen.Clock_${V}_x64-setup.exe"
-          node -e "
-            const fs = require('fs');
-            const v = process.argv[1];
-            const sig = fs.readFileSync(process.argv[2], 'utf8').trim();
-            const url = process.argv[3] + '/Fullscreen.Clock_' + v + '_x64-setup.exe';
-            const manifest = { version: v, notes: 'Fullscreen Clock ' + v, pub_date: new Date().toISOString(), platforms: { 'windows-x86_64': { signature: sig, url: url } } };
-            fs.writeFileSync('latest.json', JSON.stringify(manifest, null, 2));
-          " "$V" "$SIG" "https://github.com/Nom-nom-hub/fullscreen-clock/releases/download/$TAG"
-          cat latest.json
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-              gh release create "$TAG" --verify-tag --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates. Upgrading from an older version (1.5.0 or 1.6.0): your library, collections, saved clock windows, per-display assignments and day/night settings are kept. The installer is not code-signed, so Windows SmartScreen may show a prompt; choose More info > Run anyway."
-            else
-              gh release create "$TAG" --target "${GITHUB_SHA}" --title "Fullscreen Clock v$V" --notes "Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates. Upgrading from an older version (1.5.0 or 1.6.0): your library, collections, saved clock windows, per-display assignments and day/night settings are kept. The installer is not code-signed, so Windows SmartScreen may show a prompt; choose More info > Run anyway."
+          {
+            set -x
+            ls -la "$NSIS" "$MSI" "$SIG"
+            # gh release upload replaces spaces in asset names with dots, so the URL uses the dotted name.
+            ASSET="Fullscreen.Clock_${V}_x64-setup.exe"
+            node -e "
+              const fs = require('fs');
+              const v = process.argv[1];
+              const sig = fs.readFileSync(process.argv[2], 'utf8').trim();
+              const url = process.argv[3] + '/Fullscreen.Clock_' + v + '_x64-setup.exe';
+              const manifest = { version: v, notes: 'Fullscreen Clock ' + v, pub_date: new Date().toISOString(), platforms: { 'windows-x86_64': { signature: sig, url: url } } };
+              fs.writeFileSync('latest.json', JSON.stringify(manifest, null, 2));
+            " "$V" "$SIG" "https://github.com/Nom-nom-hub/fullscreen-clock/releases/download/$TAG"
+            cat latest.json
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              NOTES="Download the NSIS setup file below. Installed Windows apps update themselves from Settings > About > Check for updates. Upgrading from an older version (1.5.0 to 1.8.0): your library, collections, playlists, saved clock windows, per-display assignments, day/night settings and saved designs are kept. Your designs migrate to schema version 2 with no data loss. The installer is not code-signed, so Windows SmartScreen may show a prompt; choose More info > Run anyway."
+              if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+                gh release create "$TAG" --verify-tag --title "Fullscreen Clock v$V" --notes "$NOTES"
+              else
+                gh release create "$TAG" --target "${GITHUB_SHA}" --title "Fullscreen Clock v$V" --notes "$NOTES"
+              fi
             fi
-          fi
-          for f in "$NSIS" "$MSI" src-tauri/target/release/bundle/nsis/*.sig src-tauri/target/release/bundle/msi/*.sig; do
-            if [ -f "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi
+            for f in "$NSIS" "$MSI" src-tauri/target/release/bundle/nsis/*.sig src-tauri/target/release/bundle/msi/*.sig; do
+              if [ -f "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi
+            done
+            gh release upload "$TAG" latest.json --clobber
+            gh release edit "$TAG" --latest --draft=false
+            echo "Published $TAG with asset $ASSET"
+          } 2>&1 | tee publish.log
+
+      - name: Save logs on failure
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B ci-log
+          for f in build.log publish.log; do
+            if [ -f "$f" ]; then tail -c 7000 "$f" > "${f%.log}-error.txt"; fi
           done
-          gh release upload "$TAG" latest.json --clobber
-          gh release edit "$TAG" --latest --draft=false
-          echo "Published $TAG with asset $ASSET"
+          git add -f build-error.txt publish-error.txt 2>/dev/null || true
+          git commit -m "CI build error" || true
+          git push --force origin ci-log || true
