@@ -65,6 +65,10 @@ const ICONS: Record<string, string> = {
   palette: 'M12 3a9 9 0 100 18c1.5 0 2-1 2-2s-.6-1.6-.2-2.4c.4-.8 1.2-.6 2.2-.6H18a3 3 0 003-3.2A9 9 0 0012 3zM7.5 11.5a1 1 0 100 .01M10.5 7.5a1 1 0 100 .01M15 7.5a1 1 0 100 .01M17 12.5a1 1 0 100 .01',
   warning: 'M12 3l10 18H2zM12 10v5M12 18v.5',
   circle: 'M12 4a8 8 0 100 16 8 8 0 000-16z',
+  share: 'M8 12a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM21 6a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM21 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM8.2 10.9l7.6-3.7M8.2 13.1l7.6 3.7',
+  clipboard: 'M9 5h6v2H9zM9 6H6v14h12V6h-3M9 11h6M9 15h4',
+  package: 'M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8M7.5 5.5l9 5',
+  drop: 'M12 3v12M7 10l5 5 5-5M4 20h16',
 };
 
 export function Icon({ name, size = 16, filled = false, className }: { name: string; size?: number; filled?: boolean; className?: string }) {

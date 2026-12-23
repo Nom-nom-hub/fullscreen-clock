@@ -69,6 +69,8 @@ export interface DesignCardProps {
   onPresent: (design: Design) => void;
   onOpenDisplay: (design: Design) => void;
   onExportOne: (design: Design) => void;
+  onShareDesign: (design: Design) => void;
+  onPrepareMarketplace: (design: Design) => void;
   onRename: (design: Design) => void;
   onDelete: (design: Design) => void;
   onAddToCollection: (design: Design) => void;
@@ -99,6 +101,8 @@ export function DesignCard({
   onPresent,
   onOpenDisplay,
   onExportOne,
+  onShareDesign,
+  onPrepareMarketplace,
   onRename,
   onDelete,
   onAddToCollection,
@@ -171,6 +175,8 @@ export function DesignCard({
             ) : null}
             <IconButton label={isBuiltin ? 'Duplicate preset' : 'Duplicate design'} icon="copy" size="sm" onClick={(e) => { e.stopPropagation(); const c = appStore.duplicateDesign(d.id); if (c) toast({ title: 'Duplicated', body: c.name, tone: 'success' }); }} />
             <IconButton label="Export JSON" icon="download" size="sm" onClick={(e) => { e.stopPropagation(); void onExportOne(d); }} />
+            <IconButton label="Share as .fsc" icon="share" size="sm" onClick={(e) => { e.stopPropagation(); onShareDesign(d); }} />
+            <IconButton label="Prepare for marketplace" icon="package" size="sm" onClick={(e) => { e.stopPropagation(); onPrepareMarketplace(d); }} />
             {!isBuiltin ? <IconButton label="Rename" icon="edit" size="sm" onClick={(e) => { e.stopPropagation(); onRename(d); }} /> : null}
             {!isBuiltin ? <IconButton label="Delete" icon="trash" size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); onDelete(d); }} /> : null}
             <IconButton label="Add to collection" icon="front" size="sm" onClick={(e) => { e.stopPropagation(); onAddToCollection(d); }} />

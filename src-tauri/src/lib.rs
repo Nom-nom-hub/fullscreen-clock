@@ -67,6 +67,14 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must run first: a second launch (for example from a .fsc file in Explorer)
+        // hands its argv to this running instance, then exits.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if let Some(path) = commands::fsc::find_fsc_arg(&argv) {
+                commands::fsc::queue_fsc_open(app, path);
+            }
+            commands::windows::show_main_window(app);
+        }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -125,6 +133,10 @@ pub fn run() {
             // files + info
             commands::filesystem::write_export,
             commands::filesystem::save_asset,
+            commands::fsc::read_fsc_file,
+            commands::fsc::write_marketplace_package,
+            commands::fsc::take_pending_fsc_file,
+            commands::fsc::clear_pending_fsc_file,
             commands::info::get_info,
         ])
         .setup(|app| {
@@ -134,6 +146,12 @@ pub fn run() {
             let db_path = data_dir.join("fullscreen-clock.db");
             let conn = db::open(&db_path).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
             app.manage(AppState::new(conn, db_path));
+
+            // A `.fsc` file passed at launch (Windows file association) opens on an install confirm.
+            let launch_args: Vec<String> = std::env::args().collect();
+            if let Some(path) = commands::fsc::find_fsc_arg(&launch_args) {
+                commands::fsc::queue_fsc_open(app.handle(), path);
+            }
 
             build_tray(app.handle())?;
 

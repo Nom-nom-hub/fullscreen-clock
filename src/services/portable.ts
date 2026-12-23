@@ -1,4 +1,4 @@
-import type { Collection, Design } from '../schema/types';
+import type { Collection, Design, DesignPlaylist } from '../schema/types';
 import {
   exportBundle,
   exportDesign,
@@ -10,6 +10,14 @@ import {
   type PortableAsset,
   type PortableCollection,
 } from '../schema/io';
+import {
+  exportShareCollection,
+  exportShareDesign,
+  exportSharePlaylist,
+  shareFileName,
+  type ShareKind,
+  type SharedPlaylist,
+} from '../schema/share';
 import {
   base64DecodedLength,
   findPortableAssetRefs,
@@ -110,6 +118,44 @@ export async function exportPortableBundle(designs: Design[], extra: { alarms?: 
   return buildText(designs, 'bundle', extra);
 }
 
+export interface ShareExportResult extends PortableExportResult {
+  /** Suggested file name ending in .fsc. */
+  name: string;
+}
+
+async function finishShare(designs: Design[], name: string, build: (assets: PortableAsset[]) => string): Promise<ShareExportResult> {
+  if (designs.length > MAX_LIBRARY_DESIGNS) {
+    throw new Error(`A share file can hold at most ${MAX_LIBRARY_DESIGNS} designs.`);
+  }
+  const { assets, warnings } = await collectAssets(designs);
+  const text = build(assets);
+  if (portableTextByteLength(text) > MAX_PORTABLE_FILE_BYTES) {
+    throw new Error('This share would be larger than 72 MB. Remove some videos or share fewer designs at once.');
+  }
+  return { text, warnings, assetCount: assets.length, name: shareFileName(name) };
+}
+
+/** One design as one `.fsc` share file with checksum, app version and schema version. */
+export async function exportPortableShareDesign(design: Design, collections: Collection[] = appStore.state.collections): Promise<ShareExportResult> {
+  return finishShare([design], design.name, (assets) => exportShareDesign(design, assets, collectionsForExport(collections, [design])));
+}
+
+/** One collection (its designs in chosen order) as one `.fsc` share file. */
+export async function exportPortableShareCollection(collection: Collection, designs: Design[] = appStore.state.designs): Promise<ShareExportResult> {
+  const byId = new Map(designs.map((d) => [d.id, d]));
+  const chosen = collection.designIds.map((id) => byId.get(id)).filter((d): d is Design => !!d);
+  if (chosen.length === 0) throw new Error('This collection has no designs to share yet. Add a design, then try again.');
+  return finishShare(chosen, collection.name, (assets) => exportShareCollection(collection.name, chosen, assets, collection.designIds));
+}
+
+/** One monitor playlist with its designs in order as one `.fsc` share file. */
+export async function exportPortableSharePlaylist(playlist: DesignPlaylist, designs: Design[] = appStore.state.designs): Promise<ShareExportResult> {
+  const byId = new Map(designs.map((d) => [d.id, d]));
+  const chosen = playlist.designIds.map((id) => byId.get(id)).filter((d): d is Design => !!d);
+  if (chosen.length === 0) throw new Error('This playlist has no designs to share yet. Add a design, then try again.');
+  return finishShare(chosen, playlist.name, (assets) => exportSharePlaylist(playlist, chosen, assets));
+}
+
 export type ImportConflictChoice = 'replace' | 'keep' | 'skip';
 
 export interface ImportPlanItem {
@@ -132,6 +178,13 @@ export interface PortableImportPlan {
   collectionCount: number;
   alarmCount: number;
   warnings: string[];
+  /** Present for a checksummed `.fsc` share file. */
+  shareKind?: ShareKind;
+  shareName?: string;
+  appVersion?: string;
+  schemaVersion?: number;
+  previewDesigns?: Design[];
+  playlist?: SharedPlaylist;
 }
 
 export interface ImportChoiceCounts {
@@ -153,6 +206,8 @@ export interface PortableImportOutcome {
   warnings: string[];
   importedCount: number;
   collections: number;
+  shareKind?: ShareKind;
+  playlistName?: string | null;
   /** True when a backup bundle restored its saved settings. */
   settingsRestored?: boolean;
 }
@@ -205,8 +260,8 @@ function planItemsForDesigns(designs: Design[], library: Design[]): ImportPlanIt
  * Validate a file and compare its design names with the library without changing anything.
  * The import dialog uses this to show conflicts and counts before the user chooses.
  */
-export function planPortableImport(text: string, store: AppStore = appStore): PortableImportPlan {
-  const res = importDesignText(text);
+export function planPortableImport(text: string, store: AppStore = appStore, opts: { requireShare?: boolean } = {}): PortableImportPlan {
+  const res = importDesignText(text, opts);
   if (!res.ok) throw new Error(res.error);
   const items = planItemsForDesigns(res.designs, store.state.designs);
   return {
@@ -217,6 +272,14 @@ export function planPortableImport(text: string, store: AppStore = appStore): Po
     collectionCount: res.collections.length,
     alarmCount: res.kind === 'bundle' && res.bundle && Array.isArray(res.bundle.alarms) ? res.bundle.alarms.length : 0,
     warnings: res.warnings,
+    ...(res.share ? {
+      shareKind: res.share.kind,
+      shareName: res.share.name,
+      appVersion: res.share.appVersion,
+      schemaVersion: res.share.schemaVersion,
+      previewDesigns: res.designs,
+      ...(res.playlist ? { playlist: res.playlist } : {}),
+    } : {}),
   };
 }
 
@@ -250,9 +313,9 @@ export function importPlanCounts(plan: PortableImportPlan, choices: Record<numbe
 export async function importPortableText(
   text: string,
   store: AppStore = appStore,
-  options: { choices?: Record<number, ImportConflictChoice> } = {},
+  options: { choices?: Record<number, ImportConflictChoice>; requireShare?: boolean } = {},
 ): Promise<PortableImportOutcome> {
-  const res = importDesignText(text);
+  const res = importDesignText(text, { requireShare: options.requireShare });
   if (!res.ok) throw new Error(res.error);
   const choices = options.choices ?? {};
   const items = planItemsForDesigns(res.designs, store.state.designs);
@@ -290,6 +353,8 @@ export async function importPortableText(
       importedCount: 0,
       collections: 0,
       settingsRestored: false,
+      ...(res.share ? { shareKind: res.share.kind } : {}),
+      playlistName: null,
     };
   }
   const needed = new Set<string>();
@@ -329,6 +394,7 @@ export async function importPortableText(
   let extras = 0;
   let importCollections = 0;
   let settingsRestored = false;
+  let playlistName: string | null = null;
   let afterImport: typeof before | null = null;
   try {
     // Refuse to overwrite a design that changed after the dialog was planned (assets may have taken time to store).
@@ -359,6 +425,27 @@ export async function importPortableText(
       if (!existing) extras++;
       importCollections++;
       for (const id of mappedMembers) store.addToCollection(col.id, id);
+    }
+
+    if (res.playlist) {
+      const p = res.playlist;
+      const mappedIds = (p.designIds ?? []).map((oldId) => idMap.get(oldId)).filter((id): id is string => !!id);
+      if (mappedIds.length > 0) {
+        const created = store.createPlaylist(p.name);
+        // If a playlist with this name already exists, keep this one as a separate copy.
+        if (store.state.playlists.some((x) => x.id !== created.id && x.name.toLowerCase() === created.name.toLowerCase())) {
+          store.renamePlaylist(created.id, created.name);
+        }
+        store.updatePlaylist(created.id, { shape: p.shape, rotateMinutes: p.rotateMinutes as DesignPlaylist['rotateMinutes'] });
+        for (const did of mappedIds) store.addDesignToPlaylist(created.id, did);
+        for (const w of p.dayWindows) {
+          const mapped = idMap.get(w.designId);
+          if (mapped) store.setPlaylistDayWindow(created.id, mapped, w.start, w.end);
+        }
+        const savedPlaylist = store.state.playlists.find((x) => x.id === created.id);
+        playlistName = savedPlaylist?.name ?? p.name;
+        extras++;
+      }
     }
 
     if (res.kind === 'bundle') {
@@ -403,5 +490,7 @@ export async function importPortableText(
     importedCount: added.length + replaced.length,
     collections: importCollections,
     settingsRestored,
+    ...(res.share ? { shareKind: res.share.kind } : {}),
+    playlistName,
   };
 }

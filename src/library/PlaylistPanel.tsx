@@ -4,6 +4,9 @@ import { StageSurface } from '../clock/Stage';
 import type { DesignPlaylist, PlaylistRotationMinutes } from '../schema/types';
 import { appStore, useApp } from '../store/appStore';
 import { ROTATE_MINUTES, selectPlaylistDesign, windowMatchesMinute } from '../services/playlist';
+import { exportPortableSharePlaylist } from '../services/portable';
+import { saveShareFile } from '../services/shareActions';
+import { toast } from '../services/notify';
 
 function formatIn(delayMs: number): string {
   const mins = Math.max(1, Math.ceil(delayMs / 60_000));
@@ -25,6 +28,7 @@ export function PlaylistPanel() {
   const [nameDraft, setNameDraft] = useState('');
   const [addId, setAddId] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  const [sharing, setSharing] = useState(false);
 
   const selected = app.playlists.find((p) => p.id === selectedId) ?? null;
 
@@ -73,6 +77,27 @@ export function PlaylistPanel() {
   const addDesign = () => {
     if (!selected || !addId) return;
     if (appStore.addDesignToPlaylist(selected.id, addId)) setAddId('');
+  };
+
+  const sharePlaylist = async (p: DesignPlaylist) => {
+    if (p.designIds.length === 0) {
+      toast({ title: 'Add a design before sharing', body: 'A playlist share needs at least one design.', tone: 'warn' });
+      return;
+    }
+    setSharing(true);
+    try {
+      const res = await exportPortableSharePlaylist(p, appStore.state.designs);
+      const saved = await saveShareFile(res.name, res.text);
+      toast({
+        title: `Shared ${res.name}`,
+        body: `${p.designIds.length} ${p.designIds.length === 1 ? 'design' : 'designs'} in playlist order${res.assetCount ? ` · ${res.assetCount} video file${res.assetCount === 1 ? '' : 's'}` : ''} · ${saved.path ?? `Downloads/${res.name}`}`,
+        tone: 'success',
+      });
+    } catch (e) {
+      toast({ title: 'Share failed', body: (e as Error).message || 'The playlist share could not be made.', tone: 'error' });
+    } finally {
+      setSharing(false);
+    }
   };
 
   return (
@@ -137,6 +162,7 @@ export function PlaylistPanel() {
                   />
                 ) : null}
               </div>
+              <Button size="sm" variant="ghost" icon="share" disabled={sharing} onClick={() => void sharePlaylist(selected)} title={selected.designIds.length === 0 ? 'Add a design before sharing this playlist' : 'Share this playlist as one .fsc file with its designs in order'} aria-label={`Share playlist ${selected.name}`}>{sharing ? 'Packing…' : 'Share'}</Button>
               <Button size="sm" variant="ghost" icon="trash" onClick={() => deletePlaylist(selected)} aria-label={`Delete playlist ${selected.name}`}>Delete</Button>
             </div>
           </div>

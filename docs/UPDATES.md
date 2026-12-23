@@ -2,7 +2,18 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
-## What is new in 1.10.0
+## What is new in 1.11.0
+
+- **One-file `.fsc` share.** Share one design, a collection or a whole monitor playlist as one `.fsc` file with a clear name, app version, schema version and checksum. The playlist panel has its own **Share** button.
+- **Drag, drop and confirm.** Drop a `.fsc` file on the Library to see a preview card with checksum status and name-clash choices before installing. Broken, foreign and newer-schema files get plain errors; nothing is executed.
+- **Clipboard sharing.** **Share → Copy as text** copies a design for a chat or email; **Paste** reads it back and opens the same preview and confirm flow.
+- **Prepare for marketplace.** Validate a design with the same rules as the marketplace workflow and write a submission folder with `designs/<id>.json`, a generated `preview.png` and `catalog-entry.json`.
+- **Windows `.fsc` file association.** Opening a `.fsc` file from Windows (at launch or in a running app) lands on the install confirm. A real Windows PC is still needed to prove Explorer registration and second-instance forwarding.
+- **First-run polish.** A fresh Library shows a welcome card with one next step, and empty states have real actions instead of a dead end.
+
+See [SHARING.md](SHARING.md) for the full guide.
+
+## What was new in 1.10.0
 
 - **Settings → Always-on care.** Pixel shift, night dimming and screen off hours, each with a real switch and values per display.
 - **Pixel shift is on by default** for fullscreen clock windows: a small stepped move once a minute, with an independent phase per display and a 2–20 px amount setting.
@@ -57,16 +68,17 @@ Updates apply only to the Windows app. The browser build has no installer and al
 
 ## Upgrading from an older version
 
-Version 1.10.0 keeps your data when you install it over 1.5.0 through 1.9.0. The library, collections and their order, playlists, saved clock windows, per-display assignments, day/night schedules and all new care settings stay as they were. Pixel shift starts on with its default 6 px; night dimming and screen off hours start off until you enable them. Version 1 designs migrate to schema version 2 when loaded.
+Version 1.11.0 keeps your data when you install it over 1.5.0 through 1.10.0. The library, collections and their order, playlists, saved clock windows, per-display assignments, day/night schedules and all care settings stay as they were. Existing JSON exports and backup bundles still import. Version 1 designs migrate to schema version 2 when loaded.
 
 To check an upgrade:
 
-1. Install 1.10.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
+1. Install 1.11.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
 2. Open **Library**. Confirm your custom and imported designs are there, and that each collection and playlist still has the same designs in the same order.
-3. Open one of your designs in **Studio**. Confirm it looks and moves as before, and that **Layout → Responsive layout** offers Wide, Square-ish and Portrait tabs. Old designs start with automatic fallback scaling on shapes that have no rule.
-4. Open **Settings > Display**. Confirm **Saved clock windows**, the display assignments and the day/night schedules are intact. On an upgrade from 1.5.0, confirm the day/night fields start empty and the other settings are still set.
-5. Open **Settings > Always-on care**. Confirm pixel shift is on at 6 px, and night dimming and screen off hours start off with empty schedules. Turn one on and confirm its values stay after closing and reopening Settings.
-6. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design, or the assigned playlist if you made one.
+3. Open **Share**. Export one design, a collection and a playlist as `.fsc` files, then drop one back onto the Library and confirm the preview and install.
+4. Copy a design as text with **Share → Copy as text**, then open **Paste** and read it back.
+5. On a design card, open **Prepare for marketplace** and confirm validation passes after you fill the author, then use **Write submission folder** in the Windows app.
+6. Double-click a `.fsc` file in Explorer with the app closed and with it already running; both should land on the install confirm. This step needs a real Windows PC.
+7. Open **Settings > Always-on care** and confirm pixel shift, night dimming and screen off hours still have their saved values.
 
 ## Publish a new version
 

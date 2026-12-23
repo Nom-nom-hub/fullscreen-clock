@@ -17,7 +17,7 @@ import { timeService } from '../clock/time';
 import { careDisplayKey } from '../services/alwaysOnCare';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
-import { applyClockWindowUpdates, clearPendingOpenDesign, closeClockWindow, getClockWindowUpdate, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
+import { applyClockWindowUpdates, clearPendingFscFile, clearPendingOpenDesign, closeClockWindow, getClockWindowUpdate, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingFscFile, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
 import { assignedMonitorFor, reconcileAssignments, monitorKey, migrateSavedWindowKeys, savedWindowRestoreTarget } from '../services/monitors';
 import { playlistForMonitor } from '../services/playlist';
 import { effectiveDesignForMonitor, planClockWindowScheduleUpdates, scheduleForMonitor } from '../services/dayNight';
@@ -34,6 +34,7 @@ import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
 import { createAppSettingsNavigationListener, rememberSettingsSection } from '../services/navigate';
 import { guardOpenDesign } from '../services/openDesign';
 import { PendingOpenQueue, startPendingOpenHandshake, takeReadyOpenDesign } from '../services/pendingOpen';
+import { PendingFscQueue, startPendingFscHandshake, type PendingFscOpen } from '../services/shareOpen';
 
 type Env = 'library' | 'studio' | 'utilities' | 'marketplace' | 'settings';
 
@@ -107,6 +108,10 @@ export function App() {
   const pendingQueueRef = useRef<PendingOpenQueue>(new PendingOpenQueue());
   const openRefArmed = useRef(false);
   const tryOpenPendingRef = useRef<() => void>(() => undefined);
+  const fscQueueRef = useRef<PendingFscQueue>(new PendingFscQueue());
+  const tryFscPendingRef = useRef<() => void>(() => undefined);
+  const requestEnvRef = useRef<(next: Env, onAccepted?: () => void) => void>(() => undefined);
+  const [incomingFsc, setIncomingFsc] = useState<(PendingFscOpen & { key: number }) | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('fsc.sidebar.collapsed');
@@ -769,6 +774,49 @@ export function App() {
     if (app.ready) tryOpenPendingRef.current();
   }, [app.ready, app.designs]);
 
+  // Windows file association handshake for .fsc files: live event first, then the startup slot.
+  useEffect(() => {
+    if (!isDesktop() || isClockWindowUrl) return;
+    let cancelled = false;
+    let stop = () => undefined as void;
+    void startPendingFscHandshake({
+      queue: fscQueueRef.current,
+      listen: (handler) => onDesktopEvent<unknown>('open-fsc', (payload) => {
+        if (!cancelled) handler(payload);
+      }),
+      take: () => takePendingFscFile(),
+      clear: (seq) => clearPendingFscFile(seq),
+      onQueueChanged: () => tryFscPendingRef.current(),
+      setInterval: (fn, ms) => {
+        const id = window.setInterval(fn, ms);
+        return () => window.clearInterval(id);
+      },
+      addWakeListener: (fn) => {
+        window.addEventListener('focus', fn);
+        document.addEventListener('visibilitychange', fn);
+        return () => {
+          window.removeEventListener('focus', fn);
+          document.removeEventListener('visibilitychange', fn);
+        };
+      },
+      isCancelled: () => cancelled,
+    })
+      .then((handshake) => {
+        if (cancelled) handshake.stop();
+        else stop = handshake.stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, []);
+
+  // A .fsc path waits until the library store is ready, then lands on the install confirm.
+  useEffect(() => {
+    if (app.ready) tryFscPendingRef.current();
+  }, [app.ready]);
+
   /* ---------------- Navigation ---------------- */
   const dirtyDraft = () => {
     const st = editorStore.state;
@@ -792,6 +840,15 @@ export function App() {
     };
     if (dirtyDraft()) setPending({ label: 'Switch view', run });
     else run();
+  };
+  requestEnvRef.current = requestEnv;
+  tryFscPendingRef.current = () => {
+    if (!app.ready) return;
+    if (!fscQueueRef.current.peek()) return;
+    requestEnvRef.current('library', () => {
+      const request = fscQueueRef.current.take();
+      if (request) setIncomingFsc({ ...request, key: Date.now() + Math.random() });
+    });
   };
 
   /* ---------------- Cross-page navigation requests ---------------- */
@@ -1133,6 +1190,11 @@ export function App() {
         {env === 'library' && !clock ? (
           <Library
             monitors={monitors}
+            incomingFsc={incomingFsc}
+            onIncomingFscConsumed={(seq) => {
+              if (typeof seq === 'number') void clearPendingFscFile(seq);
+              setIncomingFsc((cur) => (cur && cur.seq === (seq ?? 0) ? null : cur));
+            }}
             onOpenStudio={(id) => openDesignGuarded(id)}
             onPresent={(design, monitorId) => openClockInternal(design, monitorId)}
           />

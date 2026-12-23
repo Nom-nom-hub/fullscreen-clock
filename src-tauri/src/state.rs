@@ -13,6 +13,14 @@ pub struct PendingOpenDesign {
     pub seq: u64,
 }
 
+/// One `.fsc` file path passed by Windows at launch or from a second app instance.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingFscOpen {
+    pub path: String,
+    pub seq: u64,
+}
+
 /// Shared backend state. The SQLite connection is guarded by a mutex so every
 /// command runs inside one consistent, serialized access path.
 pub struct AppState {
@@ -26,6 +34,10 @@ pub struct AppState {
     pub pending_open_design: Mutex<Option<PendingOpenDesign>>,
     /// Monotonic counter so out-of-order events cannot replace a newer request.
     pub open_request_seq: AtomicU64,
+    /// A `.fsc` path from Windows file association, stored until the main window consumes it.
+    pub pending_fsc_file: Mutex<Option<PendingFscOpen>>,
+    /// Monotonic counter for `.fsc` open requests.
+    pub fsc_request_seq: AtomicU64,
 }
 
 impl AppState {
@@ -37,6 +49,8 @@ impl AppState {
             quitting: AtomicBool::new(false),
             pending_open_design: Mutex::new(None),
             open_request_seq: AtomicU64::new(0),
+            pending_fsc_file: Mutex::new(None),
+            fsc_request_seq: AtomicU64::new(0),
         }
     }
 }

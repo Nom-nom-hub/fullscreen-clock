@@ -7,7 +7,10 @@ import { effectiveDesignForMonitor } from '../services/dayNight';
 import { appStore, useApp } from '../store/appStore';
 import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
-import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
+import { isDesktop, listMonitors, openClockWindow, readFscFile, writeExport, type MonitorInfo } from '../services/desktop';
+import { fscFileError } from '../services/shareOpen';
+import { isFscFileName } from '../services/shareActions';
+import { MarketplacePrepareDialog, PasteShareDialog, ShareErrorDialog, ShareInstallDialog, ShareLibraryDialog } from './ShareDialogs';
 import { assignmentForMonitor, monitorKey, showPerMonitorUI, upsertSavedWindow } from '../services/monitors';
 import { playlistForMonitor } from '../services/playlist';
 import {
@@ -40,9 +43,12 @@ interface Props {
   onPresent: (design: Design, monitorId: number | null) => void;
   /** Live display list from the app shell; falls back to one fetch when mounted alone. */
   monitors?: MonitorInfo[];
+  /** A `.fsc` path passed by Windows at launch or from a second app instance. */
+  incomingFsc?: { path: string; seq: number; key: number } | null;
+  onIncomingFscConsumed?: (seq?: number) => void;
 }
 
-export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Props) {
+export function Library({ onOpenStudio, onPresent, monitors: monitorsProp, incomingFsc, onIncomingFscConsumed }: Props) {
   const app = useApp();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'favorites' | string>('all');
@@ -91,6 +97,21 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   const [liveMessage, setLiveMessage] = useState('');
   const [bulkAction, setBulkAction] = useState<'add' | 'move' | null>(null);
   const [bulkNewCollection, setBulkNewCollection] = useState('');
+  // 1.11.0 sharing: .fsc share dialog, clipboard paste, incoming Windows paths, marketplace package.
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareTab, setShareTab] = useState<'design' | 'collection' | 'playlist'>('design');
+  const [shareDesignId, setShareDesignId] = useState<string | null>(null);
+  const [shareCollectionId, setShareCollectionId] = useState<string | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [sharePlan, setSharePlan] = useState<PortableImportPlan | null>(null);
+  const [shareChoices, setShareChoices] = useState<Record<number, ImportConflictChoice>>({});
+  const [shareSource, setShareSource] = useState('');
+  const [shareError, setShareError] = useState<{ title: string; message: string; hint?: string } | null>(null);
+  const [marketplaceTarget, setMarketplaceTarget] = useState<Design | null>(null);
+  const [fileDragOver, setFileDragOver] = useState(false);
+  const [firstRunDismissed, setFirstRunDismissed] = useState<boolean>(() => {
+    try { return localStorage.getItem('fsc.library.firstRunDismissed') === '1'; } catch { return false; }
+  });
 
   useEffect(() => {
     if (monitorsProp) return;
@@ -177,20 +198,20 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   };
 
   const dropOnCollection = (e: ReactDragEvent, targetCollectionId: string) => {
+    const item = readDrag(e);
+    if (!item) return;
     e.preventDefault();
     e.stopPropagation();
-    const item = readDrag(e);
     endDrag();
-    if (!item) return;
     applyFeedback(dropOnCollectionTarget(item, app.collections, app.designs, targetCollectionId));
   };
 
   const dropDesignOnCard = (e: ReactDragEvent, targetCollectionId: string, targetDesignId: string) => {
+    const item = readDrag(e);
+    if (!item) return;
     e.preventDefault();
     e.stopPropagation();
-    const item = readDrag(e);
     endDrag();
-    if (!item) return;
     applyFeedback(dropDesignOnCardTarget(item, app.collections, app.designs, targetCollectionId, targetDesignId));
   };
 
@@ -358,16 +379,117 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     try {
       if (file.size > MAX_PORTABLE_FILE_BYTES) throw new Error('File is too large (max 72 MB).');
       const text = await file.text();
-      const plan = planPortableImport(text, appStore);
-      setPendingImportText(text);
-      setImportChoices(initialImportChoices(plan));
-      setImportPlan(plan);
+      const fsc = isFscFileName(file.name);
+      if (file.size === 0 && fsc) throw new Error('This .fsc file is empty. Ask for a fresh copy.');
+      const plan = planPortableImport(text, appStore, { requireShare: fsc });
+      if (plan.shareKind) {
+        setPendingImportText(text);
+        setShareChoices(initialImportChoices(plan));
+        setSharePlan(plan);
+        setShareSource(file.name);
+      } else {
+        setPendingImportText(text);
+        setImportChoices(initialImportChoices(plan));
+        setImportPlan(plan);
+      }
     } catch (e) {
-      toast({ title: 'Import failed', body: (e as Error).message, tone: 'error' });
+      if (isFscFileName(file.name)) setShareError({ title: 'This share cannot be installed', message: (e as Error).message });
+      else toast({ title: 'Import failed', body: (e as Error).message, tone: 'error' });
     } finally {
       setImportBusy(false);
     }
   };
+
+  /** One path for dropped, picked and Windows-associated `.fsc` files: preview plan or plain error. */
+  const previewShareText = (text: string, label: string) => {
+    const plan = planPortableImport(text, appStore, { requireShare: true });
+    setPendingImportText(text);
+    setShareChoices(initialImportChoices(plan));
+    setSharePlan(plan);
+    setShareSource(label);
+    setPasteOpen(false);
+    setShareOpen(false);
+  };
+
+  const droppedFile = async (file: File) => {
+    const name = file.name || 'share.fsc';
+    const fileError = fscFileError(name, file.size, MAX_PORTABLE_FILE_BYTES);
+    if (fileError) {
+      setShareError({
+        title: isFscFileName(name) ? 'This share cannot be installed' : 'Drop a .fsc share file',
+        message: fileError,
+        hint: isFscFileName(name) ? undefined : 'Open a .fsc file from the Library → Share button, then drop it here. Other files (JSON, images, folders) are not installed by dropping.',
+      });
+      return;
+    }
+    setImportBusy(true);
+    try {
+      const text = await file.text();
+      previewShareText(text, name);
+    } catch (e) {
+      setShareError({ title: 'This share cannot be installed', message: (e as Error).message || 'The file could not be read.' });
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const hasDraggedFiles = (e: ReactDragEvent) => {
+    try {
+      return Array.from(e.dataTransfer?.types ?? []).includes('Files') || (e.dataTransfer?.files?.length ?? 0) > 0;
+    } catch {
+      return false;
+    }
+  };
+
+  const onLibraryDragOver = (e: ReactDragEvent) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = 'copy'; } catch { /* ignore */ }
+    if (!fileDragOver) setFileDragOver(true);
+  };
+
+  const onLibraryDragLeave = (e: ReactDragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDragOver(false);
+  };
+
+  const onLibraryDrop = (e: ReactDragEvent) => {
+    if (!hasDraggedFiles(e)) return;
+    e.preventDefault();
+    setFileDragOver(false);
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (files.length === 0) return;
+    const chosen = files.find((f) => isFscFileName(f.name)) ?? files[0];
+    void droppedFile(chosen);
+  };
+
+  // A .fsc path from Windows (launch argument or second instance) lands on the install confirm.
+  useEffect(() => {
+    if (!incomingFsc) return;
+    const current = incomingFsc;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await readFscFile(current.path);
+        if (cancelled) return;
+        if (!res.ok) {
+          setShareError({ title: 'This share cannot be opened', message: res.error });
+          return;
+        }
+        const fileError = fscFileError(res.file.name, res.file.size, MAX_PORTABLE_FILE_BYTES);
+        if (fileError) {
+          setShareError({ title: 'This share cannot be installed', message: fileError });
+          return;
+        }
+        previewShareText(res.file.text, `${res.file.name} · opened from Windows`);
+      } catch (e) {
+        if (!cancelled) setShareError({ title: 'This share cannot be opened', message: (e as Error).message || 'The .fsc file could not be read.' });
+      } finally {
+        onIncomingFscConsumed?.(current.seq);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingFsc?.key]);
 
   const confirmImport = async () => {
     if (!pendingImportText || !importPlan) return;
@@ -386,6 +508,36 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
       setImportBusy(false);
     }
   };
+
+  const confirmShareInstall = async () => {
+    if (!pendingImportText || !sharePlan) return;
+    setImportBusy(true);
+    try {
+      const outcome = await importPortableText(pendingImportText, appStore, { choices: shareChoices, requireShare: true });
+      const base = importOutcomeToast(outcome);
+      if (outcome.playlistName && outcome.importedCount > 0) {
+        toast({ ...base, body: `${base.body ? `${base.body} · ` : ''}Playlist “${outcome.playlistName}” added` });
+      } else {
+        toast(base);
+      }
+      setSharePlan(null);
+      setPendingImportText(null);
+      setShareChoices({});
+      setShareSource('');
+      setFilter('all');
+      setCollectionId(null);
+    } catch (e) {
+      toast({ title: 'Install failed', body: (e as Error).message, tone: 'error' });
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const dismissFirstRun = () => {
+    setFirstRunDismissed(true);
+    try { localStorage.setItem('fsc.library.firstRunDismissed', '1'); } catch { /* ignore */ }
+  };
+  const customDesignCount = app.designs.filter((d) => d.origin !== 'builtin').length;
 
   const collectionDropProps = (id: string) => ({
     onDragOver: (e: ReactDragEvent) => {
@@ -428,6 +580,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
       onPresent={presentFromCard}
       onOpenDisplay={openDisplayDialog}
       onExportOne={(design) => void exportOne(design)}
+      onShareDesign={(design) => { setShareTab('design'); setShareDesignId(design.id); setShareCollectionId(null); setShareOpen(true); }}
+      onPrepareMarketplace={setMarketplaceTarget}
       onRename={(design) => { setRenameTarget(design); setRenameValue(design.name); }}
       onDelete={setDeleteTarget}
       onAddToCollection={setCollectionTarget}
@@ -470,7 +624,23 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   };
 
   return (
-    <div ref={pageRef} className={`page ${scrolling ? 'is-scrolling' : ''}`} onScroll={onPageScroll}>
+    <div
+      ref={pageRef}
+      className={`page ${scrolling ? 'is-scrolling' : ''} ${fileDragOver ? 'is-file-drag' : ''}`}
+      onScroll={onPageScroll}
+      onDragOver={onLibraryDragOver}
+      onDragLeave={onLibraryDragLeave}
+      onDrop={onLibraryDrop}
+    >
+      {fileDragOver ? (
+        <div className="share-drop-overlay" aria-hidden="true">
+          <div className="share-drop-card">
+            <div className="share-drop-icon"><Icon name="share" size={26} /></div>
+            <div className="share-drop-title">Drop to preview this share</div>
+            <div className="share-drop-sub">You will see a preview and choose Install before anything is added. Nothing in the file is run.</div>
+          </div>
+        </div>
+      ) : null}
       <div className="page-head">
         <div>
           <div className="page-eyebrow"><Icon name="sparkles" size={13} /> Local design library</div>
@@ -478,16 +648,35 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
           <p className="page-sub">Twelve art-directed presets, ready to use or remix. Open one in Design Studio, present it fullscreen, or build your own from a blank canvas. Everything stays on this device.</p>
         </div>
         <div className="page-actions">
-          <Button icon="upload" disabled={importBusy} onClick={() => importRef.current?.click()} title="Import one design, a set of designs or a backup file. Up to 200 designs at a time; video files travel inside the file.">{importBusy ? 'Importing…' : 'Import'}</Button>
+          <Button icon="share" variant="accentSoft" onClick={() => { setShareTab('design'); setShareDesignId(null); setShareCollectionId(null); setShareOpen(true); }} title="Share one design, a collection or a playlist as one .fsc file">Share</Button>
+          <Button icon="clipboard" onClick={() => setPasteOpen(true)} title="Paste a shared design from the clipboard or as text">Paste</Button>
+          <Button icon="upload" disabled={importBusy} onClick={() => importRef.current?.click()} title="Import one design, a set of designs or a backup file. Up to 200 designs at a time; .fsc shares show a preview first.">{importBusy ? 'Importing…' : 'Import'}</Button>
           <Button icon="download" onClick={openExportSet} title="Export a chosen set of designs as one portable file">Export set…</Button>
           <Button icon="download" onClick={() => void exportAll()}>Export backup</Button>
           <Button variant="primary" icon="plus" onClick={() => {
             const d = appStore.createBlankDesign('Untitled Design');
             if (d) onOpenStudio(d.id);
           }}>New design</Button>
-          <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void onImportFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+          <input ref={importRef} type="file" accept=".json,.fsc,application/json,application/x-fullscreen-clock-share" hidden onChange={(e) => { void onImportFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
         </div>
       </div>
+
+      {app.ready && customDesignCount === 0 && !firstRunDismissed ? (
+        <section className="first-run-card" aria-label="Getting started">
+          <div className="first-run-art" aria-hidden="true"><span className="first-run-orb" /><Icon name="sparkles" size={24} /></div>
+          <div className="first-run-copy">
+            <div className="first-run-eyebrow">Welcome to your library</div>
+            <h2 className="first-run-title">Start with a blank design, or bring one in.</h2>
+            <p className="first-run-sub">The twelve presets below are ready to present. Make one yours in Design Studio, or drop a <code>.fsc</code> share onto this window to preview and install it.</p>
+            <div className="first-run-actions">
+              <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); if (d) onOpenStudio(d.id); }}>Start a blank design</Button>
+              <Button icon="upload" onClick={() => importRef.current?.click()}>Import or drop .fsc</Button>
+              <Button variant="ghost" icon="share" onClick={() => { setShareTab('design'); setShareOpen(true); }}>See how sharing works</Button>
+            </div>
+          </div>
+          <IconButton label="Dismiss welcome" icon="close" size="sm" className="first-run-close" onClick={dismissFirstRun} />
+        </section>
+      ) : null}
 
       <div className="lib-toolbar">
         <div className="search">
@@ -595,11 +784,26 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         <VirtualDesignGrid designs={visible} renderCard={(d) => renderDesignCard(d)} />
       ) : (
         <div className="design-grid">
-          <div className="empty-state">
-            <Icon name="search" size={26} />
-            <h4>{query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'No designs yet'}</h4>
-            <p>{query.trim() || filter !== 'all' || collectionId ? 'Try a different search or filter. You can also create a blank design or import one.' : 'Create a blank design or import one to get started.'}</p>
-            <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); if (d) onOpenStudio(d.id); }}>New design</Button>
+          <div className={`empty-state ${query.trim() || filter !== 'all' || collectionId ? '' : 'is-first-run'}`}>
+            <div className="empty-art"><Icon name={query.trim() || filter !== 'all' || collectionId ? 'search' : 'sparkles'} size={24} /></div>
+            <h4>{query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'Your library is ready for its first design'}</h4>
+            <p>
+              {query.trim() || filter !== 'all' || collectionId
+                ? 'Try a different search or filter, or start a blank design and build it your way.'
+                : 'Make a blank design in Design Studio, import a file, or drop a .fsc share onto this window. Everything stays on this device.'}
+            </p>
+            <div className="empty-actions">
+              <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); if (d) onOpenStudio(d.id); }}>{query.trim() || filter !== 'all' || collectionId ? 'New design' : 'Start a blank design'}</Button>
+              {query.trim() || filter !== 'all' || collectionId ? (
+                <Button icon="reset" onClick={() => { setQuery(''); setFilter('all'); setCollectionId(null); }}>Clear filters</Button>
+              ) : (
+                <>
+                  <Button icon="upload" onClick={() => importRef.current?.click()}>Import a file</Button>
+                  <Button variant="ghost" icon="share" onClick={() => setShareOpen(true)}>Share a design</Button>
+                </>
+              )}
+            </div>
+            {!(query.trim() || filter !== 'all' || collectionId) ? <div className="empty-drop-hint"><Icon name="drop" size={13} /> Drop a .fsc share here to preview it before installing</div> : null}
           </div>
         </div>
       )}
@@ -614,6 +818,36 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
           </div>
         </div>
       ) : null}
+
+      <ShareLibraryDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        initialTab={shareTab}
+        initialDesignId={shareDesignId}
+        initialCollectionId={shareCollectionId}
+      />
+      <PasteShareDialog
+        open={pasteOpen}
+        onClose={() => setPasteOpen(false)}
+        onPreview={(text, label, plan) => {
+          try {
+            previewShareText(text, label);
+          } catch (e) {
+            setShareError({ title: 'This share cannot be installed', message: (e as Error).message || 'The text could not be read.' });
+          }
+        }}
+      />
+      <ShareInstallDialog
+        plan={sharePlan}
+        choices={shareChoices}
+        sourceLabel={shareSource}
+        onChoice={(index, choice) => setShareChoices((cur) => ({ ...cur, [index]: choice }))}
+        onCancel={() => { if (!importBusy) { setSharePlan(null); setPendingImportText(null); setShareChoices({}); setShareSource(''); } }}
+        onConfirm={() => void confirmShareInstall()}
+        busy={importBusy}
+      />
+      <ShareErrorDialog error={shareError} onClose={() => setShareError(null)} />
+      <MarketplacePrepareDialog design={marketplaceTarget} onClose={() => setMarketplaceTarget(null)} />
 
       <LibraryDialogs
         app={app}
