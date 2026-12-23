@@ -1,0 +1,34 @@
+name: Landing apply helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 0
+      - name: Apply landing page
+        env:
+          BUNDLE_URL: ${{ inputs.url }}
+        run: |
+          set -e
+          curl -fsSL "$BUNDLE_URL" -o /tmp/landing.tar.gz
+          mkdir -p /tmp/landing
+          tar xzf /tmp/landing.tar.gz -C /tmp/landing landing
+          cp /tmp/landing/landing/index.html index.html
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "Landing site: New in 1.7.2"
+          git push origin gh-pages
