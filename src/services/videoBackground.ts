@@ -6,7 +6,7 @@
  * stores only `asset://<asset id>` plus an optional small poster data URL.
  */
 import { useEffect, useState } from 'react';
-import type { VideoBackground } from '../schema/types';
+import type { Design, VideoBackground } from '../schema/types';
 import { deleteVideoAsset, isDesktop, listVideoAssetsStrict, saveVideoAsset } from './desktop';
 import { MAX_VIDEO_BYTES, bytesToBase64, decodeBase64Strict, sniffVideoContainer, videoMimeTypeForName } from '../schema/portable';
 
@@ -58,6 +58,22 @@ export function isSafePosterUrl(v: unknown): v is string {
 
 const assetUrls = new Map<string, string>();
 const assetErrors = new Set<string>();
+
+/** Local video ids referenced by these designs, including saved variants. Matches `asset://` sources even if the source flag is missing. */
+export function collectVideoAssetIds(designs: Array<Pick<Design, 'canvas' | 'variants'> | null | undefined>): Set<string> {
+  const refs = new Set<string>();
+  const addBackground = (bg: Design['canvas']['background'] | undefined) => {
+    if (!bg || bg.type !== 'video') return;
+    const id = assetIdFromSrc(bg.video.src);
+    if (id) refs.add(id);
+  };
+  for (const d of designs) {
+    if (!d) continue;
+    addBackground(d.canvas.background);
+    for (const v of d.variants ?? []) addBackground(v.background);
+  }
+  return refs;
+}
 
 /**
  * Imported videos are saved a moment before their design is committed. A guard shared through
@@ -500,6 +516,8 @@ export async function storePortableVideoAsset(input: PortableVideoInput): Promis
   if (isDesktop()) {
     const saved = await saveVideoAsset(safeName, input.dataBase64);
     if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
+    // Guard the file before any further await, so cleanup in another window cannot see it as unused.
+    markPendingGuard(saved.id);
     try {
       const core = await import('@tauri-apps/api/core');
       assetUrls.set(saved.id, core.convertFileSrc(saved.filePath));
@@ -508,7 +526,6 @@ export async function storePortableVideoAsset(input: PortableVideoInput): Promis
     }
     hydrated = true;
     assetErrors.delete(saved.id);
-    markPendingGuard(saved.id);
     notify();
     return { id: saved.id, src: videoAssetSrc(saved.id) };
   }
@@ -517,11 +534,17 @@ export async function storePortableVideoAsset(input: PortableVideoInput): Promis
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   const blob = new Blob([copy.buffer as ArrayBuffer], { type });
-  await putBrowserVideo({ id, name: safeName, type, blob, addedAt: Date.now() });
+  // Guard before the write so another window cannot list and delete the new blob in between.
+  markPendingGuard(id);
+  try {
+    await putBrowserVideo({ id, name: safeName, type, blob, addedAt: Date.now() });
+  } catch (e) {
+    clearPendingGuard(id);
+    throw e;
+  }
   assetUrls.set(id, URL.createObjectURL(blob));
   hydrated = true;
   assetErrors.delete(id);
-  markPendingGuard(id);
   notify();
   return { id, src: videoAssetSrc(id) };
 }
