@@ -127,7 +127,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     ],
   },
   'word-clock': {
-    label: 'Word Clock', short: 'ten past', category: 'Clocks', text: true,
+    label: 'Word Clock', short: 'PAST', category: 'Clocks', text: true,
     description: 'Time written in words, with letter-grid highlighting.',
     fields: [
       { key: 'language', label: 'Language', type: 'select', options: opt('en', 'English', 'de', 'Deutsch', 'es', 'Español', 'fr', 'Français', 'it', 'Italiano', 'pt', 'Português'), section: 'Words' },

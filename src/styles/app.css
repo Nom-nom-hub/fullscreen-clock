@@ -13,7 +13,7 @@
   --line-strong: rgba(255, 255, 255, 0.14);
   --text: #f3f5f9;
   --text-2: #a9b1c2;
-  --text-3: #6f7789;
+  --text-3: #8b93a6;
   --accent: #ffb86b;
   --accent-strong: #ff8a4c;
   --accent-ink: #1c1106;
@@ -43,15 +43,15 @@
   --line-strong: rgba(20, 22, 30, 0.18);
   --text: #17191f;
   --text-2: #545a68;
-  --text-3: #868c9b;
-  --accent: #d85f22;
-  --accent-strong: #b94a12;
+  --text-3: #595f6d;
+  --accent: #ae3f0c;
+  --accent-strong: #8f3107;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(216, 95, 34, 0.12);
-  --accent-softer: rgba(216, 95, 34, 0.06);
-  --danger: #d64545;
-  --danger-soft: rgba(214, 69, 69, 0.1);
-  --ok: #1f9d68;
+  --accent-soft: rgba(174, 63, 12, 0.12);
+  --accent-softer: rgba(174, 63, 12, 0.06);
+  --danger: #b62c2c;
+  --danger-soft: rgba(182, 44, 44, 0.1);
+  --ok: #167a50;
   --warn: #b7791f;
   --info: #2f6fcc;
   --shadow: 0 24px 60px rgba(30, 30, 40, 0.18);
@@ -440,11 +440,11 @@ button {
   border-color: rgba(255, 255, 255, 0.25);
 }
 [data-theme='light'] .btn-primary {
-  background: linear-gradient(180deg, #e56f33, #d05a1e);
+  background: linear-gradient(180deg, #b3420e, #9c3708);
   color: #fff;
 }
 [data-theme='light'] .btn-primary:hover {
-  background: linear-gradient(180deg, #ee7c41, #d96226);
+  background: linear-gradient(180deg, #c0541b, #ab420f);
 }
 .btn-ghost {
   background: transparent;
@@ -470,6 +470,9 @@ button {
   background: var(--danger);
   color: #fff;
   border-color: transparent;
+}
+[data-theme='dark'] .btn-danger:hover {
+  color: var(--accent-ink);
 }
 .btn-accentSoft {
   background: var(--accent-soft);
@@ -3027,14 +3030,14 @@ html[data-text-size='large'] {
   gap: 0.3rem;
 }
 .mkt-badge-design {
-  color: var(--info);
-  border-color: rgba(120, 184, 255, 0.35);
-  background: rgba(120, 184, 255, 0.1);
+  color: #d6e9ff;
+  border-color: rgba(120, 184, 255, 0.45);
+  background: rgba(8, 9, 12, 0.78);
 }
 .mkt-badge-plugin {
-  color: var(--accent);
-  border-color: rgba(255, 184, 107, 0.35);
-  background: var(--accent-soft);
+  color: #ffd8ad;
+  border-color: rgba(255, 184, 107, 0.45);
+  background: rgba(8, 9, 12, 0.78);
 }
 .mkt-card-actions {
   display: flex;
@@ -3166,4 +3169,9 @@ html[data-text-size='large'] {
   .bulk-hint {
     flex-basis: 100%;
   }
+}
+
+/* Keep the keyboard focus ring visible on controls that set their own shadow. */
+:focus-visible {
+  box-shadow: var(--ring) !important;
 }

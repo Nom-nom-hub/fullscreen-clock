@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import packageInfo from '../../package.json';
 import { Button, Field, Icon, IconButton, Modal, NumberInput, Select, Segmented, Slider, TextInput, TimezoneField, Toggle } from '../components/ui';
 import type { BackupMeta, ClockWindowConfig, Design, MonitorOverride, Settings as AppSettings, ShortcutMap } from '../schema/types';
 import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
@@ -497,7 +498,7 @@ function AboutSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desktop]);
 
-  const version = info?.version ?? '1.0.0';
+  const version = info?.version ?? packageInfo.version;
   const pct = update.progress !== undefined ? Math.round(update.progress * 100) : null;
   let updateText: string;
   switch (update.stage) {
