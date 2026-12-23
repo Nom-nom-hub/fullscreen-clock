@@ -491,13 +491,13 @@ mod tests {
         assert_eq!(out["settings"]["time"]["hourCycle"], "12h");
         assert_eq!(out["designs"].as_array().unwrap().len(), 1);
         // Builtins are never stored.
-        let with_builtin = json!({"version": 1, "designs": [{"id": "builtin-1", "name": "B", "origin": "builtin"}], "settings": {"a": 1}, "marketplace": {"installed": []}});
+        let with_builtin = json!({"version": 1, "revision": out["revision"].clone(), "designs": [{"id": "builtin-1", "name": "B", "origin": "builtin"}], "settings": {"a": 1}, "marketplace": {"installed": []}});
         save_state_impl(&mut conn, &with_builtin.to_string()).expect("save 2");
         let raw2 = load_state_impl(&conn).expect("load 2").expect("state 2");
         let out2: Value = serde_json::from_str(&raw2).unwrap();
         assert_eq!(out2["designs"].as_array().unwrap().len(), 0);
         // Uninstalling clears the record.
-        let cleared = json!({"version": 1, "designs": [], "settings": {"a": 1}, "marketplace": {"installed": []}});
+        let cleared = json!({"version": 1, "revision": out2["revision"].clone(), "designs": [], "settings": {"a": 1}, "marketplace": {"installed": []}});
         save_state_impl(&mut conn, &cleared.to_string()).expect("save 3");
         let raw3 = load_state_impl(&conn).expect("load 3").expect("state 3");
         let out3: Value = serde_json::from_str(&raw3).unwrap();
