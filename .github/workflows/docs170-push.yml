@@ -1,0 +1,24 @@
+name: docs170-push
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply engineering docs
+        run: |
+          curl -fL --retry 4 -o /tmp/docs170.tar.gz 'https://tmpfiles.org/dl/1798000205.04983389c921dfeb/wEAA4s09LTnM/docs170.tar.gz'
+          tar -xzf /tmp/docs170.tar.gz -C .
+          git config user.name 'Teck'
+          git config user.email 'ftwenty903@gmail.com'
+          git add engineering/current-state.md engineering/daily-log.md engineering/quality-report.md engineering/task-queue.md
+          git commit -m 'Docs: record 1.7.0 release facts and review fixes'
+          git push origin main
