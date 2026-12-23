@@ -1,6 +1,6 @@
 # Task queue
 
-Updated: 2026-12-23 (UTC), cycle 1.6.0
+Updated: 2026-12-23 (UTC), cycle 1.7.0
 
 ## Done in this cycle (1.6.0)
 
@@ -75,13 +75,14 @@ Updated: 2026-12-23 (UTC), cycle 1.6.0
 | 2 | Collection drag-and-drop ordering + bulk add/move/export + keyboard/screen-reader paths | feature | done; store, Library UI, live region, `tests/rel170-collections.test.ts` |
 | 3 | Atomic in-place desktop day/night switch, minute debounce, window opened during switch | feature | done in source; `apply_clock_updates` in Rust, debounce + follow-up pass; Rust CI only |
 | 4 | Defect pass over 1.6 collections/import/day-night with regression tests | fix | done; backup settings restore, malformed collections, duplicate Replace, mixed-skip empty collections, screensaver assignment |
-| 5 | Full checks, browser review, PR, tag `v1.7.0`, release assets, landing, docs | release | in progress |
+| 5 | Full checks, browser review, PR, tag `v1.7.0`, release assets, landing, docs | release | done; tsc, 456 tests, build, validator 53 valid, selftest, host scan; PR #19 merged `df3311ca`, tag `759cc3bb`, Release run `51245088910` success, installer 2,817,153 bytes + sig, MSI 3,674,112 bytes + sig, latest.json 1.7.0; landing `153dfa86`; helper workflow removed |
+| 6 | Address Sourcery findings on PR #19 | fix | 14/14 fixed in `cb14b334`; 3 regression tests added; CodeRabbit posted no findings |
 
 ## Next (ordered by value)
 
 | # | Task | Why | First step |
 | --- | --- | --- | --- |
-| 1 | Windows PC smoke test of the 1.4.0 installer | Local video storage/asset protocol, desktop screensaver windows, global hotkey and real multi-monitor placement are verified in unit/Rust/CI and browser checks, not in an installed Windows app. | Run the short checklist in `docs/WINDOWS.md` “Windows smoke-test checklist for 1.3.6, 1.3.7, 1.3.8, 1.3.9 and 1.4.0”, especially the four 1.4.0 items (local video background, screensaver, per-monitor assignment, narrow Studio). |
+| 1 | Windows PC smoke test of the 1.7.0 installer | Upgrade data retention, in-place multi-window day/night switching, opened-at-switch windows, collections and import controls need a real Windows PC with WebView2. | Run `docs/WINDOWS.md` checklist items 34–38 on Windows 10/11, including installing over 1.5.0 or 1.6.0. |
 | 2 | Check the new Settings single-display Saved/Open clock windows cards visually | Review fixes kept these existing cards available on one display after the 1.4.0 browser pass. | Open Settings → Display on one display in dark and light at 1600x900, 1366x700 and 390x844; confirm no overflow or clutter. |
 | 3 | Add Sourcery + CodeRabbit review handling to every new PR | Owner standing rule: every PR must be followed by reading Sourcery and CodeRabbit comments and fixing valid findings before the next release. | After opening a PR, fetch `pulls/{n}/comments` and issue comments; record findings in the next cycle's triage table before cutting the release. |
 | 4 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until they are signed. | Buy or load a certificate, add signing to the Release workflow, rerun the smoke test. |

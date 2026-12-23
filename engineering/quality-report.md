@@ -1,8 +1,10 @@
 ## Cycle 1.7.0 quality pass
 
 - **Spec:** upgrade lock-in covers 1.5.0 and 1.6.0 state, collection drag ordering and bulk add/move/export have keyboard and screen-reader paths, desktop switching updates windows in place without reopening or focusing, and the five real 1.6.0 defects found in the audit are fixed with regressions.
-- **Correctness:** 15 new 1.7.0 tests plus all prior tests pass (45 files, 456 tests). Browser checks exercised collection reorder by button and drag, bulk selection, bulk dialog and per-design move controls at both review sizes and themes with no horizontal overflow.
-- **Risks left:** Rust `apply_clock_updates` compiles and runs only in Release CI; real WebView2 focus/flash behavior, real upgrade installs and the Windows screensaver need a Windows PC. Installer remains unsigned (SmartScreen note kept).
+- **Correctness:** 18 new 1.7.0 tests plus all prior tests pass (45 files, 456 tests). Browser checks exercised collection reorder by button and drag, bulk selection, bulk dialog and per-design move controls at both review sizes and themes with no horizontal overflow.
+- **Review:** Sourcery 14/14 findings fixed in `cb14b334`; CodeRabbit posted no findings. Regression tests cover skipped-design settings references and rollback that keeps concurrent user edits.
+- **Release:** PR #19 merged `df3311ca`; tag `v1.7.0` at `759cc3bb`; Release run `51245088910` succeeded (Rust tests, 45 files / 456 frontend tests, build, publish). Installer 2,817,153 bytes + `.sig` 448, MSI 3,674,112 bytes + `.sig` 448, `latest.json` 751 bytes (1.7.0); range HTTP 206, release page HTTP 200, `releases/latest` v1.7.0. Landing `153dfa86` live: New in 1.7.0 ×2, Version 1.7.0 ×3. Temporary workflow removed.
+- **Risks left:** Rust `apply_clock_updates` compiles, passes Rust tests and builds only in Release CI; real WebView2 focus/flash behavior, real upgrade installs and the Windows screensaver need a Windows PC. Installer remains unsigned (SmartScreen note kept).
 - **Design follow-up:** `Library.tsx` and `appStore.ts` remain large; the next clean-up should split import/export handlers and collection helpers without changing behavior.
 
 # Quality report
