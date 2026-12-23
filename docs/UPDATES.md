@@ -61,11 +61,12 @@ Version 1.10.0 keeps your data when you install it over 1.5.0 through 1.9.0. The
 
 To check an upgrade:
 
-1. Install 1.9.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
+1. Install 1.10.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
 2. Open **Library**. Confirm your custom and imported designs are there, and that each collection and playlist still has the same designs in the same order.
 3. Open one of your designs in **Studio**. Confirm it looks and moves as before, and that **Layout → Responsive layout** offers Wide, Square-ish and Portrait tabs. Old designs start with automatic fallback scaling on shapes that have no rule.
 4. Open **Settings > Display**. Confirm **Saved clock windows**, the display assignments and the day/night schedules are intact. On an upgrade from 1.5.0, confirm the day/night fields start empty and the other settings are still set.
-5. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design, or the assigned playlist if you made one.
+5. Open **Settings > Always-on care**. Confirm pixel shift is on at 6 px, and night dimming and screen off hours start off with empty schedules. Turn one on and confirm its values stay after closing and reopening Settings.
+6. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design, or the assigned playlist if you made one.
 
 ## Publish a new version
 

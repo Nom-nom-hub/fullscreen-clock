@@ -1,0 +1,36 @@
+name: Helper gh-pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out gh-pages
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 0
+
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+
+      - name: Update landing page
+        run: |
+          cp main-src/.landing/index.html index.html
+          git config user.name "Teck"
+          git config user.email "teck@users.noreply.github.com"
+          if git diff --quiet -- index.html; then
+            echo "Landing page is already up to date."
+          else
+            git add index.html
+            git commit -m "Landing site: New in 1.10.0"
+            git push origin gh-pages
+          fi
