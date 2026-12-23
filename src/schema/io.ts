@@ -3,6 +3,7 @@ import type { Design } from './types';
 import { validateDesign } from './validate';
 import { newId } from './defaults';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
+import { checkShareEnvelope, type ShareInfo, type SharedPlaylist } from './share';
 import {
   MAX_LIBRARY_DESIGNS,
   MAX_PORTABLE_FILE_BYTES,
@@ -77,8 +78,8 @@ export function parseJson(text: string): { ok: true; value: unknown } | { ok: fa
 }
 
 export type ImportResult =
-  | { ok: true; kind: 'design' | 'designs'; designs: Design[]; assets: PortableAsset[]; collections: PortableCollection[]; warnings: string[] }
-  | { ok: true; kind: 'bundle'; designs: Design[]; assets: PortableAsset[]; collections: PortableCollection[]; bundle: BundleExport; warnings: string[] }
+  | { ok: true; kind: 'design' | 'designs'; designs: Design[]; assets: PortableAsset[]; collections: PortableCollection[]; warnings: string[]; share?: ShareInfo; playlist?: SharedPlaylist }
+  | { ok: true; kind: 'bundle'; designs: Design[]; assets: PortableAsset[]; collections: PortableCollection[]; bundle: BundleExport; warnings: string[]; share?: ShareInfo; playlist?: SharedPlaylist }
   | { ok: false; error: string; warnings: string[] };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -130,17 +131,21 @@ function validateBundleExtras(obj: Record<string, unknown>): string | null {
  * All-or-nothing: if any design, embedded image or video asset is broken, the whole file is rejected
  * before the store or asset storage is changed.
  */
-export function importDesignText(text: string): ImportResult {
+export function importDesignText(text: string, opts: { requireShare?: boolean } = {}): ImportResult {
   const parsed = parseJson(text);
   if (!parsed.ok) return { ok: false, error: parsed.error, warnings: [] };
   const value = parsed.value;
   if (!isObj(value)) return { ok: false, error: 'File does not contain a design or design set.', warnings: [] };
   const obj = value;
 
-  // Envelope checks first, so a plugin package or a future file gets a specific plain error.
+  // Envelope checks first, so a plugin package, a foreign file or a future file gets a specific plain error.
   if (obj.app !== undefined && obj.app !== APP_SIGNATURE) {
-    return { ok: false, error: 'This JSON file is not a Fullscreen Clock export.', warnings: [] };
+    const shareLike = !!opts.requireShare || obj.format !== undefined || obj.checksum !== undefined;
+    return { ok: false, error: shareLike ? 'This is not a Fullscreen Clock .fsc share file.' : 'This JSON file is not a Fullscreen Clock export.', warnings: [] };
   }
+  const shareCheck = checkShareEnvelope(obj, !!opts.requireShare);
+  if (!shareCheck.ok) return { ok: false, error: shareCheck.error, warnings: [] };
+  const share = shareCheck.info ?? undefined;
   if (obj.schemaVersion !== undefined) {
     const version = Number(obj.schemaVersion);
     if (!Number.isFinite(version) || version > SCHEMA_VERSION) {
@@ -152,14 +157,14 @@ export function importDesignText(text: string): ImportResult {
     }
   }
   const rawKind = obj.kind === undefined ? null : String(obj.kind);
-  if (rawKind !== null && !['design', 'designs', 'bundle'].includes(rawKind)) {
+  if (rawKind !== null && !['design', 'designs', 'bundle', 'collection', 'playlist'].includes(rawKind)) {
     if (rawKind === 'plugin') {
       return { ok: false, error: 'This is a marketplace plugin package, not a design file. Install it from the Marketplace.', warnings: [] };
     }
-    return { ok: false, error: 'Unsupported file type. Import a Fullscreen Clock design, design set or backup file.', warnings: [] };
+    return { ok: false, error: 'Unsupported file type. Import a Fullscreen Clock design, design set, collection, playlist or backup file.', warnings: [] };
   }
 
-  const isSet = rawKind === 'designs' || rawKind === 'bundle' || Array.isArray(obj.designs);
+  const isSet = rawKind === 'designs' || rawKind === 'bundle' || rawKind === 'collection' || rawKind === 'playlist' || Array.isArray(obj.designs);
   let rawDesigns: unknown[];
   let kind: 'design' | 'designs' | 'bundle';
   if (isSet) {
@@ -182,6 +187,12 @@ export function importDesignText(text: string): ImportResult {
   let collections: PortableCollection[] = [];
   if (obj.collections !== undefined) {
     const colRes = validateCollections(obj.collections);
+    if (!colRes.ok) return { ok: false, error: colRes.error, warnings: [] };
+    collections = colRes.collections;
+  }
+  // A collection share carries one explicit collection section; fall back to it when needed.
+  if (rawKind === 'collection' && collections.length === 0 && isObj(obj.collection)) {
+    const colRes = validateCollections([obj.collection]);
     if (!colRes.ok) return { ok: false, error: colRes.error, warnings: [] };
     collections = colRes.collections;
   }
@@ -253,9 +264,19 @@ export function importDesignText(text: string): ImportResult {
       collections,
       bundle: { ...bundle, designs, assets: usedAssets, collections },
       warnings,
+      ...(share ? { share } : {}),
     };
   }
-  return { ok: true, kind, designs, assets: usedAssets, collections, warnings };
+  return {
+    ok: true,
+    kind,
+    designs,
+    assets: usedAssets,
+    collections,
+    warnings,
+    ...(share ? { share } : {}),
+    ...(share?.playlist ? { playlist: share.playlist } : {}),
+  };
 }
 
 export function exportDesign(design: Design, assets: PortableAsset[] = [], collections: PortableCollection[] = []): string {

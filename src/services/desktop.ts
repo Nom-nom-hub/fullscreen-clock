@@ -3,6 +3,7 @@
  * so the whole app remains usable as a local-first web app.
  */
 import { normalizeOpenDesignRequest, type PendingOpenDesign } from './pendingOpen';
+import { normalizeFscOpenRequest, type PendingFscOpen } from './shareOpen';
 
 export interface MonitorInfo {
   id: number;
@@ -369,6 +370,71 @@ export async function writeExport(filename: string, contents: string): Promise<s
   } catch (e) {
     console.warn('write_export failed', e);
     return null;
+  }
+}
+
+export interface FscFileContent {
+  name: string;
+  path: string;
+  text: string;
+  size: number;
+}
+
+/** Read a `.fsc` file passed by Windows at launch or from a second instance. Never runs its contents. */
+export async function readFscFile(path: string): Promise<{ ok: true; file: FscFileContent } | { ok: false; error: string }> {
+  if (!isDesktop()) return { ok: false, error: 'Opening .fsc files from Windows needs the desktop app.' };
+  try {
+    const file = await invoke<FscFileContent>('read_fsc_file', { path });
+    if (!file || typeof file.text !== 'string') return { ok: false, error: 'The .fsc file could not be read.' };
+    return { ok: true, file };
+  } catch (e) {
+    const message = typeof e === 'string' ? e : e instanceof Error ? e.message : '';
+    return { ok: false, error: message || 'The .fsc file could not be read.' };
+  }
+}
+
+/** Reads and clears a `.fsc` path stored by the shell while the main window was loading. */
+export async function takePendingFscFile(): Promise<PendingFscOpen | null> {
+  if (!isDesktop()) return null;
+  try {
+    const raw = await invoke<unknown>('take_pending_fsc_file');
+    return normalizeFscOpenRequest(raw);
+  } catch (e) {
+    console.warn('take_pending_fsc_file failed', e);
+    return null;
+  }
+}
+
+/** Clears the stored `.fsc` path after the live event delivered it. */
+export async function clearPendingFscFile(seq?: number): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('clear_pending_fsc_file', { seq: seq ?? null });
+  } catch (e) {
+    console.warn('clear_pending_fsc_file failed', e);
+  }
+}
+
+export interface MarketplacePackageWrite {
+  folderName: string;
+  packageFileName: string;
+  packageJson: string;
+  previewBase64: string;
+}
+
+/** Write Documents/FullscreenClock/Marketplace/<id>/designs/<id>.json plus preview.png. */
+export async function writeMarketplacePackage(input: MarketplacePackageWrite): Promise<string | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<string>('write_marketplace_package', {
+      folderName: input.folderName,
+      packageFileName: input.packageFileName,
+      packageJson: input.packageJson,
+      previewBase64: input.previewBase64,
+    });
+  } catch (e) {
+    console.warn('write_marketplace_package failed', e);
+    throw e instanceof Error ? e : new Error(typeof e === 'string' ? e : 'The marketplace package could not be written.');
   }
 }
 

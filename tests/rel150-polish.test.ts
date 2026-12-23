@@ -84,9 +84,12 @@ describe('1.5.0 quiet polish', () => {
 
   it('Library empty state tells search and filter misses apart from a truly empty library', () => {
     const src = read('src/library/Library.tsx');
-    expect(src).toContain("query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'No designs yet'");
-    expect(src).toContain('Try a different search or filter. You can also create a blank design or import one.');
-    expect(src).toContain('Create a blank design or import one to get started.');
+    // 1.11.0 first-run polish keeps the two cases apart and gives each a clear next step.
+    expect(src).toContain("query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'Your library is ready for its first design'");
+    expect(src).toContain('Try a different search or filter, or start a blank design and build it your way.');
+    expect(src).toContain('Make a blank design in Design Studio, import a file, or drop a .fsc share onto this window.');
+    expect(src).toContain('Clear filters');
+    expect(src).toContain('Import a file');
   });
 
   it('backup failures are shown in plain words instead of looking like no backups exist', () => {

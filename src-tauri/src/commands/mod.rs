@@ -2,6 +2,7 @@ pub mod backups;
 pub mod db;
 pub mod display;
 pub mod filesystem;
+pub mod fsc;
 pub mod info;
 pub mod notifications;
 pub mod shortcuts;

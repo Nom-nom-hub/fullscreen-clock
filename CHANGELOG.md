@@ -4,6 +4,33 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.11.0 — 2026-12-23
+
+### Added
+
+- **One-file `.fsc` share.** Library → **Share** exports one design, a collection or a whole monitor playlist as one `.fsc` file with a clear name, app version, design schema version and a SHA-256 checksum. Video files travel inside; built-in presets travel as copies. The playlist panel has its own **Share** button that keeps playlist order, shape, rotation and day windows.
+- **Drag-and-drop install with preview.** Drop a `.fsc` file on the Library window (or use **Import** / **Paste**) to see a preview card with the share kind, app version, schema version, “Checksum verified”, name-clash choices and a confirm button. Broken, foreign, oversized and newer-schema files get a plain-language error dialog, and nothing in a file is ever executed. Unknown extra fields are ignored when the checksum is valid.
+- **Clipboard sharing.** **Share → Copy as text** copies the full `.fsc` document for a chat or email. **Paste** reads the clipboard or accepts pasted text and runs the same preview and confirm flow. A blocked or stalled clipboard shows a plain message and never leaves the dialog stuck.
+- **Prepare for marketplace.** A package action on each design card validates the submission with the same rules as the marketplace workflow (against the existing `marketplace/submissions/designs/<id>.json` layout), generates a 1200×675 `preview.png`, and writes `<id>/designs/<id>.json`, `<id>/preview.png` and `<id>/catalog-entry.json` under `Documents/FullscreenClock/Marketplace`. The dialog lists every problem and says when validation passes; the browser build validates live and downloads the three files.
+- **Windows `.fsc` file association.** The Windows bundle registers `.fsc`, handles a path passed at launch and forwards the path from a second launch through the single-instance plugin, landing the Library on the install confirm. Rust unit tests cover argument parsing, extension checks and the PNG signature.
+- **First-run polish.** A fresh Library shows a welcome card with one clear next step above the presets; search/filter and no-design empty states have a designed panel with real actions instead of a dead end.
+- **`docs/SHARING.md`** with the format, export/install flow, clipboard, marketplace package, Windows association and limits.
+
+### Tests
+
+- **New `tests/rel111-sharing.test.ts` (19 tests):** SHA-256/canonical JSON, sealed envelope contents, export/import round-trips for a design, collection and playlist (order, shape, rotation, day windows), checksum mismatch and missing checksum rejection, unknown-field tolerance, newer format/schema refusal, plain bad-file errors, clipboard round-trip plus blocked/empty clipboard errors, marketplace package passing the real `marketplace/scripts/lib.mjs` validator, built-in name/id/semver/hostile-content rejection, PNG preview fallback, `.fsc` file checks and the live/startup open handshake.
+- **Full suite:** 52 files / 546 tests. `npx tsc --noEmit` and `npm run build` pass; marketplace validator reports 53 submissions valid and the validator selftest passes.
+- **Look checks:** first-run welcome card and empty states, Share dialog (design/collection/playlist), Paste dialog, install preview with a real rendered PNG preview, drag overlay, error dialogs (foreign, newer schema, checksum mismatch), Prepare for marketplace dialog and the installed Library at 1440×900, 1280×800 and 820×900 in dark and light. Real-browser copy → paste → install round-trip and playlist Share download were exercised in Chromium; clipboard read/write, downloads and dialog errors all worked. Screenshots: `docs/screenshots/rel111-*.png`.
+
+### Notes
+
+- **Unsigned installer unchanged.** No code signing. Windows SmartScreen still warns on first run.
+- **Left for a real Windows PC:** Explorer double-click of a `.fsc` file after installer registration, launch-argument delivery in the installed Tauri app, second-instance forwarding to an already-running window, and the native `write_marketplace_package` folder write (including the Documents path). The Rust tests, Windows build, installer, MSI and updater files run in Release CI only; the browser flow cannot prove the Windows shell association.
+
+### Shipped
+
+- Pending release.
+
 ## 1.10.0 — 2026-12-23
 
 ### Added
