@@ -1,0 +1,36 @@
+name: Helper import
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        required: true
+      url:
+        required: true
+      message:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Download and extract archive
+        run: |
+          curl -fsSL -o /tmp/import.tar.gz "${{ inputs.url }}"
+          tar -xzf /tmp/import.tar.gz -C .
+
+      - name: Commit files
+        run: |
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add -A
+          git commit -m "${{ inputs.message }}"
+          git push origin HEAD
