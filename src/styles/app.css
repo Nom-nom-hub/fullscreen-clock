@@ -1076,7 +1076,7 @@ button {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: 500;
   background: rgba(3, 4, 7, 0.62);
   backdrop-filter: blur(6px);
   display: flex;

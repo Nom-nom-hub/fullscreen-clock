@@ -76,21 +76,31 @@ export function migrateInstalledHourCycles(
   if (alreadyDone) return { designs, changed: false };
   const installedIds = new Set(installed.flatMap((it) => it.designIds ?? []));
   let changed = false;
-  const out = designs.map((design) => {
-    if (!installedIds.has(design.id)) return design;
-    let designChanged = false;
-    const elements = design.elements.map((el) => {
+  const migrateElements = (elements: DesignElement[]): { elements: DesignElement[]; changed: boolean } => {
+    let localChanged = false;
+    const next = elements.map((el) => {
       const cfg = el.config as Record<string, unknown>;
       let key: 'hourCycle' | 'mode' | null = null;
       if (HOUR_CYCLE_ELEMENT_TYPES.has(el.type) && (cfg.hourCycle === '12h' || cfg.hourCycle === '24h')) key = 'hourCycle';
       else if (el.type === 'word-clock' && (cfg.mode === '12h' || cfg.mode === '24h')) key = 'mode';
       if (!key) return el;
-      designChanged = true;
+      localChanged = true;
       return { ...el, config: { ...cfg, [key]: 'inherit' } };
     });
-    if (!designChanged) return design;
+    return { elements: localChanged ? next : elements, changed: localChanged };
+  };
+  const out = designs.map((design) => {
+    if (!installedIds.has(design.id)) return design;
+    const base = migrateElements(design.elements);
+    const variants = design.variants?.map((variant) => {
+      if (!Array.isArray(variant.elements)) return variant;
+      const migrated = migrateElements(variant.elements);
+      return migrated.changed ? { ...variant, elements: migrated.elements } : variant;
+    });
+    const variantsChanged = !!variants && variants.some((variant, i) => variant !== design.variants![i]);
+    if (!base.changed && !variantsChanged) return design;
     changed = true;
-    return { ...design, elements };
+    return { ...design, elements: base.elements, ...(variants ? { variants } : {}) };
   });
   return { designs: changed ? out : designs, changed };
 }
@@ -212,6 +222,10 @@ export class AppStore {
   private listeners = new Set<() => void>();
   private saveTimer: number | null = null;
   private dirtySinceBackup = false;
+  /** Saves from this window run one at a time so each adopts the previous revision. */
+  private saveChain: Promise<unknown> = Promise.resolve();
+  /** Snapshot that matches the stored revision, used as the merge base on conflicts. */
+  private savedBase: PersistedState | null = null;
 
   subscribe = (cb: () => void) => {
     this.listeners.add(cb);
@@ -254,18 +268,30 @@ export class AppStore {
   }
 
   /**
-   * Persist the current state. Returns true when the write was accepted (or was
-   * a browser save with no revision result). On a stale revision conflict the
-   * newer snapshot is loaded and merged with any local edits made after the
-   * payload was captured, then saved on top of the newer revision.
+   * Persist the current state, serialized with any earlier save from this window.
+   * Returns true when the write was accepted (or was a browser save with no
+   * revision result). On a stale revision conflict the newer snapshot is loaded
+   * and three-way merged with local edits, then saved on the newer revision.
    */
-  async persistNow(opts: { force?: boolean; mergeOnConflict?: boolean; retried?: boolean } = {}): Promise<boolean> {
+  persistNow(opts: { force?: boolean; mergeOnConflict?: boolean; retried?: boolean } = {}): Promise<boolean> {
+    const run = () => this.persistNowUnlocked(opts);
+    const result = this.saveChain.then(run, run);
+    this.saveChain = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  private async persistNowUnlocked(opts: { force?: boolean; mergeOnConflict?: boolean; retried?: boolean } = {}): Promise<boolean> {
     const payload = this.buildPersisted();
+    const clonePayload = (p: PersistedState): PersistedState => JSON.parse(JSON.stringify(p)) as PersistedState;
     try {
       const result = await activeAdapter().save(payload, { force: opts.force });
-      if (!result || typeof result !== 'object') return true;
+      if (!result || typeof result !== 'object') {
+        this.savedBase = clonePayload(payload);
+        return true;
+      }
       if (result.saved) {
         this.state = { ...this.state, revision: result.revision };
+        this.savedBase = { ...clonePayload(payload), revision: result.revision };
         return true;
       }
       // Another window saved a newer snapshot. Reload it instead of overwriting it.
@@ -273,30 +299,34 @@ export class AppStore {
       if (!loaded || !isPersistedStateShaped(loaded)) return false;
       const refreshed = this.stateFromPersisted(loaded, cloneBuiltins());
       const remoteRevision = typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : result.revision;
+      const remotePersisted = this.buildPersistedFrom({ ...this.state, ...refreshed, revision: remoteRevision });
       if (opts.mergeOnConflict === false) {
         // Caller asked for an all-or-nothing write (backup restore): report failure.
         this.state = { ...this.state, ...refreshed, revision: remoteRevision };
+        this.savedBase = remotePersisted;
         this.listeners.forEach((cb) => cb());
         this.syncRuntimeRegistries();
         return false;
       }
+      const base = this.savedBase ?? payload;
       const latest = this.buildPersisted();
-      const localChanged = JSON.stringify(latest) !== JSON.stringify(payload);
-      const remotePersisted = this.buildPersistedFrom({ ...this.state, ...refreshed, revision: remoteRevision });
-      const merged = threeWayMerge(payload, latest, remotePersisted) as PersistedState;
+      const merged = threeWayMerge(base, latest, remotePersisted) as PersistedState;
+      const needsSave = JSON.stringify(merged) !== JSON.stringify(remotePersisted);
       const mergedState = this.stateFromPersisted(merged, cloneBuiltins());
       this.state = { ...this.state, ...mergedState, revision: remoteRevision };
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
-      if (!localChanged) {
+      if (!needsSave) {
+        this.savedBase = remotePersisted;
         toast({ title: 'Reloaded newer saved data', body: 'Another window saved changes. This window now shows the newest data.', tone: 'warn' });
         return true;
       }
       if (opts.retried) {
+        this.savedBase = remotePersisted;
         toast({ title: 'Could not save all changes', body: 'Another window kept saving. Your local edits are shown but not saved yet.', tone: 'error' });
         return false;
       }
-      const savedAgain = await this.persistNow({ retried: true });
+      const savedAgain = await this.persistNowUnlocked({ retried: true });
       if (savedAgain) toast({ title: 'Merged local changes', body: 'Your edits made during the save were kept with the newer saved data.', tone: 'warn' });
       return savedAgain;
     } catch {
@@ -444,6 +474,7 @@ export class AppStore {
         revision: 0,
         migrations: [],
       };
+      this.savedBase = this.buildPersisted();
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
       return;
@@ -457,6 +488,7 @@ export class AppStore {
       storageName: adapter.name,
       recoveredFromBackup: recovered,
     };
+    this.savedBase = this.buildPersisted();
     this.dirtySinceBackup = false;
     this.syncRuntimeRegistries();
     if (recovered) {

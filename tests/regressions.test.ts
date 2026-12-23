@@ -149,6 +149,7 @@ describe('cross-page navigation (PR #2: Utilities > Weather settings)', () => {
     const app = read('src/app/App.tsx');
     expect(app).toContain('createAppSettingsNavigationListener');
     expect(app).toContain("document.addEventListener('fsc:navigate'");
+    expect(app).toContain("if (env === 'settings' && !clock) return;");
     expect(app).toContain("requestEnv('settings', () => rememberSettingsSection(requested))");
     const settings = read('src/settings/Settings.tsx');
     expect(settings).toContain('takeSettingsSection()');
@@ -174,6 +175,11 @@ describe('Edit in Studio and clock windows (PR #6)', () => {
     expect(between).toContain('if (!asked)');
     expect(between).toContain('return;');
     expect(app).toContain('guardOpenDesign(editorStore.state');
+    // The confirm modal must sit above the retained clock overlay.
+    const css = read('src/styles/app.css');
+    const modalZ = Number(css.match(/\.modal-backdrop\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+    const clockZ = Number(css.match(/\.clock-mode\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+    expect(modalZ).toBeGreaterThan(clockZ);
   });
 
   it('a pending design queue keeps the newest request and waits for the design store', () => {

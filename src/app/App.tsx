@@ -422,6 +422,9 @@ export function App() {
   /* ---------------- Cross-page navigation requests ---------------- */
   useEffect(() => {
     const handler = createAppSettingsNavigationListener((requested) => {
+      // When Settings is already mounted, its own listener switches section.
+      // Do not recreate a handoff that it just consumed.
+      if (env === 'settings' && !clock) return;
       // Remember the section only when the navigation is accepted; cancelling
       // the dirty-draft prompt must not leave a stale section for later.
       requestEnv('settings', () => rememberSettingsSection(requested));

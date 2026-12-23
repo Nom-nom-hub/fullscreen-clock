@@ -255,6 +255,39 @@ describe('stale desktop saves keep local edits, fail restores and force backup r
     expect(s.state.designs.map((d) => d.name)).toEqual(expect.arrayContaining(['Base', 'Local Edit', 'Remote Edit']));
   });
 
+  it('serializes overlapping saves from the same window so the second adopts the new revision', async () => {
+    const baseDesign = { id: 'design-base', name: 'Base', origin: 'user', elements: [] };
+    const savedPayloads: Array<{ state: PersistedState; opts?: SaveOptions }> = [];
+    let releaseFirst: () => void = () => undefined;
+    const blocked = new Promise<void>((r) => {
+      releaseFirst = r;
+    });
+    desktopAdapter.load = async () => state([baseDesign], 1);
+    desktopAdapter.save = async (payload, opts) => {
+      savedPayloads.push({ state: JSON.parse(JSON.stringify(payload)), opts });
+      if (savedPayloads.length === 1) {
+        await blocked;
+        return { saved: true, revision: 2 };
+      }
+      return { saved: true, revision: 3 };
+    };
+    const s = new AppStore();
+    await s.init();
+    const first = s.persistNow();
+    await Promise.resolve();
+    s.createBlankDesign('Second Save');
+    const second = s.persistNow();
+    releaseFirst();
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(savedPayloads).toHaveLength(2);
+    expect(savedPayloads[0].state.revision).toBe(1);
+    // The second save is built after the first accepted revision 2, never stale.
+    expect(savedPayloads[1].state.revision).toBe(2);
+    expect(savedPayloads[1].state.designs.some((d) => d.name === 'Second Save')).toBe(true);
+    expect(s.state.revision).toBe(3);
+  });
+
   it('restoreBackup reports failure when the save is rejected by a newer revision', async () => {
     const baseDesign = { id: 'design-base', name: 'Base', origin: 'user', elements: [] };
     const remoteDesign = { id: 'design-remote', name: 'Remote Edit', origin: 'user', elements: [] };

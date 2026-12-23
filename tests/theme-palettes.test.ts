@@ -15,7 +15,11 @@ const COLOR_RE = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b|(?:rgba?|h
 
 function hexToRgb(hex: string): Rgb | null {
   const h = hex.replace('#', '');
-  if (h.length === 8) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  if (h.length === 8) {
+    // Fully transparent colors are not visible; do not let them split signatures.
+    if (parseInt(h.slice(6, 8), 16) === 0) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
   if (h.length === 6) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
   if (h.length === 3) return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
   return null;
@@ -47,6 +51,10 @@ function parseColor(token: string): Rgb | null {
   if (!m) return null;
   const parts = m[2].split(/[,\s/]+/).filter(Boolean);
   if (parts.length < 3) return null;
+  if (parts[3] !== undefined) {
+    const alpha = parts[3].endsWith('%') ? parseFloat(parts[3]) / 100 : parseFloat(parts[3]);
+    if (Number.isFinite(alpha) && alpha <= 0) return null;
+  }
   const [a, b, c] = parts;
   if (m[1].toLowerCase().startsWith('rgb')) {
     const num = (v: string, max: number) => (v.endsWith('%') ? (parseFloat(v) / 100) * max : parseFloat(v));
@@ -137,6 +145,18 @@ function colorSignature(design: unknown): string {
         addColorString(s.color3, out);
         break;
       }
+      case 'image': {
+        // With no image source the renderer falls back to a gradient starting at bg.color.
+        const img = (bg.image && typeof bg.image === 'object' ? bg.image : {}) as Loose;
+        if (!img.src) addColorString(bg.color, out);
+        break;
+      }
+      case 'video': {
+        // With no video source the renderer shows bg.color as the backdrop.
+        const vid = (bg.video && typeof bg.video === 'object' ? bg.video : {}) as Loose;
+        if (!vid.src) addColorString(bg.color, out);
+        break;
+      }
       default:
         break;
     }
@@ -182,6 +202,23 @@ describe('palette signature', () => {
     expect(colorSignature(a)).toContain('#ff0000');
     expect(colorSignature(b)).toContain('#00ff00');
     expect(colorSignature(a)).not.toBe(colorSignature(b));
+  });
+
+  it('ignores fully transparent colors and includes visible empty image/video backdrops', () => {
+    const transparentA = { ...base, elements: [{ visible: true, style: { color: 'rgba(255, 0, 0, 0)' }, config: {} }], theme: {} };
+    const transparentB = { ...base, elements: [{ visible: true, style: { color: '#00ff0000' }, config: {} }], theme: {} };
+    expect(colorSignature(transparentA)).toBe(colorSignature(transparentB));
+
+    const imageRed = { ...base, canvas: { background: { type: 'image', color: '#ff0000', image: { src: '' } } }, elements: [], theme: {} };
+    const imageGreen = { ...base, canvas: { background: { type: 'image', color: '#00ff00', image: { src: '' } } }, elements: [], theme: {} };
+    expect(colorSignature(imageRed)).not.toBe(colorSignature(imageGreen));
+    const videoRed = { ...base, canvas: { background: { type: 'video', color: '#ff0000', video: { src: '' } } }, elements: [], theme: {} };
+    const videoGreen = { ...base, canvas: { background: { type: 'video', color: '#00ff00', video: { src: '' } } }, elements: [], theme: {} };
+    expect(colorSignature(videoRed)).not.toBe(colorSignature(videoGreen));
+    // A real source covers the fallback colour, so it is not part of the visible palette.
+    const imageSrcA = { ...base, canvas: { background: { type: 'image', color: '#ff0000', image: { src: 'a.png' } } }, elements: [], theme: {} };
+    const imageSrcB = { ...base, canvas: { background: { type: 'image', color: '#00ff00', image: { src: 'b.png' } } }, elements: [], theme: {} };
+    expect(colorSignature(imageSrcA)).toBe(colorSignature(imageSrcB));
   });
 
   it('ignores colors in inactive background fields and hidden elements', () => {

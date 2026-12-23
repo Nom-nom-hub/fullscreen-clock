@@ -289,6 +289,15 @@ describe('hour-cycle migration for existing marketplace installs (PR #4)', () =>
       if (el.type === 'word-clock') el.config.mode = '24h';
     }
     design.elements[0].name = 'My edited name';
+    const clockEl = design.elements.find((el) => ['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type))!;
+    design.variants = [
+      {
+        id: 'variant-night-139',
+        name: 'Night Variant',
+        durationSec: 5,
+        elements: [{ ...JSON.parse(JSON.stringify(clockEl)), id: `${clockEl.id}-variant`, name: 'Variant Clock', config: { ...JSON.parse(JSON.stringify(clockEl.config)), hourCycle: '24h' } }],
+      },
+    ];
     mem.set(
       'fsc.state.v1',
       JSON.stringify({
@@ -332,6 +341,13 @@ describe('hour-cycle migration for existing marketplace installs (PR #4)', () =>
       if (['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type)) expect(el.config.hourCycle).toBe('inherit');
       if (el.type === 'word-clock') expect(el.config.mode).toBe('inherit');
     }
+    // Saved variants of an installed design migrate too, keeping their own edits.
+    expect(d.variants).toHaveLength(1);
+    expect(d.variants![0].name).toBe('Night Variant');
+    expect(d.variants![0].durationSec).toBe(5);
+    const variantClock = d.variants![0].elements.find((el) => ['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock'].includes(el.type))!;
+    expect(variantClock.name).toBe('Variant Clock');
+    expect(variantClock.config.hourCycle).toBe('inherit');
     expect(s.state.migrations).toContain(HOUR_CYCLE_MIGRATION);
     await s.persistNow();
     const saved = JSON.parse(mem.get('fsc.state.v1')!);
