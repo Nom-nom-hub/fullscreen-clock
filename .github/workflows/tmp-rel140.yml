@@ -1,0 +1,25 @@
+name: Temp branch push 1.4.0
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch and extract 1.4.0 files
+        run: |
+          curl -fL -o /tmp/rel140.tar.gz "https://tmpfiles.org/dl/1797988661.307e791bb0d9e5cd/wtA64gL8Rvpm/rel140.tar.gz"
+          tar -xzf /tmp/rel140.tar.gz -C .
+      - name: Commit feature branch
+        run: |
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git rm -f .github/workflows/tmp-rel140.yml
+          git checkout -b release/1.4.0
+          git add -A
+          git commit -m "Add 1.4.0 features: local video backgrounds, fullscreen screensaver, per-monitor UI"
+          git push origin release/1.4.0
