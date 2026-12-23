@@ -412,6 +412,15 @@ export interface MonitorOverride {
   alwaysOnTop: boolean;
 }
 
+/** Automatic day/night design choice for one display. Times are local HH:MM. */
+export interface DayNightSchedule {
+  enabled: boolean;
+  dayDesignId: string | null;
+  nightDesignId: string | null;
+  dayStart: string;
+  nightStart: string;
+}
+
 /* ---------- App settings, alarms, collections ---------- */
 
 export interface ShortcutMap {
@@ -498,6 +507,8 @@ export interface Settings {
     overrides: Record<string, MonitorOverride>;
     /** Drop assignments for missing displays and refresh clock windows when displays change. */
     reconcileOnChange: boolean;
+    /** Automatic day/night design per display, keyed like assignments (or 'primary' on one display). */
+    dayNight: Record<string, DayNightSchedule>;
   };
   shortcuts: ShortcutMap[];
   weather: { enabled: boolean; city: string; latitude: number; longitude: number; units: 'metric' | 'imperial' };

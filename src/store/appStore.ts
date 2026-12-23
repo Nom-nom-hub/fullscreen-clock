@@ -39,6 +39,7 @@ import { OFFICIAL_CATALOG_URL } from '../services/marketplace';
 import { setRuntimeComponents } from '../clock/componentRegistry';
 import { registerPluginShaders } from '../clock/shaderRegistry';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
+import { removeDesignFromSchedules, sanitizeDayNightMap } from '../services/dayNight';
 
 export interface AppState {
   ready: boolean;
@@ -144,7 +145,7 @@ function deepMerge<T>(base: T, patch: unknown): T {
   for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
     const cur = (base as Record<string, unknown>)[k];
     // Keyed maps (monitor assignments / overrides) must be replaced, not merged, so clearing an entry works.
-    if ((k === 'assignments' || k === 'overrides') && v && typeof v === 'object' && !Array.isArray(v)) {
+    if ((k === 'assignments' || k === 'overrides' || k === 'dayNight') && v && typeof v === 'object' && !Array.isArray(v)) {
       out[k] = { ...(v as Record<string, unknown>) };
     } else if (cur && typeof cur === 'object' && !Array.isArray(cur) && v && typeof v === 'object' && !Array.isArray(v)) {
       out[k] = deepMerge(cur, v);
@@ -401,6 +402,7 @@ export class AppStore {
     if (!settings.monitors.overrides || typeof settings.monitors.overrides !== 'object' || Array.isArray(settings.monitors.overrides)) {
       settings.monitors = { ...settings.monitors, overrides: {} };
     }
+    settings.monitors = { ...settings.monitors, dayNight: sanitizeDayNightMap(settings.monitors.dayNight) };
     if (typeof settings.monitors.reconcileOnChange !== 'boolean') settings.monitors = { ...settings.monitors, reconcileOnChange: defaults.monitors.reconcileOnChange };
     for (const key of ['backups', 'history', 'screensaver', 'accessibility', 'performance'] as const) {
       if (!settings[key] || typeof settings[key] !== 'object' || Array.isArray(settings[key])) {
@@ -828,7 +830,14 @@ export class AppStore {
       designs: this.state.designs.filter((x) => x.id !== id),
       favorites: this.state.favorites.filter((f) => f !== id),
       collections: this.state.collections.map((c) => ({ ...c, designIds: c.designIds.filter((x) => x !== id) })),
-      settings: { ...this.state.settings, monitors: { ...this.state.settings.monitors, assignments } },
+      settings: {
+        ...this.state.settings,
+        monitors: {
+          ...this.state.settings.monitors,
+          assignments,
+          dayNight: removeDesignFromSchedules(this.state.settings.monitors.dayNight, id),
+        },
+      },
     });
     return true;
   }
@@ -857,26 +866,77 @@ export class AppStore {
     return d;
   }
 
-  /** Import validated designs. Collisions get new ids; built-ins are never replaced. */
-  importDesigns(designs: Design[], asBundle = false): Design[] {
-    void asBundle;
+  /**
+   * Import validated designs with an explicit choice per design: replace an existing
+   * design in place (same id, so collections, displays and saved windows keep working),
+   * keep both (new id and a unique name), or skip. One state update for the whole set.
+   */
+  importDesignsResolved(designs: Design[], resolutions: { choice: 'replace' | 'keep' | 'skip'; existingId?: string }[]): {
+    added: Design[];
+    replaced: Design[];
+    skipped: number;
+    ids: (string | null)[];
+  } {
     const existing = this.state.designs;
-    const builtinIds = new Set(existing.filter((d) => d.origin === 'builtin').map((d) => d.id));
-    const usedIds = new Set(existing.map((d) => d.id));
+    const working = [...existing];
     const added: Design[] = [];
+    const replaced: Design[] = [];
+    const ids: (string | null)[] = [];
+    let skipped = 0;
     const now = new Date().toISOString();
-    for (const raw of designs) {
+    for (let i = 0; i < designs.length; i++) {
+      const raw = designs[i];
+      const res = resolutions[i] ?? { choice: 'keep' as const };
+      if (res.choice === 'skip') {
+        skipped++;
+        ids.push(null);
+        continue;
+      }
+      const target = res.choice === 'replace' && res.existingId
+        ? working.find((d) => d.id === res.existingId && d.origin !== 'builtin')
+        : undefined;
+      if (res.choice === 'replace' && res.existingId && !target) {
+        // The design to replace vanished (for example, deleted in another window).
+        // Do not silently add it as a new design or exceed the custom-design limit.
+        skipped++;
+        ids.push(null);
+        continue;
+      }
       const d: Design = JSON.parse(JSON.stringify(raw));
-      if (usedIds.has(d.id) || builtinIds.has(d.id)) d.id = newId('design');
-      usedIds.add(d.id);
+      if (target) {
+        const next: Design = {
+          ...d,
+          id: target.id,
+          name: target.name,
+          origin: target.origin,
+          presetKey: undefined,
+          createdAt: target.createdAt,
+          updatedAt: now,
+        };
+        const idx = working.findIndex((x) => x.id === target.id);
+        working[idx] = next;
+        replaced.push(next);
+        ids.push(next.id);
+        continue;
+      }
+      if (!d.id || working.some((x) => x.id === d.id)) d.id = newId('design');
+      const id = d.id;
       d.origin = 'imported';
       d.presetKey = undefined;
-      d.name = uniqueName(d.name || 'Imported Design', [...existing, ...added]);
+      d.name = uniqueName(d.name || 'Imported Design', working);
       d.updatedAt = now;
+      working.push(d);
       added.push(d);
+      ids.push(id);
     }
-    this.set({ designs: [...existing, ...added] });
-    return added;
+    if (added.length || replaced.length) this.set({ designs: working });
+    return { added, replaced, skipped, ids };
+  }
+
+  /** Import validated designs, keeping both copies on a name clash (older callers). */
+  importDesigns(designs: Design[], asBundle = false): Design[] {
+    void asBundle;
+    return this.importDesignsResolved(designs, designs.map(() => ({ choice: 'keep' as const }))).added;
   }
 
   restorePreset() {
@@ -917,12 +977,32 @@ export class AppStore {
 
   /* ----- Collections ----- */
   createCollection(name: string): Collection {
-    const c: Collection = { id: newId('col'), name: name.trim().slice(0, 60) || 'Collection', designIds: [], createdAt: new Date().toISOString() };
+    const clean = name.trim().slice(0, 60) || 'Collection';
+    const existing = this.state.collections.find((c) => c.name.toLowerCase() === clean.toLowerCase());
+    if (existing) return existing;
+    const c: Collection = { id: newId('col'), name: clean, designIds: [], createdAt: new Date().toISOString() };
     this.set({ collections: [...this.state.collections, c] });
     return c;
   }
+  renameCollection(id: string, name: string): boolean {
+    const clean = name.trim().slice(0, 60);
+    if (!clean) return false;
+    if (this.state.collections.some((c) => c.id !== id && c.name.toLowerCase() === clean.toLowerCase())) return false;
+    this.set({ collections: this.state.collections.map((c) => (c.id === id ? { ...c, name: clean } : c)) });
+    return true;
+  }
   deleteCollection(id: string) {
     this.set({ collections: this.state.collections.filter((c) => c.id !== id) });
+  }
+  /** Move a collection up or down in the chosen Library section order. */
+  reorderCollection(id: string, delta: -1 | 1): boolean {
+    const list = [...this.state.collections];
+    const i = list.findIndex((c) => c.id === id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return false;
+    [list[i], list[j]] = [list[j], list[i]];
+    this.set({ collections: list });
+    return true;
   }
   toggleInCollection(collectionId: string, designId: string) {
     this.set({
@@ -930,6 +1010,45 @@ export class AppStore {
         c.id === collectionId ? { ...c, designIds: c.designIds.includes(designId) ? c.designIds.filter((x) => x !== designId) : [...c.designIds, designId] } : c
       ),
     });
+  }
+  addToCollection(collectionId: string, designId: string): boolean {
+    const c = this.state.collections.find((x) => x.id === collectionId);
+    if (!c || c.designIds.includes(designId)) return false;
+    this.set({ collections: this.state.collections.map((x) => (x.id === collectionId ? { ...x, designIds: [...x.designIds, designId] } : x)) });
+    return true;
+  }
+  removeFromCollection(collectionId: string, designId: string): boolean {
+    const c = this.state.collections.find((x) => x.id === collectionId);
+    if (!c || !c.designIds.includes(designId)) return false;
+    this.set({ collections: this.state.collections.map((x) => (x.id === collectionId ? { ...x, designIds: x.designIds.filter((d) => d !== designId) } : x)) });
+    return true;
+  }
+  /** Move a design out of one collection and to the end of another, keeping any other memberships. */
+  moveDesignBetweenCollections(fromCollectionId: string, toCollectionId: string, designId: string): boolean {
+    if (fromCollectionId === toCollectionId) return false;
+    const from = this.state.collections.find((c) => c.id === fromCollectionId);
+    const to = this.state.collections.find((c) => c.id === toCollectionId);
+    if (!from || !to || !from.designIds.includes(designId)) return false;
+    this.set({
+      collections: this.state.collections.map((c) => {
+        if (c.id === fromCollectionId) return { ...c, designIds: c.designIds.filter((d) => d !== designId) };
+        if (c.id === toCollectionId) return { ...c, designIds: c.designIds.includes(designId) ? c.designIds : [...c.designIds, designId] };
+        return c;
+      }),
+    });
+    return true;
+  }
+  /** Move a design up or down inside its collection's chosen order. */
+  reorderCollectionDesign(collectionId: string, designId: string, delta: -1 | 1): boolean {
+    const c = this.state.collections.find((x) => x.id === collectionId);
+    if (!c) return false;
+    const ids = [...c.designIds];
+    const i = ids.indexOf(designId);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return false;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    this.set({ collections: this.state.collections.map((x) => (x.id === collectionId ? { ...x, designIds: ids } : x)) });
+    return true;
   }
 
   /* ----- Reusable components ----- */
@@ -1230,7 +1349,14 @@ export class AppStore {
       components: this.state.components.filter((c) => !cIds.has(c.id)),
       favorites: this.state.favorites.filter((f) => !removedDesignIds.has(f)),
       collections: this.state.collections.map((c) => ({ ...c, designIds: c.designIds.filter((x) => !removedDesignIds.has(x)) })),
-      settings: { ...this.state.settings, monitors: { ...this.state.settings.monitors, assignments } },
+      settings: {
+        ...this.state.settings,
+        monitors: {
+          ...this.state.settings.monitors,
+          assignments,
+          dayNight: Array.from(removedDesignIds).reduce((map, id) => removeDesignFromSchedules(map, id), this.state.settings.monitors.dayNight),
+        },
+      },
       marketplace: { ...m, installed: m.installed.filter((it) => it.installId !== installId), shaders: m.shaders.filter((s) => !sIds.has(s.id)) },
     });
     this.syncRuntimeRegistries();

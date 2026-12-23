@@ -15,13 +15,15 @@ pub struct ClockWindowInfo {
     pub monitor_id: Option<u32>,
     pub theme: Option<String>,
     pub screensaver: bool,
+    pub always_on_top: bool,
 }
 
-fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>, bool) {
+fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>, bool, bool) {
     let mut design = None;
     let mut monitor = None;
     let mut theme = None;
     let mut screensaver = false;
+    let mut always_on_top = false;
     if let Ok(url) = window.url() {
         for (key, value) in url.query_pairs() {
             match key.as_ref() {
@@ -29,11 +31,12 @@ fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option
                 "monitor" => monitor = value.parse::<u32>().ok(),
                 "theme" if value == "light" || value == "dark" => theme = Some(value.to_string()),
                 "screensaver" if value == "1" => screensaver = true,
+                "top" if value == "1" => always_on_top = true,
                 _ => {}
             }
         }
     }
-    (design, monitor, theme, screensaver)
+    (design, monitor, theme, screensaver, always_on_top)
 }
 
 fn sanitize_token(s: &str, max: usize) -> String {
@@ -114,6 +117,9 @@ pub fn open_clock_window(
     if screensaver == Some(true) {
         url.push_str("&screensaver=1");
     }
+    if always_on_top == Some(true) {
+        url.push_str("&top=1");
+    }
 
     let window = WebviewWindowBuilder::new(app, label.as_str(), WebviewUrl::App(url.into()))
         .title("Fullscreen Clock")
@@ -172,13 +178,14 @@ pub fn list_clock_windows(app: AppHandle) -> Result<Vec<ClockWindowInfo>, String
         .into_iter()
         .filter(|(label, _)| label.starts_with("clock-"))
         .map(|(label, window)| {
-            let (design_id, monitor_id, theme, screensaver) = window_params(&window);
+            let (design_id, monitor_id, theme, screensaver, always_on_top) = window_params(&window);
             ClockWindowInfo {
                 label,
                 design_id,
                 monitor_id,
                 theme,
                 screensaver,
+                always_on_top,
             }
         })
         .collect();
@@ -208,7 +215,7 @@ pub fn refresh_clock_windows_internal(app: &AppHandle) {
         if !label.starts_with("clock-") {
             continue;
         }
-        let (_, monitor_id, _, _) = window_params(&window);
+        let (_, monitor_id, _, _, _) = window_params(&window);
         if let Some(mid) = monitor_id {
             if let Some(m) = monitors.get(mid as usize) {
                 let _ = window.set_position(*m.position());

@@ -1,5 +1,17 @@
 # Daily log
 
+## 2026-12-23 — cycle 1.6.0 (collections, import conflicts, day/night, defect pass, release)
+
+All times UTC.
+
+- **Collections.** Implemented ordered collection data + store operations, Library collection sections/Other designs, move/reorder/rename/delete, collection picker with Move here, portable export filtering and import merge, legacy files without collections. `tests/rel160-collections.test.ts` (9).
+- **Import conflicts.** Added shared Import designs preview with counts and per-design Replace / Keep both / Skip; custom replace keeps id/name/origin/createdAt and collections, displays, schedules and windows; built-ins only Keep both/Skip; skipped videos not stored; rollback intact. `tests/rel160-import-conflicts.test.ts` (10).
+- **Day/night design.** Added `settings.monitors.dayNight`, whole-minute period logic with no flip-flop, one-design fallback, equal-time day, per-display Settings card, minute tick, schedule resolution in Present/Test/Open clock/restored windows/screensaver and in-window clock, open-clock-window replacement preserving display/tone/always-on-top/screensaver, persistence and cleanup, dedupe remap. Rust clock window info now reports `always_on_top` from `top=1`. `tests/rel160-daynight.test.ts` (14).
+- **Defect pass.** Found and fixed with regression tests: skip-all bundle previously created empty collections and added alarms; vanished replace target could add an uncounted design; primary schedule disappeared when a second display appeared; Library inline collection-create on an existing name toggled the design out; New collection accepted duplicate names; saved windows stored the scheduled period design instead of the chosen one.
+- **Browser review.** Chromium on the local dev build at 1600×900 and 1366×700 dark/light: Library collection sections (two populated, one empty, Other designs), Import designs preview dialog (1 new, 1 conflict, collections note), Settings → Display Day and night design card (Night now, design pickers, switch times). No horizontal overflow. Screenshots saved as `docs/screenshots/rel160-*.png`. Not checked on a real Windows PC.
+- **Local gates.** `npx tsc --noEmit` pass; `npx vitest run` 41 files / 438 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host-name scan clean. No local Rust toolchain.
+- **Release:** pending final publish; recorded in `engineering/quality-report.md` after PR, tag, Release workflow and landing.
+
 ## 2026-12-23 — cycle 1.5.0 (12-hour fix, portable design files, single-display cards review, quiet polish)
 
 All times UTC.
@@ -10,7 +22,8 @@ All times UTC.
 - **4. Quiet polish.** Backup list/actions show plain errors; Open clock windows retry notice; Library empty-state wording; Library cards use `role="group"` with real focusable buttons. `tests/rel150-polish.test.ts` 6 tests.
 - **PR #17 review.** Sourcery posted 20 inline findings and CodeRabbit 13; all 33 were judged valid and fixed in commits `38ed1a2` and `9b98eea`: remote media rejection, inline-video truncation, MIME/name checks, 40-video/200-design/UTF-8 export limits, capacity recheck and normal-action limits, collection mapping, alarm validation, persistence rollback, cross-window cleanup guard, variant cleanup, fresh-install migration markers, strict backup/delete/window failures, single toast, restore rollback, display picker normalization and stronger tests. Sourcery skipped re-review after follow-ups; CodeRabbit auto review is disabled below 10 stars.
 - **Local gates after review:** `npx tsc --noEmit` pass; `npx vitest run` 38 files / 405 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host-name scan clean. No local Rust toolchain.
-- **Release:** pending merge, tag `v1.5.0`, Release run/assets check, landing page “New in 1.5.0” and final docs facts. Not checked on a real Windows PC.
+- **Release:** PR #17 merged to `main` at `7c7b84521b9f167306d9348b330c412d398546b1`; tag `v1.5.0` created at the same commit. Release run `51229886120` on `windows-latest` succeeded: Rust tests, frontend tests (38 files / 405 tests), build and publish. Assets: `Fullscreen.Clock_1.5.0_x64-setup.exe` 2,799,633 bytes, its `.sig` 448 bytes, `Fullscreen.Clock_1.5.0_x64_en-US.msi` 3,653,632 bytes, its `.sig` 448 bytes, `latest.json` 751 bytes. Verified `releases/latest` → `v1.5.0` (not draft, not pre-release), `latest.json` 1.5.0, installer range HTTP 206 (`bytes 0-1023/2799633`), MSI HTTP 200, release page HTTP 200.
+- **Landing:** `gh-pages` commit `d9b416bc0050a0d4a024b7fd488764e25f079ffb` “Landing site: New in 1.5.0” (authored `github-actions[bot]`): nav `#new150`, hero and download copy version 1.5.0, four new cards (12-hour fix and own format, portable design files with videos, single-display window cards, quiet polish and review fixes), no remaining `1.4.0` text. Live page checked (New in 1.5.0 ×2, Version 1.5.0 ×3, `id="new150"`, no `1.4.0`). Temporary workflows removed; `main` workflows are `marketplace.yml` and `release.yml`. Not checked on a real Windows PC.
 
 ## 2026-12-23 — cycle 1.4.0 (local video backgrounds, fullscreen screensaver, per-monitor UI, PR #16 review, release)
 

@@ -1,6 +1,24 @@
-import type { Design } from '../schema/types';
-import { exportBundle, exportDesign, exportDesigns, importDesignText, libraryCapacityError, MAX_LIBRARY_DESIGNS, MAX_PORTABLE_FILE_BYTES, type PortableAsset } from '../schema/io';
-import { base64DecodedLength, findPortableAssetRefs, MAX_PORTABLE_VIDEOS, portableTextByteLength, remapPortableAssets, videoMimeTypeForName } from '../schema/portable';
+import type { Collection, Design } from '../schema/types';
+import {
+  exportBundle,
+  exportDesign,
+  exportDesigns,
+  importDesignText,
+  libraryCapacityError,
+  MAX_LIBRARY_DESIGNS,
+  MAX_PORTABLE_FILE_BYTES,
+  type PortableAsset,
+  type PortableCollection,
+} from '../schema/io';
+import {
+  base64DecodedLength,
+  findPortableAssetRefs,
+  inspectDesignMedia,
+  MAX_PORTABLE_VIDEOS,
+  portableTextByteLength,
+  remapPortableAssets,
+  videoMimeTypeForName,
+} from '../schema/portable';
 import { readVideoAssetForPortableExport, releasePortableVideoGuard, removeStoredPortableVideo, storePortableVideoAsset } from './videoBackground';
 import { appStore, type AppStore } from '../store/appStore';
 
@@ -35,34 +53,56 @@ async function collectAssets(designs: Design[]): Promise<{ assets: PortableAsset
   return { assets, warnings };
 }
 
+/** Collections that contain at least one exported design, filtered to the exported set in chosen order. */
+export function collectionsForExport(collections: Collection[], designs: Design[]): PortableCollection[] {
+  const ids = new Set(designs.map((d) => d.id));
+  const out: PortableCollection[] = [];
+  for (const c of collections) {
+    const designIds = c.designIds.filter((id) => ids.has(id));
+    if (designIds.length === 0) continue;
+    out.push({ name: c.name, designIds, createdAt: c.createdAt });
+  }
+  return out;
+}
+
+/** Collections for a full backup: keep every collection name and order; keep only exported members. */
+function collectionsForBundle(collections: Collection[], designs: Design[]): PortableCollection[] {
+  const ids = new Set(designs.map((d) => d.id));
+  return collections.map((c) => ({ name: c.name, designIds: c.designIds.filter((id) => ids.has(id)), createdAt: c.createdAt }));
+}
+
 async function buildText(
   designs: Design[],
   kind: ExportKind,
   extra: { alarms?: unknown[]; collections?: unknown[]; settings?: unknown } = {},
+  collectionsForFile: PortableCollection[] = [],
 ): Promise<PortableExportResult> {
   if (designs.length > MAX_LIBRARY_DESIGNS) {
     throw new Error(`A portable file can hold at most ${MAX_LIBRARY_DESIGNS} designs. Untick some designs, then export again.`);
   }
   const { assets, warnings } = await collectAssets(designs);
   let text: string;
-  if (kind === 'design') text = exportDesign(designs[0], assets);
-  else if (kind === 'designs') text = exportDesigns(designs, assets);
-  else text = exportBundle({ designs, assets, ...extra });
+  if (kind === 'design') text = exportDesign(designs[0], assets, collectionsForFile);
+  else if (kind === 'designs') text = exportDesigns(designs, assets, collectionsForFile);
+  else {
+    const rawCollections = Array.isArray(extra.collections) ? (extra.collections as Collection[]) : [];
+    text = exportBundle({ ...extra, collections: collectionsForBundle(rawCollections, designs), designs, assets });
+  }
   if (portableTextByteLength(text) > MAX_PORTABLE_FILE_BYTES) {
     throw new Error('This export would be larger than 72 MB. Remove some videos or export fewer designs at once.');
   }
   return { text, warnings, assetCount: assets.length };
 }
 
-/** One design, as one portable file that includes its local video files. */
-export async function exportPortableDesign(design: Design): Promise<PortableExportResult> {
-  return buildText([design], 'design');
+/** One design, as one portable file that includes its local video files and collections. */
+export async function exportPortableDesign(design: Design, collections: Collection[] = appStore.state.collections): Promise<PortableExportResult> {
+  return buildText([design], 'design', {}, collectionsForExport(collections, [design]));
 }
 
-/** A chosen set of designs, as one portable file that includes their local video files. */
-export async function exportPortableDesigns(designs: Design[]): Promise<PortableExportResult> {
+/** A chosen set of designs, as one portable file that includes their local video files and collections. */
+export async function exportPortableDesigns(designs: Design[], collections: Collection[] = appStore.state.collections): Promise<PortableExportResult> {
   if (designs.length === 0) throw new Error('Choose at least one design to export.');
-  return buildText(designs, 'designs');
+  return buildText(designs, 'designs', {}, collectionsForExport(collections, designs));
 }
 
 /** Full backup bundle (designs, alarms, collections, settings) with local video files included. */
@@ -70,11 +110,47 @@ export async function exportPortableBundle(designs: Design[], extra: { alarms?: 
   return buildText(designs, 'bundle', extra);
 }
 
+export type ImportConflictChoice = 'replace' | 'keep' | 'skip';
+
+export interface ImportPlanItem {
+  index: number;
+  name: string;
+  duplicate: boolean;
+  existingId: string | null;
+  existingName: string | null;
+  /** Built-in presets can never be replaced; they are offered Keep both or Skip only. */
+  replaceable: boolean;
+}
+
+export interface PortableImportPlan {
+  kind: 'design' | 'designs' | 'bundle';
+  items: ImportPlanItem[];
+  newCount: number;
+  duplicateCount: number;
+  collectionCount: number;
+  alarmCount: number;
+  warnings: string[];
+}
+
+export interface ImportChoiceCounts {
+  new: number;
+  replace: number;
+  keepBoth: number;
+  skip: number;
+  total: number;
+}
+
 export interface PortableImportOutcome {
+  /** Newly added designs (new names or Keep both copies). */
   added: Design[];
+  /** Existing designs replaced in place (same id). */
+  replaced: Design[];
+  skipped: number;
   kind: 'design' | 'designs' | 'bundle';
   extras: number;
   warnings: string[];
+  importedCount: number;
+  collections: number;
 }
 
 function errorText(e: unknown): string {
@@ -82,23 +158,125 @@ function errorText(e: unknown): string {
   return message && message !== 'undefined' ? message : 'The file could not be imported.';
 }
 
+function findExistingByName(designs: Design[], name: string): Design | undefined {
+  const key = name.trim().toLowerCase();
+  const hits = designs.filter((d) => d.name.trim().toLowerCase() === key);
+  return hits.find((d) => d.origin !== 'builtin') ?? hits[0];
+}
+
 /**
- * Validate the whole file, store its video files under fresh local ids, remap references and only
- * then add the designs to the library. On any failure, newly stored video files are removed and
- * the library is unchanged.
+ * Validate a file and compare its design names with the library without changing anything.
+ * The import dialog uses this to show conflicts and counts before the user chooses.
  */
-export async function importPortableText(text: string, store: AppStore = appStore): Promise<PortableImportOutcome> {
+export function planPortableImport(text: string, store: AppStore = appStore): PortableImportPlan {
   const res = importDesignText(text);
   if (!res.ok) throw new Error(res.error);
+  const items: ImportPlanItem[] = res.designs.map((design, index) => {
+    const existing = findExistingByName(store.state.designs, design.name);
+    return {
+      index,
+      name: design.name,
+      duplicate: !!existing,
+      existingId: existing?.id ?? null,
+      existingName: existing?.name ?? null,
+      replaceable: !!existing && existing.origin !== 'builtin',
+    };
+  });
+  return {
+    kind: res.kind,
+    items,
+    newCount: items.filter((x) => !x.duplicate).length,
+    duplicateCount: items.filter((x) => x.duplicate).length,
+    collectionCount: res.collections.length,
+    alarmCount: res.kind === 'bundle' && res.bundle && Array.isArray(res.bundle.alarms) ? res.bundle.alarms.length : 0,
+    warnings: res.warnings,
+  };
+}
 
+/** Normalise a choice for one incoming design: new designs are always added; built-ins never replace. */
+export function normalizedImportChoice(item: ImportPlanItem, choice: ImportConflictChoice | undefined): 'new' | 'replace' | 'keep' | 'skip' {
+  if (!item.duplicate) return 'new';
+  if (choice === 'skip') return 'skip';
+  if (choice === 'replace' && item.replaceable) return 'replace';
+  return 'keep';
+}
+
+/** Counts shown in the import dialog: how many are new, replace, keep both or skipped. */
+export function importPlanCounts(plan: PortableImportPlan, choices: Record<number, ImportConflictChoice>): ImportChoiceCounts {
+  const counts: ImportChoiceCounts = { new: 0, replace: 0, keepBoth: 0, skip: 0, total: plan.items.length };
+  for (const item of plan.items) {
+    const choice = normalizedImportChoice(item, choices[item.index]);
+    if (choice === 'new') counts.new++;
+    else if (choice === 'replace') counts.replace++;
+    else if (choice === 'keep') counts.keepBoth++;
+    else counts.skip++;
+  }
+  return counts;
+}
+
+/**
+ * Validate the whole file, ask the store for the chosen replace/keep/skip result, store only
+ * video files used by imported designs under fresh local ids, remap references, restore
+ * collections and extras, and save once. On any failure, newly stored video files are removed
+ * and the library, collections and alarms are restored to the previous snapshot.
+ */
+export async function importPortableText(
+  text: string,
+  store: AppStore = appStore,
+  options: { choices?: Record<number, ImportConflictChoice> } = {},
+): Promise<PortableImportOutcome> {
+  const res = importDesignText(text);
+  if (!res.ok) throw new Error(res.error);
+  const choices = options.choices ?? {};
+  const items: ImportPlanItem[] = res.designs.map((design, index) => {
+    const existing = findExistingByName(store.state.designs, design.name);
+    return {
+      index,
+      name: design.name,
+      duplicate: !!existing,
+      existingId: existing?.id ?? null,
+      existingName: existing?.name ?? null,
+      replaceable: !!existing && existing.origin !== 'builtin',
+    };
+  });
+  const resolutions = items.map((item) => {
+    const choice = normalizedImportChoice(item, choices[item.index]);
+    if (choice === 'skip') return { choice: 'skip' as const };
+    if (choice === 'replace') return { choice: 'replace' as const, existingId: item.existingId ?? undefined };
+    return { choice: 'keep' as const };
+  });
+
+  // Only new names and Keep both copies add to the custom design count; replace and skip do not.
+  const adds = resolutions.filter((r) => r.choice === 'keep').length;
   const existingCustom = store.state.designs.filter((d) => d.origin !== 'builtin').length;
-  const capacity = libraryCapacityError(existingCustom, res.designs.length);
+  const capacity = libraryCapacityError(existingCustom, adds);
   if (capacity) throw new Error(capacity);
 
+  // Only video files used by designs that are actually imported are stored.
+  const selectedDesigns = res.designs.filter((_, i) => resolutions[i].choice !== 'skip');
+  if (selectedDesigns.length === 0) {
+    // Skipping every design is a clean no-op, even for a bundle with collections and alarms.
+    return {
+      added: [],
+      replaced: [],
+      skipped: resolutions.length,
+      kind: res.kind,
+      extras: 0,
+      warnings: res.warnings,
+      importedCount: 0,
+      collections: 0,
+    };
+  }
+  const needed = new Set<string>();
+  for (const design of selectedDesigns) {
+    const media = inspectDesignMedia(design, design.name);
+    if (media.ok) media.refs.forEach((id) => needed.add(id));
+  }
   const map = new Map<string, string>();
   const stored: string[] = [];
   try {
     for (const asset of res.assets) {
+      if (!needed.has(asset.id)) continue;
       const saved = await storePortableVideoAsset(asset);
       map.set(asset.id, saved.id);
       stored.push(saved.id);
@@ -111,7 +289,7 @@ export async function importPortableText(text: string, store: AppStore = appStor
   // Another window may have added designs while videos were being stored.
   const capacityNow = libraryCapacityError(
     store.state.designs.filter((d) => d.origin !== 'builtin').length,
-    res.designs.length,
+    adds,
   );
   if (capacityNow) {
     for (const id of stored) await removeStoredPortableVideo(id);
@@ -121,28 +299,32 @@ export async function importPortableText(text: string, store: AppStore = appStor
   const remapped = remapPortableAssets(res.designs, map);
   const before = store.state;
   let added: Design[] = [];
+  let replaced: Design[] = [];
+  let skipped = 0;
   let extras = 0;
+  let importCollections = 0;
   try {
-    added = store.importDesigns(remapped, res.kind === 'bundle');
+    const result = store.importDesignsResolved(remapped, resolutions);
+    added = result.added;
+    replaced = result.replaced;
+    skipped = result.skipped;
+    const idMap = new Map<string, string>();
+    result.ids.forEach((newId, i) => {
+      if (newId) idMap.set(res.designs[i].id, newId);
+    });
+
+    for (const c of res.collections) {
+      const mappedMembers = (c.designIds ?? []).map((oldId) => idMap.get(oldId)).filter((id): id is string => !!id);
+      if (mappedMembers.length === 0 && res.kind !== 'bundle') continue;
+      const existing = store.state.collections.find((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
+      const col = existing ?? store.createCollection(c.name);
+      if (!existing) extras++;
+      importCollections++;
+      for (const id of mappedMembers) store.addToCollection(col.id, id);
+    }
+
     if (res.kind === 'bundle') {
       const b = res.bundle;
-      const idMap = new Map<string, string>();
-      remapped.forEach((d, i) => idMap.set(d.id, added[i].id));
-      if (Array.isArray(b.collections)) {
-        for (const c of b.collections as { name?: string; designIds?: unknown[] }[]) {
-          if (c && typeof c.name === 'string') {
-            const col = store.createCollection(c.name);
-            extras++;
-            if (Array.isArray(c.designIds)) {
-              for (const oldId of c.designIds) {
-                if (typeof oldId !== 'string') continue;
-                const mapped = idMap.get(oldId);
-                if (mapped) store.toggleInCollection(col.id, mapped);
-              }
-            }
-          }
-        }
-      }
       if (Array.isArray(b.alarms)) {
         for (const a of b.alarms as { time?: string; label?: string; days?: number[]; sound?: string }[]) {
           if (a && typeof a.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) {
@@ -167,5 +349,14 @@ export async function importPortableText(text: string, store: AppStore = appStor
     for (const id of stored) releasePortableVideoGuard(id);
   }
 
-  return { added, kind: res.kind, extras, warnings: res.warnings };
+  return {
+    added,
+    replaced,
+    skipped,
+    kind: res.kind,
+    extras,
+    warnings: res.warnings,
+    importedCount: added.length + replaced.length,
+    collections: importCollections,
+  };
 }

@@ -2,8 +2,10 @@
  * Screensaver helpers: when it is due, what it shows, and where the drifting clock box is.
  * Pure functions so the timing, mode and bounce rules can be unit-tested.
  */
+import type { Settings } from '../schema/types';
 import type { MonitorLike } from './monitors';
 import { designForMonitor } from './monitors';
+import { effectiveDesignForMonitor } from './dayNight';
 
 /** True when the screensaver is enabled and there was no input for `idleMinutes`. */
 export function isScreensaverDue(lastInputAt: number, nowMs: number, idleMinutes: number, enabled: boolean): boolean {
@@ -49,6 +51,53 @@ export function screensaverMonitorTargets(
     monitorId: m.id,
     designId: designForMonitor(m.id, assignments, defaultDesignId, m.key) ?? defaultDesignId,
   }));
+}
+
+/** Apply an active day/night schedule to the per-display screensaver targets. */
+export function applyScheduleToScreensaverTargets(
+  targets: { monitorId: number; designId: string }[],
+  monitors: MonitorLike[],
+  settings: Settings,
+  now: Date | number,
+  designExists?: (id: string) => boolean,
+): { monitorId: number; designId: string }[] {
+  if (!monitors.length) return targets;
+  return targets.map((t) => {
+    const monitor = monitors.find((m) => m.id === t.monitorId) ?? monitors.find((m) => m.isPrimary) ?? monitors[0];
+    if (!monitor) return t;
+    const designId = effectiveDesignForMonitor({
+      monitor,
+      totalMonitors: monitors.length,
+      schedules: settings.monitors.dayNight,
+      assignments: settings.monitors.assignments,
+      defaultDesignId: settings.defaultDesignId,
+      requestedDesignId: t.designId,
+      now,
+      designExists,
+    });
+    return designId ? { ...t, designId } : t;
+  });
+}
+
+/** Effective design for a display without a screensaver window list (browser overlay). */
+export function scheduledDesignForScreensaver(
+  monitors: MonitorLike[],
+  settings: Settings,
+  now: Date | number,
+  designExists?: (id: string) => boolean,
+): string | null {
+  const monitor = monitors.find((m) => m.isPrimary) ?? monitors[0];
+  if (!monitor) return settings.defaultDesignId;
+  return effectiveDesignForMonitor({
+    monitor,
+    totalMonitors: monitors.length,
+    schedules: settings.monitors.dayNight,
+    assignments: settings.monitors.assignments,
+    defaultDesignId: settings.defaultDesignId,
+    requestedDesignId: settings.defaultDesignId,
+    now,
+    designExists,
+  });
 }
 
 export interface ScreensaverExitTarget {

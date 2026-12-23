@@ -11,7 +11,7 @@
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/tests-405%20passing-3FA66B?style=flat-square)](#verification-status)
+[![Tests](https://img.shields.io/badge/tests-438%20passing-3FA66B?style=flat-square)](#verification-status)
 
 <img src="docs/screenshots/clock-dark.jpg" alt="Fullscreen Clock in Clock Mode, dark tone" width="100%" />
 
@@ -31,11 +31,11 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 - Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
 
-## What is new in 1.5.0
+## What is new in 1.6.0
 
-- **12-hour setting now reaches every clock.** Older custom and imported designs could keep a stored `24h`/`12h` choice and silently ignore Settings → Time. A one-time 1.5.0 migration switches those designs (base and saved variants) to follow the app setting. Designs that deliberately store their own format are labelled **Own 12-hour/24-hour format** in the Library, listed in Settings → Time, and marked in Studio with a **Use app setting** button. The setting applies to every renderer, Library/Studio/marketplace previews, monitor windows and the screensaver.
-- **Portable design export and import.** **Export set…** in the Library writes one JSON file with the chosen designs and any local video files they use (base64 inside the file, up to 48 MB per video, 72 MB per file). Import validates every design, asset, image and reference before changing anything; video files are stored under fresh local ids and references are remapped. Remote media links, inline videos that would be truncated, mismatched video types, invalid backup alarms, more than 40 videos, more than 200 designs and files over 72 MB are refused with one plain error and nothing is imported. The honest limit is 200 custom/imported designs, enforced by imports, marketplace installs, new designs, duplicates and save-as-new.
-- **Single-display clock window cards reviewed, quiet polish.** Settings → Display keeps Saved clock windows and Open clock windows on one display; the fixed display picker now shows **This display** once (disabled) instead of two names for the same screen. Backup failures show plain errors, the Open clock windows card offers Retry when checking fails, Library empty states tell a search miss from an empty library, and Library cards expose real buttons for keyboard users instead of nesting them inside a fake button.
+- **Collections with chosen order.** Group designs into named collections, reorder collections and the designs inside them, and move a design between collections. The Library shows collections as sections in your chosen order, plus an **Other designs** section for anything not grouped yet. Export set…, single-design export and backups carry collections on the same portable format; importing merges same-name collections while keeping existing members, and older files without collections still import cleanly.
+- **Clearer import merge controls.** Importing a design with the same name now opens a preview with counts for **new**, **replace**, **keep both** and **skip**. You choose per design: Replace keeps its id, collections, displays and saved windows; Keep both adds a renamed copy; Skip leaves the library unchanged. Built-in presets are never replaced. The whole set is validated and saved together, and skipping every design (including a backup bundle) changes nothing.
+- **Automatic day and night design.** Settings → Display has a Day and night design card for each display: pick a day design, a night design and the two switch hours. The display changes over on its own, including Present, Test, Open clock, restored windows and the fullscreen screensaver. Every open clock window is replaced at the switch while keeping its display, tone and always-on-top setting. Schedules survive a restart, a display with only one design set shows that design all day, and equal switch times keep the day design on. A single-display schedule keeps working when a second display is connected.
 
 ## Screenshots
 
@@ -123,6 +123,7 @@ See `docs/WINDOWS.md` for the Windows shell, installer configuration and native 
 
 Verified on this Linux cloud machine, in a real browser (Chromium), on a local production build (`npm run build`, then serve `dist`) at the viewports named below. Earlier rounds also used the dev server. No hosted web copy is used:
 
+- Release 1.6.0, viewed in Chromium on the local dev build at 1600×900 and 1366×700 in dark and light, with no horizontal overflow: Library collection sections (two populated collections, one empty, Other designs), the Import designs preview dialog with counts and conflict choices, and Settings → Display → Day and night design with day/night selects, switch times, Night now badge and single-design note. Screenshots: `docs/screenshots/rel160-library-sections-*.png`, `rel160-import-dialog-dark-1600x900.png`, `rel160-settings-daynight-*.png`. Automated switching and desktop window replacement are covered by unit tests; a real Windows multi-window check is still left for a Windows PC.
 - Library, Studio, Utilities and Settings render without console or page errors, in dark and light theme.
 - Studio interactions: add element, drag, resize, undo/redo, 12h switch, rename, save, save-as-new, persistence across reload, export download, import of a valid design and of a hostile file (unknown element type, invalid time zone, script strings, `javascript:` image URL). The hostile file is sanitised and never runs code.
 - Clock Mode opens from Studio and from a direct clock URL, and Escape exits. Presets render correctly in Clock Mode.

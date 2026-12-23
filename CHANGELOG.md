@@ -4,6 +4,27 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.6.0 — 2026-12-23
+
+### Added
+
+- **Collections.** Design Library now groups designs into named collections with your chosen order: collection chips and ordered sections, move collections up/down, reorder designs inside a collection, move a design between collections, rename and delete collections, and an **Other designs** section for ungrouped designs. Collections travel on the existing portable format (`collections` on single-design, design-set and bundle files). Design-set and single-design exports include only collections that contain an exported design, filtered to those designs; backups keep every collection name and order. Import merges same-name collections while keeping existing members and appending mapped imported members, and older files without `collections` still import cleanly. Deleting a design removes it from every collection.
+- **Import conflict controls.** Library **Import** and Settings → Storage import now open an **Import designs** preview with counts for **new**, **replace**, **keep both** and **skip**, and a per-design choice for every same-name conflict. Replace updates the existing custom design in place (same id, name, origin, createdAt, so collections, display assignments, day/night schedules and saved windows keep working); Keep both adds a renamed copy; Skip leaves the library unchanged. Built-in presets can only be kept or skipped. Skipped videos are never stored, all-or-nothing rollback still restores designs, collections, alarms and stored video files, and skipping every design (including a bundle) is a clean no-op.
+- **Automatic day/night design.** Settings → Display adds a **Day and night design** card per display with an enable switch, day and night design pickers, day and night start times (local device clock) and a current-period badge. An enabled schedule takes over that display in Present, Test, Open clock, restored saved windows and the fullscreen screensaver, and updates every open clock window at the switch by opening the scheduled replacement before closing the old one, preserving display, tone and always-on-top. Schedules are stored in `settings.monitors.dayNight` (keyed `primary` for one display, stable display key for multiple), sanitize on load, are remapped when duplicate designs merge, are cleaned when designs are deleted, survive restart, handle a display with only one design set, keep the day design when both switch times are equal, and evaluate at whole-minute granularity so they never flip back and forth around the switch time.
+- **Rust clock-window metadata.** `ClockWindowInfo` now reports `always_on_top` parsed from the window URL (`top=1`), and new clock windows carry `&top=1` when always-on-top is on, so a scheduled window replacement can preserve that setting. Rust builds and tests run in Release CI only (no local Rust toolchain).
+
+### Fixed
+
+- **Skipping every design in a bundle is now a true no-op.** Previously all designs skipped still created empty bundle collections and added bundle alarms, despite the dialog saying nothing would change. The import now returns before touching collections, alarms or videos when every design is skipped.
+- **A replace whose target vanished no longer adds a surprise design.** If the existing design to replace is deleted while videos are being stored, the store skips that replacement instead of adding it as a new design outside the custom-design capacity count.
+- **A single-display schedule survives a second display.** A schedule saved under `primary` still applies to the primary display after a second monitor appears, until that display gets its own schedule.
+- **Collection and saved-window UI edge cases.** Creating a collection from an existing collection name in the design's Collections dialog now adds the design instead of toggling it out, the New collection dialog rejects duplicate names, and saving a clock window remembers the chosen design rather than whichever day/night period happened to be showing.
+
+### Notes
+
+- Version 1.6.0 in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. New tests: `tests/rel160-collections.test.ts` (9), `tests/rel160-import-conflicts.test.ts` (10) and `tests/rel160-daynight.test.ts` (14). Suite: 41 files, 438 tests; `npx tsc --noEmit`, `npm run build`, marketplace validator (53 submissions valid), validator self-test and repository host-name scan pass. Browser review: Library collection sections, import preview dialog and Settings day/night card at 1600×900 and 1366×700 in dark and light with zero horizontal overflow. Rust tests and the Windows build run in Release CI only.
+- **Left for a real Windows PC:** native file dialogs for export/import, desktop video asset storage and playback, real multi-monitor layout and window placement, scheduled replacement of actual open clock windows (including always-on-top preservation and a failure keeping the old window), installation/update migration of a real 1.5.0 install, and screensaver launch on real displays. See `docs/WINDOWS.md` checklist items 29–33.
+
 ## 1.5.0 — 2026-12-23
 
 ### Fixed
