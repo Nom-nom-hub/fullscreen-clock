@@ -6,7 +6,7 @@
  * stores only `asset://<asset id>` plus an optional small poster data URL.
  */
 import { useEffect, useState } from 'react';
-import type { VideoBackground } from '../schema/types';
+import type { Design, VideoBackground } from '../schema/types';
 import { deleteVideoAsset, isDesktop, listVideoAssetsStrict, saveVideoAsset } from './desktop';
 import { MAX_VIDEO_BYTES, bytesToBase64, decodeBase64Strict, sniffVideoContainer, videoMimeTypeForName } from '../schema/portable';
 
@@ -50,6 +50,20 @@ export function isLocalVideo(video: Pick<VideoBackground, 'source' | 'src'>): bo
   return video.source === 'file' || video.src.startsWith('asset://');
 }
 
+/** Collect the local video asset ids referenced by a design's canvas and saved variants. */
+export function collectDesignVideoAssetIds(design: Design | null | undefined, refs: Set<string> = new Set()): Set<string> {
+  if (!design) return refs;
+  const collectBg = (b: Design['canvas']['background'] | undefined) => {
+    if (b?.type === 'video' && b.video.source === 'file') {
+      const id = assetIdFromSrc(b.video.src);
+      if (id) refs.add(id);
+    }
+  };
+  collectBg(design.canvas.background);
+  design.variants?.forEach((v) => collectBg(v.background));
+  return refs;
+}
+
 export function isSafePosterUrl(v: unknown): v is string {
   return typeof v === 'string' && v.length <= POSTER_LIMIT && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(v);
 }
@@ -60,49 +74,93 @@ const assetUrls = new Map<string, string>();
 const assetErrors = new Set<string>();
 
 /**
- * Imported videos are saved a moment before their design is committed. A guard shared through
- * localStorage keeps cleanup in another window from deleting them in that window of time.
+ * Imported videos are saved a moment before their design is committed. Guards stored as
+ * separate localStorage keys keep cleanup in another window from deleting them in that
+ * window of time, and let two windows mark different imports without overwriting each other.
  */
-const PENDING_GUARD_KEY = 'fsc.videoPendingImports.v1';
+const PENDING_GUARD_PREFIX = 'fsc.videoPendingImport.v1.';
+const ACTIVE_IMPORT_PREFIX = 'fsc.videoImportActive.v1.';
 const PENDING_GUARD_MS = 10 * 60 * 1000;
 
-function readPendingGuards(): Record<string, number> {
+function readGuardTimestamp(key: string): number | null {
   try {
-    if (typeof localStorage === 'undefined') return {};
-    const raw = localStorage.getItem(PENDING_GUARD_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : {};
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const out: Record<string, number> = {};
-    for (const [id, at] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof at === 'number' && Number.isFinite(at)) out[id] = at;
-    }
-    return out;
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    const at = Number(raw);
+    return Number.isFinite(at) ? at : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-function writePendingGuards(guards: Record<string, number>) {
+function storageKeysWithPrefix(prefix: string): string[] {
+  const keys: string[] = [];
+  try {
+    if (typeof localStorage === 'undefined') return keys;
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) keys.push(key);
+    }
+  } catch {
+    /* guard reads are best-effort */
+  }
+  return keys;
+}
+
+function isFreshGuard(key: string, now = Date.now()): boolean {
+  const at = readGuardTimestamp(key);
+  if (at === null) return false;
+  if (now - at < PENDING_GUARD_MS) return true;
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore stale guard cleanup failures */
+  }
+  return false;
+}
+
+function markPendingGuard(id: string) {
   try {
     if (typeof localStorage === 'undefined') return;
-    if (Object.keys(guards).length === 0) localStorage.removeItem(PENDING_GUARD_KEY);
-    else localStorage.setItem(PENDING_GUARD_KEY, JSON.stringify(guards));
+    localStorage.setItem(PENDING_GUARD_PREFIX + id, String(Date.now()));
   } catch {
     /* The guard is best-effort; storage failures keep the old behaviour. */
   }
 }
 
-function markPendingGuard(id: string) {
-  const guards = readPendingGuards();
-  guards[id] = Date.now();
-  writePendingGuards(guards);
+function clearPendingGuard(id: string) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(PENDING_GUARD_PREFIX + id);
+  } catch {
+    /* ignore */
+  }
 }
 
-function clearPendingGuard(id: string) {
-  const guards = readPendingGuards();
-  if (!(id in guards)) return;
-  delete guards[id];
-  writePendingGuards(guards);
+/** Mark a desktop save as in progress before the file becomes visible to cleanup. */
+function markActiveImport(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(ACTIVE_IMPORT_PREFIX + token, String(Date.now()));
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+function clearActiveImport(token: string | null) {
+  if (!token) return;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(ACTIVE_IMPORT_PREFIX + token);
+  } catch {
+    /* ignore */
+  }
+}
+
+function hasActiveImport(now = Date.now()): boolean {
+  return storageKeysWithPrefix(ACTIVE_IMPORT_PREFIX).some((key) => isFreshGuard(key, now));
 }
 
 /** Release the import guard once the design is committed or rolled back. */
@@ -270,13 +328,12 @@ export async function cleanupUnusedVideoAssets(referenced: Set<string>): Promise
     console.warn('Could not list local video assets for cleanup', e);
     return [];
   }
-  const pending = readPendingGuards();
-  const now = Date.now();
   const removed: string[] = [];
   for (const id of ids) {
     if (referenced.has(id)) continue;
-    const guardedAt = pending[id];
-    if (typeof guardedAt === 'number' && now - guardedAt < PENDING_GUARD_MS) continue;
+    // Re-read the shared guards right before deleting, so a fresh import in another window wins.
+    const now = Date.now();
+    if (isFreshGuard(PENDING_GUARD_PREFIX + id, now) || hasActiveImport(now)) continue;
     try {
       if (isDesktop()) await deleteVideoAsset(id);
       else await deleteBrowserVideo(id);
@@ -498,10 +555,18 @@ export async function storePortableVideoAsset(input: PortableVideoInput): Promis
   // The actual filename extension and detected container decide the MIME type used to store the video.
   const type = videoMimeTypeForName(safeName) ?? (container === 'webm' ? 'video/webm' : 'video/mp4');
   if (isDesktop()) {
-    const saved = await saveVideoAsset(safeName, input.dataBase64);
-    if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
-    // Guard the file before any further await, so cleanup in another window cannot see it as unused.
-    markPendingGuard(saved.id);
+    // Mark the import active before the desktop save, so cleanup in another window cannot
+    // delete the file between the shell registering it and this window recording its id.
+    const active = markActiveImport();
+    let saved: Awaited<ReturnType<typeof saveVideoAsset>>;
+    try {
+      saved = await saveVideoAsset(safeName, input.dataBase64);
+      if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
+      // Guard the exact id before clearing the active marker and before any further await.
+      markPendingGuard(saved.id);
+    } finally {
+      clearActiveImport(active);
+    }
     try {
       const core = await import('@tauri-apps/api/core');
       assetUrls.set(saved.id, core.convertFileSrc(saved.filePath));

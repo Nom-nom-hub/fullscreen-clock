@@ -93,7 +93,7 @@ export function sanitizeBackground(v: unknown): Background {
   const overlay = isObj(v.overlay) ? v.overlay : {};
   // Accept spec legacy shape: { type: 'solid', value: '#050505' }
   const legacyColor = typeof v.value === 'string' ? v.value : undefined;
-  const videoSrc = isSafeAssetUrl(vid.src) ? String(vid.src).slice(0, 4_000_000) : '';
+  const videoSrc = isSafeAssetUrl(vid.src) ? String(vid.src).trim().slice(0, 4_000_000) : '';
   return {
     type: pick(v.type, ['solid', 'gradient', 'image', 'video', 'animated', 'shader'] as const, d.type),
     color: color(v.color ?? legacyColor, d.color),

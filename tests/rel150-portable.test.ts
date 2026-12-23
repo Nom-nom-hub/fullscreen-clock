@@ -484,7 +484,7 @@ describe('1.5.0 portable design export and import', () => {
     expect(withVideo.state.designs.filter((d) => d.origin !== 'builtin')).toHaveLength(0);
     expect(withVideo.state.collections).toHaveLength(0);
     expect(fake.stores.get('videos')?.size ?? 0).toBe(0);
-    expect(mem.get('fsc.videoPendingImports.v1')).toBeUndefined();
+    expect([...mem.keys()].some((k) => k.startsWith('fsc.videoPendingImport') || k.startsWith('fsc.videoImportActive'))).toBe(false);
   });
 
   it('keeps an imported video safe from cleanup until the import commits or rolls back', async () => {
