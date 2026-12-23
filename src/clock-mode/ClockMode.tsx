@@ -15,13 +15,15 @@ interface Props {
   settings: Settings;
   /** True when running inside a Tauri clock window created by the desktop shell. */
   desktopWindow?: boolean;
+  /** Tone from the window URL or a day/night switch. 'auto' follows Settings. */
+  scheduledTheme?: 'auto' | 'dark' | 'light';
   monitorName?: string;
   onExit: () => void;
   /** Returns false when the app deferred the switch (for example to ask about unsaved changes). */
   onOpenEditor?: (designId: string) => boolean | void | Promise<boolean | void>;
 }
 
-export function ClockMode({ design, settings, desktopWindow = false, monitorName, onExit, onOpenEditor }: Props) {
+export function ClockMode({ design, settings, desktopWindow = false, scheduledTheme = 'auto', monitorName, onExit, onOpenEditor }: Props) {
   const fs = settings.fullscreen;
   const launchedScreensaver = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screensaver') === '1';
   const [idle, setIdle] = useState(false);
@@ -33,6 +35,10 @@ export function ClockMode({ design, settings, desktopWindow = false, monitorName
     const raw = new URLSearchParams(window.location.search).get('theme');
     return raw === 'light' || raw === 'dark' ? raw : null;
   });
+  // A day/night switch in a desktop window resets the tone to the window's saved tone.
+  useEffect(() => {
+    setThemeOverride(scheduledTheme === 'auto' ? null : scheduledTheme);
+  }, [scheduledTheme, design.id]);
   const clockTheme: ClockTheme = themeOverride ?? resolveClockTheme(settings);
   const nextTheme: ClockTheme = clockTheme === 'dark' ? 'light' : 'dark';
   const idleTimer = useRef<number | null>(null);

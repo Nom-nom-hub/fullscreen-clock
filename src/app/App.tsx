@@ -14,7 +14,7 @@ import { registerStoredFonts } from '../storage/state';
 import { timeService } from '../clock/time';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
-import { clearPendingOpenDesign, closeClockWindow, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
+import { applyClockWindowUpdates, clearPendingOpenDesign, closeClockWindow, getClockWindowUpdate, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
 import { assignedMonitorFor, reconcileAssignments, monitorKey } from '../services/monitors';
 import { effectiveDesignForMonitor, planClockWindowScheduleUpdates, scheduleForMonitor } from '../services/dayNight';
 import { useMinuteNow } from '../services/useMinuteNow';
@@ -73,6 +73,10 @@ export function App() {
   const startScreensaverRef = useRef<() => void>(() => undefined);
   const restoredWindows = useRef(false);
   const windowScheduleBusyRef = useRef(false);
+  const windowSchedulePendingRef = useRef(false);
+  const windowScheduleGenRef = useRef(0);
+  const urlTheme = urlParams.get('theme');
+  const [clockWindowTheme, setClockWindowTheme] = useState<'auto' | 'dark' | 'light'>(urlTheme === 'light' || urlTheme === 'dark' ? urlTheme : 'auto');
   const minuteNow = useMinuteNow();
   const openDesignRef = useRef<(id: string) => void>(() => undefined);
   const pendingQueueRef = useRef<PendingOpenQueue>(new PendingOpenQueue());
@@ -237,46 +241,122 @@ export function App() {
           });
           if (chosen) designId = chosen;
         }
+        windowScheduleGenRef.current += 1;
         void openClockWindow(designId, mid, mid !== null ? `monitor-${mid}` : null, w.clockTheme ?? 'auto', !!w.alwaysOnTop);
       }
     })();
   }, [app.ready]);
 
-  /* ---------------- Day/night schedule: update every open clock window at a switch ---------------- */
+  /* ---------------- Day/night schedule: update every open clock window in place at a switch ---------------- */
   useEffect(() => {
     if (!app.ready || isClockWindowUrl || !isDesktop() || monitors.length === 0) return;
     let cancelled = false;
-    const run = async () => {
-      if (windowScheduleBusyRef.current) return;
+    let timer: number | null = null;
+    const run = async (attempt = 0): Promise<void> => {
+      if (cancelled) return;
+      if (windowScheduleBusyRef.current) {
+        // A newer settings or minute change arrived mid-pass; run again when this pass ends.
+        windowSchedulePendingRef.current = true;
+        return;
+      }
       windowScheduleBusyRef.current = true;
       try {
+        const gen = windowScheduleGenRef.current;
         const list = await tryListClockWindows();
         if (cancelled || !list) return;
         const updates = planClockWindowScheduleUpdates(list, monitors, appStore.state.settings, Date.now(), (id) => !!appStore.getDesign(id));
-        for (const u of updates) {
-          if (cancelled) break;
-          // Open the scheduled replacement first, then close the old window, so a failure keeps the old clock.
-          const label = await openClockWindow(
-            u.designId,
-            u.monitorId,
-            u.monitorId !== null ? `monitor-${u.monitorId}` : null,
-            u.theme ?? 'auto',
-            u.alwaysOnTop,
-            u.screensaver,
-          );
-          if (label) await closeClockWindow(u.label);
+        if (updates.length > 0) {
+          const applied = await applyClockWindowUpdates(updates.map((u) => ({
+            label: u.label,
+            designId: u.designId,
+            theme: u.theme,
+            design: appStore.getDesign(u.designId),
+          })));
+          // A partial batch (for example one window closed mid-pass) gets one reconcile try.
+          if (!applied && attempt < 1) {
+            windowSchedulePendingRef.current = true;
+            return;
+          }
+        }
+        // A clock window opened while this pass ran missed the event; plan once more so it gets the right design.
+        if (!cancelled && windowScheduleGenRef.current !== gen && attempt < 1) {
+          windowSchedulePendingRef.current = true;
         }
       } catch {
         /* a failed update is retried on the next settings or time change */
       } finally {
         windowScheduleBusyRef.current = false;
+        if (windowSchedulePendingRef.current && !cancelled) {
+          windowSchedulePendingRef.current = false;
+          window.setTimeout(() => void run(0), 60);
+        }
       }
     };
-    void run();
+    // Any clock open (Library, Settings, restore, tray) makes the main window plan once more after creation.
+    const onWindowOpened = () => {
+      windowScheduleGenRef.current += 1;
+      windowSchedulePendingRef.current = true;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => void run(), 320);
+    };
+    window.addEventListener('fsc:clock-window-opened', onWindowOpened);
+    // Coalesce rapid settings changes and align the real switch with the minute tick done by useMinuteNow.
+    timer = window.setTimeout(() => void run(), 120);
     return () => {
       cancelled = true;
+      window.removeEventListener('fsc:clock-window-opened', onWindowOpened);
+      if (timer !== null) window.clearTimeout(timer);
     };
   }, [app.ready, minuteNow, app.settings.monitors, app.settings.defaultDesignId, monitors]);
+
+  /* ---------------- Clock window: accept in-place design/tone updates from the shell ---------------- */
+  useEffect(() => {
+    if (!app.ready || !isClockWindowUrl || !isDesktop()) return;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    const applyUpdate = (payload: { designId: string | null; theme?: string | null; design?: unknown } | null) => {
+      if (cancelled || !payload) return;
+      // Prefer the current design snapshot carried by the shell so edits made after this window opened are shown.
+      const incoming = payload.design && typeof payload.design === 'object' && !Array.isArray(payload.design)
+        ? payload.design as Design
+        : undefined;
+      const design = incoming
+        ?? (payload.designId ? appStore.getDesign(payload.designId) : undefined)
+        ?? appStore.getDesign(appStore.state.settings.defaultDesignId)
+        ?? appStore.state.designs[0];
+      if (!design) return;
+      setClockWindowTheme(payload.theme === 'light' || payload.theme === 'dark' ? payload.theme : 'auto');
+      setClock((c) => ({
+        design: JSON.parse(JSON.stringify(design)),
+        sourceId: design.id,
+        monitorId: c?.monitorId ?? (urlMonitorId ? Number(urlMonitorId) : null),
+        desktopWindow: c?.desktopWindow ?? true,
+        monitorName: c?.monitorName,
+      }));
+    };
+    void onDesktopEvent<{ designId: string | null; theme?: string | null; design?: unknown }>('clock-update', applyUpdate).then((un) => {
+      if (cancelled) {
+        un();
+        return;
+      }
+      cleanup = un;
+      // Catch an update emitted while this page was still loading (emit succeeds before listeners exist).
+      void (async () => {
+        try {
+          const label = await import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().label);
+          if (cancelled || !label) return;
+          const pendingUpdate = await getClockWindowUpdate(label);
+          if (!cancelled && pendingUpdate) applyUpdate(pendingUpdate);
+        } catch {
+          /* no pending update is normal */
+        }
+      })();
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [app.ready]);
 
   /* ---------------- Keep an in-window clock on the scheduled design ---------------- */
   useEffect(() => {
@@ -418,10 +498,46 @@ export function App() {
     if (!app.ready || startupDone.current) return;
     startupDone.current = true;
     if (isClockWindowUrl) {
-      const d = appStore.getDesign(urlDesignId) ?? appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
-      if (d) {
-        setClock({ design: JSON.parse(JSON.stringify(d)), sourceId: d.id, monitorId: urlMonitorId ? Number(urlMonitorId) : null, desktopWindow: isDesktop() });
+      const show = (d: Design, monitorId: number | null) => {
+        setClock({ design: JSON.parse(JSON.stringify(d)), sourceId: d.id, monitorId, desktopWindow: isDesktop() });
+      };
+      const fallback = appStore.getDesign(urlDesignId) ?? appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
+      const urlMid = urlMonitorId ? Number(urlMonitorId) : null;
+      if (!fallback) return;
+      if (!isDesktop()) {
+        show(fallback, urlMid);
+        return;
       }
+      // Resolve the schedule again in the new window itself, so a window opened at a switch still gets the right design.
+      void (async () => {
+        let monitorId = urlMid;
+        let design = fallback;
+        try {
+          const ms = await listMonitors();
+          const monitor = (monitorId !== null ? ms.find((m) => m.id === monitorId) : undefined)
+            ?? ms.find((m) => m.isPrimary)
+            ?? ms[0];
+          if (monitor) {
+            if (monitorId === null) monitorId = monitor.id;
+            const cur = appStore.state.settings;
+            const chosenId = effectiveDesignForMonitor({
+              monitor,
+              totalMonitors: ms.length,
+              schedules: cur.monitors.dayNight,
+              assignments: cur.monitors.assignments,
+              defaultDesignId: cur.defaultDesignId,
+              requestedDesignId: fallback.id,
+              now: Date.now(),
+              designExists: (id) => !!appStore.getDesign(id),
+            });
+            const chosen = chosenId ? appStore.getDesign(chosenId) : undefined;
+            if (chosen) design = chosen;
+          }
+        } catch {
+          /* keep the URL design when the display list is unavailable */
+        }
+        show(design, monitorId);
+      })();
       return;
     }
     const def = appStore.state.settings.defaultEnvironment;
@@ -663,6 +779,7 @@ export function App() {
         }
       }
       const targetId = targetMonitor ? targetMonitor.id : monitorId;
+      windowScheduleGenRef.current += 1;
       void openClockWindow(designId, targetId, targetId !== null ? `monitor-${targetId}` : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
         if (!label) {
           // Desktop shell refused (or window creation failed): fall back to an in-window clock.
@@ -734,6 +851,7 @@ export function App() {
               return;
             }
             const ov = s.monitors.overrides?.[String(t.monitorId)];
+            windowScheduleGenRef.current += 1;
             const label = await openClockWindow(t.designId, t.monitorId, `monitor-${t.monitorId}`, ov?.clockTheme ?? 'auto', ov?.alwaysOnTop ?? true, true);
             if (saverGenRef.current !== gen) {
               if (label) await closeClockWindow(label);
@@ -849,6 +967,7 @@ export function App() {
         design={clock.design}
         settings={app.settings}
         desktopWindow={clock.desktopWindow}
+        scheduledTheme={clockWindowTheme}
         onExit={exitClock}
         onOpenEditor={
           clock.desktopWindow

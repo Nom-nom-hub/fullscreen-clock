@@ -1,6 +1,15 @@
 # Current state
 
-Updated: 2026-12-23 (UTC), cycle 1.6.0 release
+Updated: 2026-12-23 (UTC), cycle 1.7.0 release
+
+## Cycle 1.7.0 (shipped)
+
+- **Upgrade lock-in.** `tests/rel170-upgrade.test.ts` boots 1.5.0-shaped and 1.6.0-shaped persisted state and checks library designs, collection order/members, saved clock windows, per-display assignments and day/night schedules survive `init()`. `docs/UPDATES.md` has an “Upgrading from an older version” check; `docs/WINDOWS.md` item 34 has the desktop check; the Release workflow body now carries the 1.5.0/1.6.0 upgrade note and the unsigned SmartScreen reminder.
+- **Collections finished.** Library adds collection drag handles, card drag reorder inside a collection, drag from Other designs to a collection, card checkboxes, a bulk bar (Select shown, Add to collection…, Move to collection…, Export selected, Clear), a bulk add/move dialog with create-and-apply, per-card move up/down buttons, and a polite live region for move announcements. Store adds `moveCollectionTo`, `moveCollectionDesignTo` and `applyDesignsToCollection`. CSS additions keep the existing visual language.
+- **Atomic desktop day/night switching.** Rust `apply_clock_updates` emits `clock-update` to every open clock window and stores per-window design/theme overrides read by `list_clock_windows`; it never shows, moves or focuses a window. The frontend debounces schedule passes (120 ms), aligns minute ticks with `msUntilMinuteBoundary`, updates `ClockMode` in place with its scheduled tone, and re-plans once when a window is opened during a pass.
+- **Defect pass with regression tests.** Bundle import restores validated settings with design-id remapping; saved collections are sanitized (unique names, deduped ids/members, existing designs only); same-name repeated designs in one import file cannot both Replace one target and the store guards repeated replaces; mixed-skip bundles keep originally empty collections but not collections emptied by Skip; fallback screensaver uses the primary display assignment when no schedule is active.
+- **Checks.** `npx tsc --noEmit`, full Vitest suite 45 files / 456 tests, `npm run build`, marketplace validator (53 submissions valid), validator selftest and host-name scan pass. Browser review at 1600×900 and 1366×700 dark/light: zero horizontal overflow, bulk bar, Move to collection dialog, collection reorder by button and by HTML5 drag, per-design move controls. Screenshots `docs/screenshots/rel170-library-bulk-*.png` and `rel170-bulk-move-dark-1600x900.png`.
+- **Not checked on a real Windows PC:** installing 1.7.0 over real 1.5.0/1.6.0 data, in-place WebView2 clock-window updates across real displays (no flash/focus jump, tone and always-on-top kept), a window opened at the switch, and the real Windows screensaver. Rust tests and the Windows build run in Release CI only.
 
 ## Cycle 1.6.0 (shipped)
 

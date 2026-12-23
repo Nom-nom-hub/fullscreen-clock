@@ -1,3 +1,10 @@
+## Cycle 1.7.0 quality pass
+
+- **Spec:** upgrade lock-in covers 1.5.0 and 1.6.0 state, collection drag ordering and bulk add/move/export have keyboard and screen-reader paths, desktop switching updates windows in place without reopening or focusing, and the five real 1.6.0 defects found in the audit are fixed with regressions.
+- **Correctness:** 15 new 1.7.0 tests plus all prior tests pass (45 files, 456 tests). Browser checks exercised collection reorder by button and drag, bulk selection, bulk dialog and per-design move controls at both review sizes and themes with no horizontal overflow.
+- **Risks left:** Rust `apply_clock_updates` compiles and runs only in Release CI; real WebView2 focus/flash behavior, real upgrade installs and the Windows screensaver need a Windows PC. Installer remains unsigned (SmartScreen note kept).
+- **Design follow-up:** `Library.tsx` and `appStore.ts` remain large; the next clean-up should split import/export handlers and collection helpers without changing behavior.
+
 # Quality report
 
 ## Cycle 1.6.0 — collections, import conflicts, automatic day/night design, defect pass (2026-12-23 UTC)

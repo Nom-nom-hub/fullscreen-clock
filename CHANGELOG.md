@@ -4,6 +4,29 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.7.0 — 2026-12-23
+
+### Added
+
+- **Collections finished: drag-and-drop and bulk select.** Drag a collection handle to reorder collections; drag a design card onto another card to reorder it inside its collection, or onto a collection section to add it or move it there. Every move also has keyboard and screen-reader paths: Move collection up/down, Move design up/down, Add to collection (with Move here), and a polite live region that announces each move. Each card has a selection checkbox; the bulk bar can select all shown designs and add them to a collection, move them into a collection (removing them from others), or export just the selected designs. The bulk dialog can also create a new collection and apply the selection in one step.
+- **Upgrade lock-in.** `docs/UPDATES.md` and `docs/WINDOWS.md` (checklist item 34) now describe checking an install over 1.5.0 and 1.6.0. `tests/rel170-upgrade.test.ts` boots saved 1.5.0-shaped and 1.6.0-shaped state and proves that library designs, collection order and members, saved clock windows, per-display assignments and day/night schedules survive. The release body now carries a short “Upgrading from an older version (1.5.0 or 1.6.0)” note alongside the existing unsigned-installer SmartScreen note.
+- **Atomic desktop day/night switching.** The shell now has `apply_clock_updates`, which sends one in-place `clock-update` event to every open clock window and records the current design/theme per window; it never shows, reopens, moves or focuses a window. The main window debounces schedule passes by 120 ms, the minute timer aligns to whole-minute boundaries with `msUntilMinuteBoundary`, and a window opened during a pass is caught by a follow-up plan. Each window updates its design and saved tone without a flash of the old design or a focus jump.
+
+### Fixed
+
+- **Backup bundles restore their settings.** Export backup already wrote settings, but import only restored designs, collections and alarms. Bundle import now validates and restores settings in the same all-or-nothing transaction, remapping `defaultDesignId`, display assignments, day/night design slots and saved clock windows to the final imported/replaced ids and dropping references to skipped designs.
+- **Malformed saved collections no longer crash the Library.** Collections loaded from disk are sanitized: missing or non-string names become a unique `Collection` name, duplicate collection ids are dropped, duplicate member ids are removed, and references to missing designs are filtered. A null collection name previously threw when creating a new collection.
+- **Same-name designs inside one import file no longer overwrite each other.** Only the first copy in a file can Replace an existing design; later copies of the same name are Keep both (renamed) or Skip, and the store also refuses to replace the same target twice in one batch.
+- **Mixed-choice bundle imports no longer create empty collections for skipped designs.** A bundle keeps a collection that was empty in the backup, but not one whose members were all skipped.
+- **Fallback screensaver follows the primary display assignment.** When no day/night schedule is active, the in-window/fallback screensaver now uses the primary display's assigned design instead of always showing the default design, matching the desktop screensaver windows.
+- **Bot review fixes.** Clock-window updates now emit only to the target window and carry the current design snapshot, so a window with an older store shows the new revision; a window whose listener mounted after an emit reads the pending update from the shell, and windows opened during a pass trigger a follow-up pass. Schedule passes queue instead of dropping changes while busy, retry a partial batch, and the main window listens for every opened clock window. Bulk create-and-add reads the fresh collection, stale deleted designs are filtered out of bulk actions, dropping a card onto another card inserts before the target consistently, dragging between collections removes the design from every other collection, skipped bundle designs cannot resolve settings references through a same-id library design, and a failed save rolls back the import without discarding edits made while the save was pending. Import Replace also refuses to overwrite a design whose revision changed after planning.
+
+### Notes
+
+- Version 1.7.0 in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. New tests: `tests/rel170-upgrade.test.ts` (2), `tests/rel170-collections.test.ts` (3), `tests/rel170-daynight.test.ts` (5) and `tests/rel170-import-defects.test.ts` (8). Suite: 45 files, 456 tests; `npx tsc --noEmit`, `npm run build`, marketplace validator (53 submissions valid), validator self-test and repository host-name scan pass. Browser review at 1600×900 and 1366×700 in dark and light: Library bulk selection, Move to collection dialog, collection reorder by button and drag, design move buttons, zero horizontal overflow. Screenshots: `docs/screenshots/rel170-*.png`. Rust tests and the Windows build run in Release CI only.
+- **Unsigned installer unchanged.** No code-signing changes. Windows SmartScreen still warns on first run.
+- **Left for a real Windows PC:** installing 1.7.0 over real 1.5.0/1.6.0 data, in-place multi-window switching with real WebView2 clock windows (no flash, no focus jump, tone/always-on-top kept), a window opened right at the switch on a second display, and the real Windows screensaver. See `docs/WINDOWS.md` checklist items 34–37.
+
 ## 1.6.0 — 2026-12-23
 
 ### Added

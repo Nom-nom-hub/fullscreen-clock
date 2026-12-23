@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
 import { StageSurface } from '../clock/Stage';
 import { Button, Icon, IconButton, Modal, Segmented, Select, TextInput, Toggle } from '../components/ui';
 import type { Collection, Design } from '../schema/types';
@@ -19,6 +19,8 @@ interface Props {
   /** Live display list from the app shell; falls back to one fetch when mounted alone. */
   monitors?: MonitorInfo[];
 }
+
+type LibDrag = { kind: 'collection'; id: string } | { kind: 'design'; id: string; collectionId: string | null };
 
 /** Pauses a card's clock preview while it is offscreen or while the grid is being scrolled. */
 function CardPreview({ design, scrolling, children }: { design: Design; scrolling: boolean; children: ReactNode }) {
@@ -92,6 +94,13 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   const [renameCollectionTarget, setRenameCollectionTarget] = useState<Collection | null>(null);
   const [renameCollectionValue, setRenameCollectionValue] = useState('');
   const [exportBusy, setExportBusy] = useState(false);
+  // 1.7.0: drag-and-drop ordering plus bulk select for add, move and export.
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [dragItem, setDragItem] = useState<LibDrag | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [liveMessage, setLiveMessage] = useState('');
+  const [bulkAction, setBulkAction] = useState<'add' | 'move' | null>(null);
+  const [bulkNewCollection, setBulkNewCollection] = useState('');
 
   useEffect(() => {
     if (monitorsProp) return;
@@ -140,6 +149,152 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   const groupedIds = useMemo(() => new Set(app.collections.flatMap((c) => c.designIds)), [app.collections]);
   const otherDesigns = useMemo(() => app.designs.filter((d) => !groupedIds.has(d.id)), [app.designs, groupedIds]);
   const collectionIndex = (id: string) => app.collections.findIndex((c) => c.id === id);
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  };
+  const selectShown = (ids: string[]) => {
+    setSelectedIds((cur) => [...new Set([...cur, ...ids])]);
+    setLiveMessage(`${ids.length} ${ids.length === 1 ? 'design' : 'designs'} selected.`);
+  };
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setLiveMessage('Selection cleared.');
+  };
+
+  // Keyboard and screen-reader equivalents of every collection drag move.
+  const moveCollectionBy = (c: Collection, delta: -1 | 1) => {
+    const from = collectionIndex(c.id);
+    if (!appStore.reorderCollection(c.id, delta)) return;
+    setLiveMessage(`Moved collection ${c.name} to position ${Math.max(1, from + delta + 1)} of ${app.collections.length}.`);
+  };
+  const moveDesignInCollection = (collection: Collection, d: Design, delta: -1 | 1) => {
+    const from = collection.designIds.indexOf(d.id);
+    if (!appStore.reorderCollectionDesign(collection.id, d.id, delta)) return;
+    setLiveMessage(`Moved ${d.name} to position ${Math.max(1, from + delta + 1)} of ${collection.designIds.length} in ${collection.name}.`);
+  };
+
+  const startDrag = (e: ReactDragEvent, item: LibDrag) => {
+    e.stopPropagation();
+    setDragItem(item);
+    try {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', JSON.stringify(item));
+    } catch {
+      /* some browsers restrict dataTransfer in synthetic events */
+    }
+  };
+  const endDrag = () => {
+    setDragItem(null);
+    setDropTarget(null);
+  };
+  const readDrag = (e: ReactDragEvent): LibDrag | null => {
+    if (dragItem) return dragItem;
+    try {
+      const raw = e.dataTransfer?.getData('text/plain');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as LibDrag;
+      return parsed && (parsed.kind === 'collection' || parsed.kind === 'design') ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const dropOnCollection = (e: ReactDragEvent, targetCollectionId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const item = readDrag(e);
+    endDrag();
+    if (!item) return;
+    const target = app.collections.find((c) => c.id === targetCollectionId);
+    if (!target) return;
+    if (item.kind === 'collection') {
+      const targetIndex = collectionIndex(targetCollectionId);
+      if (item.id !== targetCollectionId && appStore.moveCollectionTo(item.id, targetIndex)) {
+        const moved = app.collections.find((c) => c.id === item.id);
+        const msg = `Moved collection ${moved?.name ?? item.id} to position ${targetIndex + 1} of ${app.collections.length}.`;
+        setLiveMessage(msg);
+        toast({ title: 'Collection moved', body: msg, tone: 'success' });
+      }
+      return;
+    }
+    const design = app.designs.find((d) => d.id === item.id);
+    if (!design) return;
+    if (item.collectionId === targetCollectionId) return;
+    if (item.collectionId) {
+      // Dragging into another collection moves the design out of every other collection.
+      const moved = appStore.applyDesignsToCollection(targetCollectionId, [item.id], 'move');
+      if (moved > 0) {
+        const msg = `Moved ${design.name} to the end of ${target.name}.`;
+        setLiveMessage(msg);
+        toast({ title: 'Moved to collection', body: `${design.name} · ${target.name}`, tone: 'success' });
+      }
+    } else if (appStore.addToCollection(targetCollectionId, item.id)) {
+      const msg = `Added ${design.name} to the end of ${target.name}.`;
+      setLiveMessage(msg);
+      toast({ title: 'Added to collection', body: `${design.name} · ${target.name}`, tone: 'success' });
+    }
+  };
+
+  const dropDesignOnCard = (e: ReactDragEvent, targetCollectionId: string, targetDesignId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const item = readDrag(e);
+    endDrag();
+    if (!item || item.kind !== 'design' || item.id === targetDesignId) return;
+    const collection = app.collections.find((c) => c.id === targetCollectionId);
+    const design = app.designs.find((d) => d.id === item.id);
+    if (!collection || !design) return;
+    if (item.collectionId === targetCollectionId) {
+      const fromIndex = collection.designIds.indexOf(item.id);
+      const targetIndex = collection.designIds.indexOf(targetDesignId);
+      if (targetIndex < 0 || fromIndex < 0) return;
+      // Dropping onto a card places the dragged design before that card, also when dragged downward.
+      const insertIndex = fromIndex < targetIndex ? targetIndex - 1 : targetIndex;
+      if (appStore.moveCollectionDesignTo(targetCollectionId, item.id, insertIndex)) {
+        const msg = `Moved ${design.name} to position ${insertIndex + 1} of ${collection.designIds.length} in ${collection.name}.`;
+        setLiveMessage(msg);
+      }
+    } else if (item.collectionId) {
+      if (appStore.applyDesignsToCollection(targetCollectionId, [item.id], 'move') > 0) {
+        const msg = `Moved ${design.name} into ${collection.name}.`;
+        setLiveMessage(msg);
+        toast({ title: 'Moved to collection', body: `${design.name} · ${collection.name}`, tone: 'success' });
+      }
+    } else if (appStore.addToCollection(targetCollectionId, item.id)) {
+      const msg = `Added ${design.name} to ${collection.name}.`;
+      setLiveMessage(msg);
+      toast({ title: 'Added to collection', body: `${design.name} · ${collection.name}`, tone: 'success' });
+    }
+  };
+
+  const applyBulkToCollection = (targetId: string, mode: 'add' | 'move') => {
+    // Read the store directly: a collection created in this same handler is not in this render's `app.collections` yet.
+    const target = appStore.state.collections.find((c) => c.id === targetId);
+    if (!target || selectedIds.length === 0) return;
+    const changed = appStore.applyDesignsToCollection(targetId, selectedIds, mode);
+    const verb = mode === 'add' ? 'Added' : 'Moved';
+    const msg = changed > 0
+      ? `${verb} ${selectedIds.length} ${selectedIds.length === 1 ? 'design' : 'designs'} ${mode === 'add' ? 'to' : 'into'} ${target.name}.`
+      : `No ${mode === 'add' ? 'new designs to add to' : 'designs to move into'} ${target.name}.`;
+    setLiveMessage(msg);
+    toast({ title: mode === 'add' ? 'Added to collection' : 'Moved to collection', body: `${changed > 0 ? `${selectedIds.length} selected` : 'No change'} · ${target.name}`, tone: changed > 0 ? 'success' : 'info' });
+    setBulkAction(null);
+    if (changed > 0) setSelectedIds([]);
+  };
+
+  const bulkCreateCollection = () => {
+    const name = bulkNewCollection.trim();
+    if (!name || selectedIds.length === 0) return;
+    const existing = app.collections.find((c) => c.name.trim().toLowerCase() === name.toLowerCase());
+    if (existing) {
+      toast({ title: 'That name is already used', body: 'Pick the existing collection from the list.', tone: 'warn' });
+      return;
+    }
+    const c = appStore.createCollection(name);
+    applyBulkToCollection(c.id, bulkAction === 'move' ? 'move' : 'add');
+    setBulkNewCollection('');
+  };
 
   const multiDisplay = showPerMonitorUI(monitors);
 
@@ -310,7 +465,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
       const parts: string[] = [`${outcome.added.length} added`];
       if (outcome.replaced.length) parts.push(`${outcome.replaced.length} replaced`);
       if (outcome.skipped) parts.push(`${outcome.skipped} skipped`);
-      const body = `${names}${outcome.warnings.length ? ` · ${outcome.warnings[0]}` : ''}${outcome.skipped ? ` · ${parts.join(', ')}` : outcome.replaced.length ? ` · ${parts.join(', ')}` : ''}`;
+      const body = `${names}${outcome.warnings.length ? ` · ${outcome.warnings[0]}` : ''}${outcome.skipped ? ` · ${parts.join(', ')}` : outcome.replaced.length ? ` · ${parts.join(', ')}` : ''}${outcome.settingsRestored ? ' · settings restored' : ''}`;
       toast({
         title: outcome.importedCount === 0
           ? 'Nothing imported'
@@ -330,20 +485,65 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     }
   };
 
+  const collectionDropProps = (id: string) => ({
+    onDragOver: (e: ReactDragEvent) => {
+      if (!dragItem) return;
+      e.preventDefault();
+      setDropTarget(`collection:${id}`);
+    },
+    onDragLeave: (e: ReactDragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        setDropTarget((prev) => (prev === `collection:${id}` ? null : prev));
+      }
+    },
+    onDrop: (e: ReactDragEvent) => dropOnCollection(e, id),
+  });
+
   /** One card renderer, used by flat grids, collection sections and the other-designs section. */
   const renderDesignCard = (d: Design, collection?: Collection) => {
     const isFav = app.favorites.includes(d.id);
     const isBuiltin = d.origin === 'builtin';
     const assigned = assignedMonitor(d.id);
     const inCollectionIndex = collection ? collection.designIds.indexOf(d.id) : -1;
+    const isSelected = selectedIds.includes(d.id);
+    const canDrag = !!collection || app.collections.length > 0;
+    const dragging = dragItem?.kind === 'design' && dragItem.id === d.id;
+    const cardDrop = dropTarget === `design:${d.id}`;
     return (
       <div
         key={d.id}
-        className="design-card"
+        className={`design-card ${isSelected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''} ${cardDrop ? 'is-drop-target' : ''}`}
         role="group"
         aria-label={`${d.name} design`}
+        draggable={canDrag}
+        onDragStart={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest('button,input,select,label,textarea,a')) {
+            e.preventDefault();
+            return;
+          }
+          startDrag(e, { kind: 'design', id: d.id, collectionId: collection?.id ?? null });
+        }}
+        onDragEnd={endDrag}
+        onDragOver={(e) => {
+          if (!collection || dragItem?.kind !== 'design' || dragItem.id === d.id) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropTarget(`design:${d.id}`);
+        }}
+        onDrop={(e) => {
+          if (collection) dropDesignOnCard(e, collection.id, d.id);
+        }}
         onClick={() => onOpenStudio(d.id)}
       >
+        <label className="design-card-select" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={isSelected}
+            aria-label={isSelected ? `Deselect ${d.name}` : `Select ${d.name}`}
+            onChange={() => toggleSelected(d.id)}
+          />
+        </label>
         <CardPreview design={d} scrolling={scrolling}>
           <button
             type="button"
@@ -369,8 +569,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
             <div className="design-card-actions">
               {collection ? (
                 <>
-                  <IconButton label={`Move ${d.name} up in ${collection.name}`} icon="up" size="sm" disabled={inCollectionIndex <= 0} onClick={(e) => { e.stopPropagation(); appStore.reorderCollectionDesign(collection.id, d.id, -1); }} />
-                  <IconButton label={`Move ${d.name} down in ${collection.name}`} icon="down" size="sm" disabled={inCollectionIndex < 0 || inCollectionIndex >= collection.designIds.length - 1} onClick={(e) => { e.stopPropagation(); appStore.reorderCollectionDesign(collection.id, d.id, 1); }} />
+                  <IconButton label={`Move ${d.name} up in ${collection.name}`} icon="up" size="sm" disabled={inCollectionIndex <= 0} onClick={(e) => { e.stopPropagation(); moveDesignInCollection(collection, d, -1); }} />
+                  <IconButton label={`Move ${d.name} down in ${collection.name}`} icon="down" size="sm" disabled={inCollectionIndex < 0 || inCollectionIndex >= collection.designIds.length - 1} onClick={(e) => { e.stopPropagation(); moveDesignInCollection(collection, d, 1); }} />
                   <IconButton label={`Remove ${d.name} from ${collection.name}`} icon="close" size="sm" onClick={(e) => { e.stopPropagation(); appStore.removeFromCollection(collection.id, d.id); }} />
                 </>
               ) : null}
@@ -406,12 +606,22 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     return (
       <div className="collection-section-head">
         <div className="collection-section-title">
+          <span
+            className="collection-drag-handle"
+            draggable
+            aria-hidden="true"
+            title="Drag to reorder this collection. Keyboard: use Move collection up or Move collection down."
+            onDragStart={(e) => startDrag(e, { kind: 'collection', id: c.id })}
+            onDragEnd={endDrag}
+          >
+            <Icon name="drag" size={15} />
+          </span>
           <h3>{c.name}</h3>
           <span>{count} {count === 1 ? 'design' : 'designs'}</span>
         </div>
         <div className="collection-section-actions">
-          <IconButton label={`Move collection ${c.name} up`} icon="up" size="sm" disabled={idx <= 0} onClick={() => appStore.reorderCollection(c.id, -1)} />
-          <IconButton label={`Move collection ${c.name} down`} icon="down" size="sm" disabled={idx < 0 || idx >= app.collections.length - 1} onClick={() => appStore.reorderCollection(c.id, 1)} />
+          <IconButton label={`Move collection ${c.name} up`} icon="up" size="sm" disabled={idx <= 0} onClick={() => moveCollectionBy(c, -1)} />
+          <IconButton label={`Move collection ${c.name} down`} icon="down" size="sm" disabled={idx < 0 || idx >= app.collections.length - 1} onClick={() => moveCollectionBy(c, 1)} />
           <IconButton label={`Rename collection ${c.name}`} icon="edit" size="sm" onClick={() => { setRenameCollectionTarget(c); setRenameCollectionValue(c.name); }} />
           <IconButton label={`Delete collection ${c.name}`} icon="trash" size="sm" variant="ghost" onClick={() => { if (window.confirm(`Delete the collection “${c.name}”? Designs stay in the library.`)) { appStore.deleteCollection(c.id); if (collectionId === c.id) setCollectionId(null); } }} />
         </div>
@@ -456,6 +666,22 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         </div>
       </div>
 
+      <div className="bulk-bar" role="toolbar" aria-label="Bulk selection and actions">
+        <Button size="sm" icon="check" onClick={() => selectShown(visible.map((d) => d.id))} disabled={visible.length === 0}>Select shown</Button>
+        {selectedIds.length > 0 ? (
+          <>
+            <span className="bulk-count" role="status">{selectedIds.length} selected</span>
+            <Button size="sm" icon="front" onClick={() => setBulkAction('add')}>Add to collection…</Button>
+            <Button size="sm" icon="front" onClick={() => setBulkAction('move')}>Move to collection…</Button>
+            <Button size="sm" icon="download" onClick={() => { setExportSelected([...selectedIds]); setExportOpen(true); }}>Export selected</Button>
+            <Button size="sm" variant="ghost" onClick={clearSelection}>Clear</Button>
+          </>
+        ) : (
+          <span className="bulk-hint">Tick designs to add, move or export several at once. Drag cards or collection handles to reorder; every move also has buttons for keyboard and screen readers.</span>
+        )}
+        <span className="sr-only" role="status" aria-live="polite">{liveMessage}</span>
+      </div>
+
       <div className="collections-row">
         <span style={{ fontSize: '0.7rem', color: 'var(--text-3)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700 }}>Collections</span>
         {app.collections.map((c) => (
@@ -476,7 +702,12 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
       {showCollectionSections ? (
         <>
           {collectionSections.map(({ collection: c, designs }) => (
-            <section className="collection-section" key={c.id} aria-label={`Collection ${c.name}`}>
+            <section
+              className={`collection-section ${dropTarget === `collection:${c.id}` ? 'is-drop-target' : ''} ${dragItem?.kind === 'collection' && dragItem.id === c.id ? 'is-dragging' : ''}`}
+              key={c.id}
+              aria-label={`Collection ${c.name}`}
+              {...collectionDropProps(c.id)}
+            >
               {collectionSectionHeader(c, designs.length)}
               {designs.length === 0 ? (
                 <div className="hint-box collection-empty">
@@ -501,7 +732,11 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
           ) : null}
         </>
       ) : activeCollection ? (
-        <section className="collection-section" aria-label={`Collection ${activeCollection.name}`}>
+        <section
+          className={`collection-section ${dropTarget === `collection:${activeCollection.id}` ? 'is-drop-target' : ''}`}
+          aria-label={`Collection ${activeCollection.name}`}
+          {...collectionDropProps(activeCollection.id)}
+        >
           {collectionSectionHeader(activeCollection, visible.length)}
           {visible.length === 0 ? (
             <div className="empty-state">
@@ -594,6 +829,44 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         <p style={{ margin: 0 }}>
           “{deleteTarget?.name}” will be removed from this device. This cannot be undone. Built-in presets are never deleted.
         </p>
+      </Modal>
+
+      {/* Bulk add / move to collection modal */}
+      <Modal
+        open={!!bulkAction}
+        title={bulkAction === 'move' ? `Move ${selectedIds.length} selected to a collection` : `Add ${selectedIds.length} selected to a collection`}
+        onClose={() => setBulkAction(null)}
+      >
+        <p style={{ marginTop: 0 }}>
+          {selectedIds.length === 1 ? '1 design is selected.' : `${selectedIds.length} designs are selected.`}{' '}
+          {bulkAction === 'move' ? 'Moving removes them from every other collection.' : 'Adding keeps them in their other collections too.'}
+        </p>
+        {app.collections.length === 0 ? (
+          <p>No collections yet. Create one below to group the selected designs.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {app.collections.map((c) => {
+              const allIn = selectedIds.every((id) => c.designIds.includes(id));
+              return (
+                <div key={c.id} className="setting-row collection-pick-row" style={{ padding: '0.45rem 0' }}>
+                  <div className="setting-row-text">
+                    <div className="setting-row-label">{c.name}</div>
+                    <div className="setting-row-desc">{c.designIds.length} {c.designIds.length === 1 ? 'design' : 'designs'}{allIn ? ' · includes all selected' : ''}</div>
+                  </div>
+                  <div className="setting-row-ctl collection-pick-actions">
+                    <Button size="sm" variant={allIn && bulkAction !== 'move' ? 'accentSoft' : 'default'} icon={bulkAction === 'move' ? 'front' : allIn ? 'check' : 'plus'} onClick={() => applyBulkToCollection(c.id, bulkAction === 'move' ? 'move' : 'add')}>
+                      {bulkAction === 'move' ? `Move here` : allIn ? 'Included' : 'Add here'}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem' }}>
+          <TextInput value={bulkNewCollection} onChange={setBulkNewCollection} placeholder="New collection name" maxLength={60} ariaLabel="New collection name for selected designs" />
+          <Button icon="plus" onClick={bulkCreateCollection}>Create and {bulkAction === 'move' ? 'move' : 'add'}</Button>
+        </div>
       </Modal>
 
       {/* Collections modal */}

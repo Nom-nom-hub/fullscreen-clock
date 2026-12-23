@@ -94,7 +94,7 @@ export function scheduledDesignForScreensaver(
     schedules: settings.monitors.dayNight,
     assignments: settings.monitors.assignments,
     defaultDesignId: settings.defaultDesignId,
-    requestedDesignId: settings.defaultDesignId,
+    // No explicit request: when no schedule is active, the primary display's assignment wins.
     now,
     designExists,
   });

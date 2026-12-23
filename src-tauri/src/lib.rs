@@ -105,6 +105,8 @@ pub fn run() {
             commands::windows::open_clock,
             commands::windows::close_clock,
             commands::windows::list_clock_windows,
+            commands::windows::apply_clock_updates,
+            commands::windows::get_clock_window_update,
             commands::windows::focus_clock,
             commands::windows::refresh_clock_windows,
             commands::windows::set_always_on_top,

@@ -120,6 +120,8 @@ export interface ImportPlanItem {
   existingName: string | null;
   /** Built-in presets can never be replaced; they are offered Keep both or Skip only. */
   replaceable: boolean;
+  /** Revision seen when the import was planned, used to avoid overwriting later edits. */
+  existingUpdatedAt?: string | null;
 }
 
 export interface PortableImportPlan {
@@ -151,6 +153,8 @@ export interface PortableImportOutcome {
   warnings: string[];
   importedCount: number;
   collections: number;
+  /** True when a backup bundle restored its saved settings. */
+  settingsRestored?: boolean;
 }
 
 function errorText(e: unknown): string {
@@ -165,23 +169,46 @@ function findExistingByName(designs: Design[], name: string): Design | undefined
 }
 
 /**
+ * Plan conflicts in file order. A second design with the same name inside one file never
+ * gets Replace against the same target as an earlier copy; it can be kept (renamed) or skipped.
+ */
+function planItemsForDesigns(designs: Design[], library: Design[]): ImportPlanItem[] {
+  const seen = new Set<string>();
+  return designs.map((design, index) => {
+    const key = design.name.trim().toLowerCase();
+    const existing = findExistingByName(library, design.name);
+    const duplicateInFile = seen.has(key);
+    seen.add(key);
+    if (existing) {
+      return {
+        index,
+        name: design.name,
+        duplicate: true,
+        existingId: existing.id,
+        existingName: existing.name,
+        replaceable: !duplicateInFile && existing.origin !== 'builtin',
+        existingUpdatedAt: existing.updatedAt ?? null,
+      };
+    }
+    return {
+      index,
+      name: design.name,
+      duplicate: duplicateInFile,
+      existingId: null,
+      existingName: null,
+      replaceable: false,
+    };
+  });
+}
+
+/**
  * Validate a file and compare its design names with the library without changing anything.
  * The import dialog uses this to show conflicts and counts before the user chooses.
  */
 export function planPortableImport(text: string, store: AppStore = appStore): PortableImportPlan {
   const res = importDesignText(text);
   if (!res.ok) throw new Error(res.error);
-  const items: ImportPlanItem[] = res.designs.map((design, index) => {
-    const existing = findExistingByName(store.state.designs, design.name);
-    return {
-      index,
-      name: design.name,
-      duplicate: !!existing,
-      existingId: existing?.id ?? null,
-      existingName: existing?.name ?? null,
-      replaceable: !!existing && existing.origin !== 'builtin',
-    };
-  });
+  const items = planItemsForDesigns(res.designs, store.state.designs);
   return {
     kind: res.kind,
     items,
@@ -228,23 +255,20 @@ export async function importPortableText(
   const res = importDesignText(text);
   if (!res.ok) throw new Error(res.error);
   const choices = options.choices ?? {};
-  const items: ImportPlanItem[] = res.designs.map((design, index) => {
-    const existing = findExistingByName(store.state.designs, design.name);
-    return {
-      index,
-      name: design.name,
-      duplicate: !!existing,
-      existingId: existing?.id ?? null,
-      existingName: existing?.name ?? null,
-      replaceable: !!existing && existing.origin !== 'builtin',
-    };
-  });
+  const items = planItemsForDesigns(res.designs, store.state.designs);
   const resolutions = items.map((item) => {
     const choice = normalizedImportChoice(item, choices[item.index]);
     if (choice === 'skip') return { choice: 'skip' as const };
-    if (choice === 'replace') return { choice: 'replace' as const, existingId: item.existingId ?? undefined };
+    if (choice === 'replace') {
+      return {
+        choice: 'replace' as const,
+        existingId: item.existingId ?? undefined,
+        expectedUpdatedAt: item.existingUpdatedAt ?? undefined,
+      };
+    }
     return { choice: 'keep' as const };
   });
+  const skippedSourceIds = new Set(res.designs.filter((_, i) => resolutions[i].choice === 'skip').map((d) => d.id));
 
   // Only new names and Keep both copies add to the custom design count; replace and skip do not.
   const adds = resolutions.filter((r) => r.choice === 'keep').length;
@@ -265,6 +289,7 @@ export async function importPortableText(
       warnings: res.warnings,
       importedCount: 0,
       collections: 0,
+      settingsRestored: false,
     };
   }
   const needed = new Set<string>();
@@ -303,7 +328,18 @@ export async function importPortableText(
   let skipped = 0;
   let extras = 0;
   let importCollections = 0;
+  let settingsRestored = false;
+  let afterImport: typeof before | null = null;
   try {
+    // Refuse to overwrite a design that changed after the dialog was planned (assets may have taken time to store).
+    for (let i = 0; i < items.length; i++) {
+      if (resolutions[i].choice !== 'replace') continue;
+      const item = items[i];
+      const current = item.existingId ? store.getDesign(item.existingId) : undefined;
+      if (!current || (item.existingUpdatedAt && current.updatedAt !== item.existingUpdatedAt)) {
+        throw new Error(`“${item.name}” changed after the import was prepared. Nothing was imported; try again.`);
+      }
+    }
     const result = store.importDesignsResolved(remapped, resolutions);
     added = result.added;
     replaced = result.replaced;
@@ -315,7 +351,9 @@ export async function importPortableText(
 
     for (const c of res.collections) {
       const mappedMembers = (c.designIds ?? []).map((oldId) => idMap.get(oldId)).filter((id): id is string => !!id);
-      if (mappedMembers.length === 0 && res.kind !== 'bundle') continue;
+      // A bundle keeps a collection that was empty in the backup, but not one whose members were all skipped.
+      const hadMembers = Array.isArray(c.designIds) && c.designIds.length > 0;
+      if (mappedMembers.length === 0 && (res.kind !== 'bundle' || hadMembers)) continue;
       const existing = store.state.collections.find((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
       const col = existing ?? store.createCollection(c.name);
       if (!existing) extras++;
@@ -338,11 +376,17 @@ export async function importPortableText(
           }
         }
       }
+      if (b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings)) {
+        settingsRestored = store.importBundleSettings(b.settings, idMap, skippedSourceIds);
+      }
     }
+    afterImport = store.state;
     const saved = await store.persistNow();
     if (!saved) throw new Error('The designs could not be saved.');
   } catch (e) {
-    store.restoreSnapshot(before);
+    // Roll back only the import's changes; user edits made while the save was pending are kept.
+    if (afterImport) store.rollbackSnapshot(before, afterImport);
+    else store.restoreSnapshot(before);
     for (const id of stored) await removeStoredPortableVideo(id);
     throw new Error(`The designs could not be saved: ${errorText(e)} Nothing was imported.`);
   } finally {
@@ -358,5 +402,6 @@ export async function importPortableText(
     warnings: res.warnings,
     importedCount: added.length + replaced.length,
     collections: importCollections,
+    settingsRestored,
   };
 }

@@ -668,7 +668,7 @@ function StorageSection() {
       if (outcome.kind === 'bundle') {
         toast({
           title: 'Backup restored',
-          body: `${outcome.added.length} added${outcome.replaced.length ? `, ${outcome.replaced.length} replaced` : ''}${outcome.skipped ? `, ${outcome.skipped} skipped` : ''}${outcome.extras ? ` · ${outcome.extras} extra items` : ''}.`,
+          body: `${outcome.added.length} added${outcome.replaced.length ? `, ${outcome.replaced.length} replaced` : ''}${outcome.skipped ? `, ${outcome.skipped} skipped` : ''}${outcome.extras ? ` · ${outcome.extras} extra items` : ''}${outcome.settingsRestored ? ' · settings restored' : ''}.`,
           tone: 'success',
         });
       } else {
