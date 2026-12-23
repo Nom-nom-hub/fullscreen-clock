@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import packageInfo from '../../package.json';
 import { Button, Field, Icon, IconButton, Modal, NumberInput, Select, Segmented, Slider, TextInput, TimezoneField, Toggle } from '../components/ui';
 import type { BackupMeta, ClockWindowConfig, Design, MonitorOverride, Settings as AppSettings, ShortcutMap } from '../schema/types';
 import { SCHEMA_VERSION } from '../schema/types';
 import { DEFAULT_SHORTCUTS, defaultNightDimmingSchedule, defaultScreenOffSchedule, newId } from '../schema/defaults';
-import { appStore, useApp } from '../store/appStore';
-import { downloadText, MAX_PORTABLE_FILE_BYTES, safeFileName } from '../schema/io';
-import { exportPortableBundle, importPortableText, planPortableImport, type ImportConflictChoice, type PortableImportPlan } from '../services/portable';
+import { appStore, useApp, type FullRestoreMode } from '../store/appStore';
+import { downloadText, MAX_PORTABLE_FILE_BYTES } from '../schema/io';
+import { importPortableText, planPortableImport, type ImportConflictChoice, type PortableImportPlan } from '../services/portable';
 import { ImportPreviewModal } from '../components/ImportPreviewModal';
+import { BackupRestoreModal } from '../components/BackupRestoreModal';
+import { buildFullBackup, previewFullBackup } from '../services/fullBackup';
+import { formatByteSize, type BackupInspection } from '../schema/backup';
 import { dayNightKey, defaultDayNightSchedule, effectiveDesignForMonitor, localMinutes, sanitizeDayNightSchedule, scheduleForMonitor, timeOfDayPeriod } from '../services/dayNight';
 import { useMinuteNow } from '../services/useMinuteNow';
 import {
@@ -449,7 +452,7 @@ export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
             </div>
           ) : null}
 
-          {section === 'storage' ? <StorageSection /> : null}
+          {section === 'storage' ? <StorageSection monitors={monitors} /> : null}
           {section === 'shortcuts' ? <ShortcutsSection /> : null}
 
           {section === 'weather' ? (
@@ -641,32 +644,36 @@ function MonitorSummary({ monitors }: { monitors: MonitorInfo[] }) {
   );
 }
 
-function StorageSection() {
+function StorageSection({ monitors }: { monitors: MonitorInfo[] }) {
   const app = useApp();
-  const importRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [importPlan, setImportPlan] = useState<PortableImportPlan | null>(null);
   const [importChoices, setImportChoices] = useState<Record<number, ImportConflictChoice>>({});
   const [pendingImportText, setPendingImportText] = useState<string | null>(null);
+  const [backupPreview, setBackupPreview] = useState<BackupInspection | null>(null);
+  const [pendingBackupText, setPendingBackupText] = useState<string | null>(null);
+  const [restoreMode, setRestoreMode] = useState<FullRestoreMode>('replace');
+  const [lastRestore, setLastRestore] = useState<{ note: string; repairNote: string | null } | null>(null);
+
+  const backup = useMemo(
+    () => buildFullBackup(appStore.state),
+    [app.designs, app.playlists, app.collections, app.favorites, app.history, app.components, app.marketplace, app.alarms, app.settings],
+  );
 
   const exportAll = async () => {
     setBusy(true);
     try {
-      const { text } = await exportPortableBundle(app.designs.filter((d) => d.origin !== 'builtin'), {
-        alarms: app.alarms,
-        collections: app.collections,
-        settings: { ...app.settings, shortcuts: app.settings.shortcuts },
-      });
-      const name = safeFileName('fullscreen-clock-backup', 'json');
       if (isDesktop()) {
-        const path = await writeExport(name, text);
+        const path = await writeExport(backup.fileName, backup.text);
         if (path) {
-          toast({ title: 'Backup exported', body: path, tone: 'success' });
+          toast({ title: 'Full backup exported', body: `${backup.sizeLabel} · ${path}`, tone: 'success' });
           return;
         }
       }
-      downloadText(name, text);
-      toast({ title: 'Backup exported', body: name, tone: 'success' });
+      downloadText(backup.fileName, backup.text, 'application/json');
+      toast({ title: 'Full backup exported', body: `${backup.fileName} · ${backup.sizeLabel}`, tone: 'success' });
     } catch (e) {
       toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
     } finally {
@@ -674,12 +681,38 @@ function StorageSection() {
     }
   };
 
-  const importFile = async (file: File | null) => {
+  const closeDialogs = () => {
+    if (busy) return;
+    setImportPlan(null);
+    setPendingImportText(null);
+    setImportChoices({});
+    setBackupPreview(null);
+    setPendingBackupText(null);
+    setRestoreMode('replace');
+  };
+
+  const handleFile = async (file: File | null) => {
     if (!file) return;
     setBusy(true);
     try {
       if (file.size > MAX_PORTABLE_FILE_BYTES) throw new Error('File is too large (max 72 MB).');
       const text = await file.text();
+      let backupLike = /\.fscbackup$/i.test(file.name);
+      if (!backupLike) {
+        try {
+          const parsed = JSON.parse(text) as { kind?: unknown } | null;
+          backupLike = !!parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.kind === 'backup';
+        } catch {
+          backupLike = false;
+        }
+      }
+      if (backupLike) {
+        const preview = previewFullBackup(text);
+        setPendingBackupText(text);
+        setBackupPreview(preview);
+        setRestoreMode('replace');
+        return;
+      }
       const plan = planPortableImport(text, appStore);
       const initial: Record<number, ImportConflictChoice> = {};
       for (const item of plan.items) if (item.duplicate) initial[item.index] = 'keep';
@@ -715,6 +748,7 @@ function StorageSection() {
       setImportPlan(null);
       setPendingImportText(null);
       setImportChoices({});
+      window.dispatchEvent(new Event('fsc:refresh-monitors'));
     } catch (e) {
       toast({ title: 'Restore failed', body: (e as Error).message, tone: 'error' });
     } finally {
@@ -722,9 +756,78 @@ function StorageSection() {
     }
   };
 
+  const confirmBackupRestore = async () => {
+    if (!pendingBackupText || !backupPreview || !backupPreview.ok || !backupPreview.canRestore) return;
+    setBusy(true);
+    try {
+      const outcome = await appStore.restoreFullBackup(pendingBackupText, restoreMode, { silent: true, monitors });
+      if (!outcome.ok) {
+        toast({ title: 'Restore failed', body: outcome.error || 'The backup could not be restored. Your current setup was kept.', tone: 'error' });
+        return;
+      }
+      setLastRestore({ note: outcome.note, repairNote: outcome.repairNote });
+      toast({
+        title: outcome.mode === 'replace' ? 'Backup restored' : 'Backup merged',
+        body: outcome.repairNote ? `${outcome.note} ${outcome.repairNote}` : outcome.note,
+        tone: 'success',
+      });
+      setBackupPreview(null);
+      setPendingBackupText(null);
+      window.dispatchEvent(new Event('fsc:refresh-monitors'));
+    } catch (e) {
+      toast({ title: 'Restore failed', body: (e as Error).message || 'The backup could not be restored. Your current setup was kept.', tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <>
-      <BackupsCard />
+      <div className="card backup-panel">
+        <h3 className="card-title">Full backup</h3>
+        <p className="card-desc">One file with everything that makes the app yours: designs, collections, playlists, per-display setup and display identities, settings, alarms and timers. It carries a clear name, the app version, the schema version and a checksum. Built-in presets ship with the app and are not included.</p>
+        <div className="backup-summary" aria-label="What is in the backup">
+          <div className="backup-summary-head">
+            <span>What is inside</span>
+            <span className="badge badge-accent">{backup.sizeLabel}</span>
+          </div>
+          <ul>
+            {backup.summary.map((line) => <li key={line}><Icon name="check" size={13} /> {line}</li>)}
+          </ul>
+        </div>
+        <div className="setting-row">
+          <div className="setting-row-text">
+            <div className="setting-row-label">Export full backup</div>
+            <div className="setting-row-desc">{backup.fileName} · {backup.sizeLabel}{isDesktop() ? ' · saved in Documents / FullscreenClock / Exports' : ' · saved to your Downloads folder'}</div>
+          </div>
+          <div className="setting-row-ctl"><Button icon="download" variant="primary" disabled={busy} onClick={() => void exportAll()}>{busy ? 'Working…' : 'Export full backup'}</Button></div>
+        </div>
+        <div
+          className={`backup-drop${dragOver ? ' is-over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => { e.preventDefault(); setDragOver(false); void handleFile(e.dataTransfer.files?.[0] ?? null); }}
+        >
+          <span className="backup-drop-icon"><Icon name="upload" size={18} /></span>
+          <div className="backup-drop-text">
+            <strong>Drop a backup file here to restore it</strong>
+            <span>Or choose a file. You see a preview before anything changes. Full backups (.fscbackup) can replace everything or merge; design files and older backups open the import preview.</span>
+          </div>
+          <Button icon="upload" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? 'Reading…' : 'Choose file…'}</Button>
+          <input ref={fileRef} type="file" accept=".fscbackup,.fsc,.json,application/json" hidden onChange={(e) => { void handleFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+        </div>
+        {lastRestore ? (
+          <div className="hint-box backup-restore-note" role="status">
+            <Icon name="check" size={15} />
+            <div>{lastRestore.note}{lastRestore.repairNote ? ` ${lastRestore.repairNote}` : ''}</div>
+          </div>
+        ) : null}
+        <div className="setting-row">
+          <div className="setting-row-text"><div className="setting-row-label">Restore built-in presets</div><div className="setting-row-desc">Built-in presets are never overwritten by saved files. Reload them to their original state.</div></div>
+          <div className="setting-row-ctl"><Button icon="reset" variant="ghost" onClick={() => { appStore.restorePreset(); toast({ title: 'Presets restored', tone: 'success' }); }}>Restore</Button></div>
+        </div>
+      </div>
+      <BackupsCard monitors={monitors} />
       <div className="card">
         <h3 className="card-title">Where your work lives</h3>
         <p className="card-desc">Designs, alarms, collections and settings are saved on this device only.</p>
@@ -750,29 +853,20 @@ function StorageSection() {
           <span className="badge">{isDesktop() ? 'Documents' : 'Downloads'}</span>
         </div>
       </div>
-      <div className="card">
-        <h3 className="card-title">Backup & restore</h3>
-        <p className="card-desc">A backup is one JSON file with your designs, alarms, collections and settings, including any local video files your designs use. Built-in presets are not included; they always ship with the app.</p>
-        <div className="setting-row">
-          <div className="setting-row-text"><div className="setting-row-label">Export backup</div><div className="setting-row-desc">{app.designs.filter((d) => d.origin !== 'builtin').length} custom and imported designs</div></div>
-          <div className="setting-row-ctl"><Button icon="download" disabled={busy} onClick={() => void exportAll()}>{busy ? 'Working…' : 'Export'}</Button></div>
-        </div>
-        <div className="setting-row">
-          <div className="setting-row-text"><div className="setting-row-label">Restore from backup or import designs</div><div className="setting-row-desc">Accept a backup file, a single exported design or a design set. When a name already exists you choose Replace, Keep both or Skip before anything changes. Broken files are refused first.</div></div>
-          <div className="setting-row-ctl"><Button icon="upload" disabled={busy} onClick={() => importRef.current?.click()}>Choose file…</Button></div>
-        </div>
-        <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void importFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-        <div className="setting-row">
-          <div className="setting-row-text"><div className="setting-row-label">Restore built-in presets</div><div className="setting-row-desc">Built-in presets are never overwritten by saved files. Reload them to their original state.</div></div>
-          <div className="setting-row-ctl"><Button icon="reset" variant="ghost" onClick={() => { appStore.restorePreset(); toast({ title: 'Presets restored', tone: 'success' }); }}>Restore</Button></div>
-        </div>
-      </div>
       <ImportPreviewModal
         plan={importPlan}
         choices={importChoices}
         onChoice={(index, choice) => setImportChoices((cur) => ({ ...cur, [index]: choice }))}
-        onCancel={() => { if (!busy) { setImportPlan(null); setPendingImportText(null); setImportChoices({}); } }}
+        onCancel={closeDialogs}
         onConfirm={() => void confirmImport()}
+        busy={busy}
+      />
+      <BackupRestoreModal
+        preview={backupPreview}
+        mode={restoreMode}
+        onMode={setRestoreMode}
+        onCancel={closeDialogs}
+        onConfirm={() => void confirmBackupRestore()}
         busy={busy}
       />
     </>
@@ -910,12 +1004,11 @@ function backupReasonLabel(reason: string): string {
   }
 }
 
-function BackupsCard() {
+function BackupsCard({ monitors }: { monitors: MonitorInfo[] }) {
   const app = useApp();
   const cfg = app.settings.backups;
   const [items, setItems] = useState<BackupMeta[]>([]);
   const [busy, setBusy] = useState(false);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -947,13 +1040,18 @@ function BackupsCard() {
   };
 
   const restore = async (id: string) => {
-    setConfirmId(null);
     setBusy(true);
     try {
-      const ok = await appStore.restoreBackup(id, { silent: true });
-      if (!ok) toast({ title: 'Restore failed', body: 'The backup could not be restored. Your current designs were kept.', tone: 'error' });
+      const ok = await appStore.restoreBackup(id, { silent: true, monitors });
+      const note = appStore.takeRestoreNote();
+      if (!ok) {
+        toast({ title: 'Restore failed', body: 'The safety copy could not be restored. Your current setup was kept.', tone: 'error' });
+      } else {
+        toast({ title: 'Safety copy restored', body: note ? `Your setup was restored. ${note}` : 'Your setup was restored from the safety copy.', tone: 'success' });
+        window.dispatchEvent(new Event('fsc:refresh-monitors'));
+      }
     } catch (e) {
-      toast({ title: 'Restore failed', body: (e as Error).message || 'The backup could not be restored. Your current designs were kept.', tone: 'error' });
+      toast({ title: 'Restore failed', body: (e as Error).message || 'The safety copy could not be restored. Your current setup was kept.', tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -972,23 +1070,31 @@ function BackupsCard() {
     await refresh();
   };
 
+  const totalSize = items.reduce((sum, b) => sum + (Number.isFinite(b.size) ? b.size : 0), 0);
+  const maxMB = Math.min(500, Math.max(1, Number.isFinite(cfg.maxTotalMB) ? cfg.maxTotalMB : 50));
+  const maxBytes = maxMB * 1024 * 1024;
+
   return (
-    <div className="card">
-      <h3 className="card-title">Automatic backups &amp; recovery</h3>
-      <p className="card-desc">A backup is a full copy of your designs, alarms, collections and settings, kept on this device. If the saved data cannot be read, the newest readable backup is restored automatically at start.</p>
+    <div className="card backups-card">
+      <h3 className="card-title">Automatic safety copies</h3>
+      <p className="card-desc">A full copy of your setup, taken on a timer while the app is open. Copies are capped by count and total size, so they never grow without bound. The oldest copy is removed first. A safety copy is also taken before any restore.</p>
+      <div className="hint-box backup-location" role="note">
+        <Icon name="save" size={15} />
+        <div>{isDesktop() ? 'Stored in the app data folder on this PC, in the backups folder.' : 'In the browser build, these copies are stored in this browser’s own local storage (shared with the app; browsers usually allow about 5 MB). Export a full backup to keep a copy you can move to another device.'}</div>
+      </div>
       <div className="setting-row">
         <div className="setting-row-text">
-          <div className="setting-row-label">Automatic backups</div>
-          <div className="setting-row-desc">Takes a backup on a timer after your data changes. Off means only manual backups.</div>
+          <div className="setting-row-label">Automatic safety copies</div>
+          <div className="setting-row-desc">Takes a copy on a timer after your data changes. Off means only manual copies.</div>
         </div>
         <div className="setting-row-ctl">
-          <Toggle checked={cfg.auto} onChange={(v) => appStore.updateSettings({ backups: { ...cfg, auto: v } })} label="Automatic backups" />
+          <Toggle checked={cfg.auto} onChange={(v) => appStore.updateSettings({ backups: { ...cfg, auto: v } })} label="Automatic safety copies" />
         </div>
       </div>
       <div className="setting-row">
         <div className="setting-row-text">
-          <div className="setting-row-label">Backup interval</div>
-          <div className="setting-row-desc">Minutes between automatic backups (1 to 1440).</div>
+          <div className="setting-row-label">Copy interval</div>
+          <div className="setting-row-desc">Minutes between automatic copies (1 to 1440).</div>
         </div>
         <div className="setting-row-ctl grow">
           <NumberInput value={cfg.intervalMinutes} min={1} max={1440} step={1} suffix=" min" ariaLabel="Backup interval minutes" onChange={(v) => appStore.updateSettings({ backups: { ...cfg, intervalMinutes: Math.min(1440, Math.max(1, Math.round(v))) } })} />
@@ -996,63 +1102,61 @@ function BackupsCard() {
       </div>
       <div className="setting-row">
         <div className="setting-row-text">
-          <div className="setting-row-label">Backups to keep</div>
-          <div className="setting-row-desc">The oldest backup is removed when a new one passes this limit.</div>
+          <div className="setting-row-label">Copies to keep</div>
+          <div className="setting-row-desc">The oldest copy is removed when a new one passes this limit.</div>
         </div>
         <div className="setting-row-ctl grow">
-          <Slider value={cfg.keep} min={1} max={50} step={1} ariaLabel="Backups to keep" onChange={(v) => appStore.updateSettings({ backups: { ...cfg, keep: Math.round(v) } })} />
+          <Slider value={cfg.keep} min={1} max={50} step={1} ariaLabel="Copies to keep" onChange={(v) => appStore.updateSettings({ backups: { ...cfg, keep: Math.round(v) } })} />
+        </div>
+      </div>
+      <div className="setting-row">
+        <div className="setting-row-text">
+          <div className="setting-row-label">Total size cap</div>
+          <div className="setting-row-desc">Oldest copies are removed when the total passes this size (1 to 500 MB).</div>
+        </div>
+        <div className="setting-row-ctl grow">
+          <NumberInput value={maxMB} min={1} max={500} step={1} suffix=" MB" ariaLabel="Backup total size cap" onChange={(v) => appStore.updateSettings({ backups: { ...cfg, maxTotalMB: Math.min(500, Math.max(1, Math.round(v))) } })} />
         </div>
       </div>
       <div className="setting-row">
         <div className="setting-row-text">
           <div className="setting-row-label">Back up now</div>
-          <div className="setting-row-desc">{app.lastBackupAt ? `Last backup: ${formatStamp(app.lastBackupAt)}` : 'No backup has been taken yet.'}</div>
+          <div className="setting-row-desc">{app.lastBackupAt ? `Last copy: ${formatStamp(app.lastBackupAt)}` : 'No copy has been taken yet. If saved data cannot be read, the newest readable copy is restored at start.'}</div>
         </div>
         <div className="setting-row-ctl">
           <Button icon="save" variant="primary" disabled={busy} onClick={() => void backupNow()}>Back up now</Button>
         </div>
       </div>
-      <div className="backup-list" role="list" aria-label="Saved backups">
+      <div className="backup-list-head">
+        <span>{items.length} {items.length === 1 ? 'copy' : 'copies'} · {formatByteSize(totalSize)} of {formatByteSize(maxBytes)} cap</span>
+        <span className="backup-list-legend">Restore uses one click. A safety copy is taken first.</span>
+      </div>
+      <div className="backup-list" role="list" aria-label="Saved safety copies">
         {loadError ? (
           <div className="hint-box" style={{ marginTop: '0.6rem' }} role="status">
             <Icon name="warning" size={15} />
-            <div>Could not read your backups: {loadError}</div>
+            <div>Could not read your safety copies: {loadError}</div>
           </div>
         ) : items.length === 0 ? (
           <div className="hint-box" style={{ marginTop: '0.6rem' }}>
             <Icon name="clock" size={15} />
-            <div>No backups yet. Press “Back up now” or wait for the next automatic backup.</div>
+            <div>No safety copies yet. Press “Back up now” or wait for the next automatic copy.</div>
           </div>
         ) : (
           items.map((b) => (
             <div className="setting-row backup-row" role="listitem" key={b.id}>
               <div className="setting-row-text">
                 <div className="setting-row-label">{formatStamp(b.createdAt)} <span className="badge" style={{ marginLeft: 6 }}>{backupReasonLabel(b.reason)}</span></div>
-                <div className="setting-row-desc">{b.designs} design{b.designs === 1 ? '' : 's'} · {Math.max(1, Math.round(b.size / 1024))} KB</div>
+                <div className="setting-row-desc">{b.designs} design{b.designs === 1 ? '' : 's'} · {formatByteSize(b.size)}</div>
               </div>
-              <div className="setting-row-ctl">
-                <Button size="sm" icon="reset" disabled={busy} onClick={() => setConfirmId(b.id)}>Restore</Button>
-                <IconButton label={`Delete backup from ${formatStamp(b.createdAt)}`} icon="trash" size="sm" disabled={busy} onClick={() => void remove(b.id)} />
+              <div className="setting-row-ctl backup-row-actions">
+                <Button size="sm" icon="reset" disabled={busy} onClick={() => void restore(b.id)}>Restore</Button>
+                <IconButton label={`Delete safety copy from ${formatStamp(b.createdAt)}`} icon="trash" size="sm" disabled={busy} onClick={() => void remove(b.id)} />
               </div>
             </div>
           ))
         )}
       </div>
-      <Modal
-        open={!!confirmId}
-        title="Restore this backup?"
-        onClose={() => setConfirmId(null)}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancel</Button>
-            <Button variant="primary" icon="reset" onClick={() => confirmId && void restore(confirmId)}>Restore backup</Button>
-          </>
-        }
-      >
-        <p style={{ margin: 0 }}>
-          Your current designs, settings, alarms and collections are replaced by the backup. A safety backup of the current state is taken first, so you can go back.
-        </p>
-      </Modal>
     </div>
   );
 }

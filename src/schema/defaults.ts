@@ -334,7 +334,7 @@ export function defaultSettings(): Settings {
     },
     time: { hourCycle: '24h', timezone: 'local', showSeconds: true, dateFormat: 'long', syncInterval: 1000 },
     storage: { backupOnExport: true, exportFolder: 'Exports', assetFolder: 'Assets' },
-    backups: { auto: true, intervalMinutes: 15, keep: 10 },
+    backups: { auto: true, intervalMinutes: 15, keep: 10, maxTotalMB: 50 },
     history: { enabled: true, maxPerDesign: 20 },
     screensaver: { enabled: false, idleMinutes: 10, mode: 'fullscreen', exitOnInput: true },
     care: defaultAlwaysOnCare(),

@@ -74,7 +74,7 @@ describe('1.5.0 quiet polish', () => {
     expect(settings).toContain('const list = await tryListClockWindows();');
     expect(settings).toContain('if (list === null) throw new Error');
     expect(settings).toContain("createBackup('manual', { silent: true })");
-    expect(settings).toContain('restoreBackup(id, { silent: true })');
+    expect(settings).toContain('restoreBackup(id, { silent: true, monitors })');
     const store = read('src/store/appStore.ts');
     expect(store).not.toContain("console.warn('listBackups failed', e);\n      return [];");
     const state = read('src/storage/state.ts');
@@ -94,10 +94,10 @@ describe('1.5.0 quiet polish', () => {
 
   it('backup failures are shown in plain words instead of looking like no backups exist', () => {
     const src = read('src/settings/Settings.tsx');
-    expect(src).toContain('Could not read your backups: {loadError}');
+    expect(src).toContain('Could not read your safety copies: {loadError}');
     expect(src).toContain("title: 'Backup failed'");
     expect(src).toContain("title: 'Restore failed'");
-    expect(src).toContain('Your current designs were kept.');
+    expect(src).toContain('Your current setup was kept.');
     expect(src).toContain("title: 'Backup not deleted'");
     // A backup list failure no longer pretends the list is empty.
     expect(src).not.toContain('    } catch {\n      setItems([]);\n    }');

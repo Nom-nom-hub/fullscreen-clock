@@ -3,6 +3,8 @@
  * Elapsed time is always computed from performance.now() — never accumulated from intervals.
  */
 import { useSyncExternalStore } from 'react';
+import type { TimerSnapshot } from '../schema/types';
+import { sanitizeTimerSnapshot } from './backups';
 
 export const mono = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -188,6 +190,45 @@ class UtilityStore {
     const phaseMs = this.phaseMs(p, next);
     if (emit) this.emit({ kind: 'pomodoro-done', phase: p.phase });
     this.set({ pomodoro: { ...p, phase: next, running: true, endAt: mono() + phaseMs, remaining: phaseMs, completed, finished: false } });
+  }
+
+  /** Snapshot for a full backup: settings, elapsed time, laps and completed focus sessions. */
+  snapshot(): TimerSnapshot {
+    const s = this.state;
+    return {
+      stopwatch: { elapsed: s.stopwatch.elapsed, laps: s.stopwatch.laps.map((l) => ({ ...l })) },
+      countdown: { durationMs: s.countdown.durationMs },
+      pomodoro: {
+        workMin: s.pomodoro.workMin,
+        shortMin: s.pomodoro.shortMin,
+        longMin: s.pomodoro.longMin,
+        intervals: s.pomodoro.intervals,
+        completed: s.pomodoro.completed,
+      },
+    };
+  }
+
+  /** Put timers back to a saved or restored snapshot. Running timers stop safely. */
+  restoreSnapshot(raw: unknown): void {
+    const snap = sanitizeTimerSnapshot(raw);
+    const p = this.state.pomodoro;
+    this.set({
+      stopwatch: { running: false, startedAt: 0, elapsed: snap.stopwatch.elapsed, laps: snap.stopwatch.laps },
+      countdown: { durationMs: snap.countdown.durationMs, running: false, endAt: 0, remaining: snap.countdown.durationMs, finished: false },
+      pomodoro: {
+        workMin: snap.pomodoro.workMin,
+        shortMin: snap.pomodoro.shortMin,
+        longMin: snap.pomodoro.longMin,
+        intervals: snap.pomodoro.intervals,
+        phase: 'work',
+        running: false,
+        endAt: 0,
+        remaining: snap.pomodoro.workMin * 60000,
+        completed: snap.pomodoro.completed,
+        finished: false,
+      },
+    });
+    void p;
   }
 
   /** Call from a UI ticker. Transitions phases when time is up. */

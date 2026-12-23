@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppStore, HOUR_CYCLE_ALL_MIGRATION, HOUR_CYCLE_MIGRATION } from '../src/store/appStore';
-import { DISPLAYS_MIGRATION, PLAYLISTS_MIGRATION } from '../src/services/playlist';
+import { BACKUPS_MIGRATION, DISPLAYS_MIGRATION, PLAYLISTS_MIGRATION } from '../src/services/playlist';
 import { webAdapter, desktopAdapter, type PersistedState, type SaveOptions } from '../src/storage/state';
 import { backupId, isPersistedStateShaped, pickRecoverableBackup, pruneBackups, shouldAutoBackup } from '../src/services/backups';
 import type { BackupMeta } from '../src/schema/types';
@@ -139,7 +139,7 @@ describe('app store backups and recovery', () => {
   it('does not auto-backup when automatic backups are off', async () => {
     const s = await fresh();
     s.createBlankDesign('Mine');
-    s.updateSettings({ backups: { auto: false, intervalMinutes: 15, keep: 10 } });
+    s.updateSettings({ backups: { auto: false, intervalMinutes: 15, keep: 10, maxTotalMB: 50 } });
     await s.autoBackupTick();
     expect(await s.listBackups()).toHaveLength(0);
   });
@@ -204,7 +204,7 @@ describe('stale desktop saves keep local edits, fail restores and force backup r
     collections: [],
     favorites: [],
     revision,
-    migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION, PLAYLISTS_MIGRATION, DISPLAYS_MIGRATION],
+    migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION, PLAYLISTS_MIGRATION, DISPLAYS_MIGRATION, BACKUPS_MIGRATION],
   });
 
   beforeEach(() => {

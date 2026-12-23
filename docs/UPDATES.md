@@ -2,6 +2,16 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
+## What is new in 1.13.0
+
+- **Full backup in one file.** Settings → Storage exports one `.fscbackup` file with designs, collections, playlists, per-display setup and display identities, settings, alarms and timers. It carries a clear name, the app version, the schema version and a SHA-256 checksum, and the panel shows what is inside and the size before you export.
+- **Preview before anything changes.** Drop or pick a backup file to see what it holds, how many designs are new, when it was made, whether the checksum is valid, and plain warnings for newer-schema or damaged files. Then choose **Replace everything** or **Merge** (adds missing designs and keeps current settings). Nothing changes until you confirm.
+- **Automatic safety copies with a cap.** A small local set of copies runs on a timer while the app is open, with date, size and one-click restore in Settings. Count and total size are capped so the set never grows without bound. In the browser build the copies live in this browser’s own local storage, and Settings says so plainly.
+- **Restore repairs itself.** A restored setup that points at missing designs, playlists or displays drops those links with a one-line note, and the 1.12.0 display rule still applies: missing displays are parked and the primary display gets the safe default with **Keep this**.
+- **Schema v4.** State saves under schema version 4 with a v3 → v4 migration. Timers and the backup size cap are saved with your setup.
+
+See [BACKUPS.md](BACKUPS.md) for the full guide.
+
 ## What is new in 1.12.0
 
 - **Displays have their own identity.** A design or playlist is saved against the display's name, size and position, never its slot number. Undock, redock, swap ports or rearrange monitors: the big left screen gets its own clock back and never inherits another display's design.

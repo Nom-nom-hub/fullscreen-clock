@@ -9,7 +9,9 @@ import { monitorKey } from './monitors';
 export const PLAYLISTS_MIGRATION = 'playlists-v1';
 /** 1.12.0: display identity, parked displays and the one-time fallback notice. */
 export const DISPLAYS_MIGRATION = 'displays-v3';
-export const STATE_SCHEMA_VERSION = 3;
+/** 1.13.0: full backup format, safety copy size cap and saved timers. */
+export const BACKUPS_MIGRATION = 'backups-v4';
+export const STATE_SCHEMA_VERSION = 4;
 export const PLAYLIST_SCHEMA_VERSION = 1;
 export const ROTATE_MINUTES: PlaylistRotationMinutes[] = [1, 5, 10, 15, 30, 60];
 export const DEFAULT_ROTATE_MINUTES: PlaylistRotationMinutes = 10;

@@ -275,11 +275,11 @@ describe('1.12 state schema v3 and save round-trip', () => {
     migrations: [],
   };
 
-  it('migrates v2 to v3 and keeps the new display fields', () => {
-    expect(STATE_SCHEMA_VERSION).toBe(3);
+  it('migrates v2 to the current schema and keeps the new display fields', () => {
+    expect(STATE_SCHEMA_VERSION).toBe(4);
     expect(DISPLAYS_MIGRATION).toBe('displays-v3');
     const migrated = stateFromPersisted(v2Save as never, []);
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(4);
     expect(migrated.migrations).toContain(DISPLAYS_MIGRATION);
     expect(migrated.settings.monitors.knownDisplays).toHaveLength(1);
     expect(migrated.settings.monitors.parked![LEFT_KEY]).toBe('design:d1');
@@ -289,7 +289,7 @@ describe('1.12 state schema v3 and save round-trip', () => {
     expect(migrated.settings.monitors.assignments['0']).toBe('d1');
   });
 
-  it('round-trips a saved v3 payload without losing display state', () => {
+  it('round-trips a saved payload without losing display state', () => {
     const migrated = stateFromPersisted(v2Save as never, []);
     const payload = {
       version: 1,
@@ -305,7 +305,7 @@ describe('1.12 state schema v3 and save round-trip', () => {
       revision: 0,
     };
     const again = stateFromPersisted(JSON.parse(JSON.stringify(payload)) as never, []);
-    expect(again.schemaVersion).toBe(3);
+    expect(again.schemaVersion).toBe(4);
     expect(again.settings.monitors.knownDisplays).toEqual(migrated.settings.monitors.knownDisplays);
     expect(again.settings.monitors.parked).toEqual(migrated.settings.monitors.parked);
     expect(again.settings.monitors.fallbackNotice).toEqual(migrated.settings.monitors.fallbackNotice);
