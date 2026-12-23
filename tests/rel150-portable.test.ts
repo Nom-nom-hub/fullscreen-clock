@@ -5,7 +5,7 @@ import { createDesign, defaultBackground } from '../src/schema/defaults';
 import { validateDesign } from '../src/schema/validate';
 import type { Design } from '../src/schema/types';
 import { exportDesign, exportDesigns, importDesignText, libraryCapacityError, MAX_LIBRARY_DESIGNS } from '../src/schema/io';
-import { bytesToBase64, findPortableAssetRefs, MAX_PORTABLE_VIDEOS, remapPortableAssets, validatePortableAssets, type PortableAsset } from '../src/schema/portable';
+import { bytesToBase64, findPortableAssetRefs, MAX_PORTABLE_VIDEOS, portableTextByteLength, remapPortableAssets, validatePortableAssets, type PortableAsset } from '../src/schema/portable';
 import { exportPortableDesign, exportPortableDesigns, exportPortableBundle, importPortableText } from '../src/services/portable';
 import { cleanupUnusedVideoAssets, getResolvedVideoAsset, releasePortableVideoGuard, resetVideoAssetsForTests, storePortableVideoAsset, videoAssetSrc } from '../src/services/videoBackground';
 import { createElement } from '../src/schema/defaults';
@@ -283,6 +283,14 @@ describe('1.5.0 portable design export and import', () => {
     const wrongMimeRes = validatePortableAssets([wrongMime]);
     expect(wrongMimeRes.ok).toBe(false);
     if (!wrongMimeRes.ok) expect(wrongMimeRes.error).toMatch(/does not match its \.mp4 filename/i);
+    const longName: PortableAsset = { ...good, name: 'a'.repeat(200) + '.mp4' };
+    const longRes = validatePortableAssets([longName]);
+    expect(longRes.ok).toBe(true);
+    if (longRes.ok) {
+      expect(longRes.assets[0].name.endsWith('.mp4')).toBe(true);
+      expect(longRes.assets[0].name.length).toBeLessThanOrEqual(160);
+    }
+    expect(portableTextByteLength('aé')).toBe(3);
     const textBytes: PortableAsset = { ...good, name: 'notes.mp4', dataBase64: bytesToBase64(new TextEncoder().encode('not a video at all')) };
     const res = importDesignText(exportDesigns([base], [textBytes]));
     expect(res.ok).toBe(false);
@@ -504,6 +512,41 @@ describe('1.5.0 portable design export and import', () => {
     expect(target.duplicateDesign('design-at-cap-0')).toBeNull();
     expect(target.saveDesign({ ...bulk[0], name: 'Saved As New' }, { asNew: true, silent: true })).toBeNull();
     expect(target.state.designs.filter((d) => d.origin !== 'builtin')).toHaveLength(MAX_LIBRARY_DESIGNS);
+  });
+
+  it('rejects invalid bundle alarm labels before storing videos or changing the library', async () => {
+    const v = videoDesign('design-bad-alarm', 'v-bad-alarm');
+    const asset: PortableAsset = { id: 'v-bad-alarm', kind: 'video', name: 'clip.mp4', type: 'video/mp4', dataBase64: mp4Base64(), bytes: 24 };
+    const bundle = JSON.parse(exportDesigns([v], [asset]));
+    bundle.kind = 'bundle';
+    bundle.alarms = [{ time: '07:00', label: { x: 1 }, days: [1], sound: 'chime' }];
+    const target = await freshStore();
+    await expect(importPortableText(JSON.stringify(bundle), target)).rejects.toThrow(/invalid label/i);
+    expect(target.state.designs.filter((d) => d.origin !== 'builtin')).toHaveLength(0);
+    expect(fake.stores.get('videos')?.size ?? 0).toBe(0);
+  });
+
+  it('rejects an inline video that the design schema would truncate', () => {
+    const d = createDesign('Inline Video');
+    d.id = 'design-inline-video';
+    d.canvas.background = {
+      ...defaultBackground(),
+      type: 'video',
+      video: {
+        source: 'url',
+        src: 'data:video/mp4;base64,' + 'A'.repeat(4_000_000),
+        stillWhenReducedMotion: true,
+        fit: 'cover',
+        loop: true,
+        muted: true,
+        speed: 1,
+        start: 0,
+        opacity: 1,
+      },
+    };
+    const res = importDesignText(exportDesigns([d]));
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toMatch(/embedded video that is too large/i);
   });
 
   it('bundles keep their own format marker and export function names are wired', async () => {

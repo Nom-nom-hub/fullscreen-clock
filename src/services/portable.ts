@@ -1,6 +1,6 @@
 import type { Design } from '../schema/types';
 import { exportBundle, exportDesign, exportDesigns, importDesignText, libraryCapacityError, MAX_LIBRARY_DESIGNS, MAX_PORTABLE_FILE_BYTES, type PortableAsset } from '../schema/io';
-import { base64DecodedLength, findPortableAssetRefs, MAX_PORTABLE_VIDEOS, remapPortableAssets, videoMimeTypeForName } from '../schema/portable';
+import { base64DecodedLength, findPortableAssetRefs, MAX_PORTABLE_VIDEOS, portableTextByteLength, remapPortableAssets, videoMimeTypeForName } from '../schema/portable';
 import { readVideoAssetForPortableExport, releasePortableVideoGuard, removeStoredPortableVideo, storePortableVideoAsset } from './videoBackground';
 import { appStore, type AppStore } from '../store/appStore';
 
@@ -48,7 +48,7 @@ async function buildText(
   if (kind === 'design') text = exportDesign(designs[0], assets);
   else if (kind === 'designs') text = exportDesigns(designs, assets);
   else text = exportBundle({ designs, assets, ...extra });
-  if (text.length > MAX_PORTABLE_FILE_BYTES) {
+  if (portableTextByteLength(text) > MAX_PORTABLE_FILE_BYTES) {
     throw new Error('This export would be larger than 72 MB. Remove some videos or export fewer designs at once.');
   }
   return { text, warnings, assetCount: assets.length };

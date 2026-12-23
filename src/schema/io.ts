@@ -6,6 +6,7 @@ import { inheritDesignHourCycles } from '../clock/hourCycle';
 import {
   MAX_LIBRARY_DESIGNS,
   MAX_PORTABLE_FILE_BYTES,
+  portableTextByteLength,
   inspectDesignMedia,
   libraryCapacityError,
   validatePortableAssets,
@@ -55,7 +56,7 @@ export type { PortableAsset };
 /** Import never executes code: it is strictly JSON.parse + schema validation. */
 export function parseJson(text: string): { ok: true; value: unknown } | { ok: false; error: string } {
   if (typeof text !== 'string') return { ok: false, error: 'File is empty.' };
-  if (text.length > MAX_PORTABLE_FILE_BYTES) return { ok: false, error: 'File is too large (max 72 MB).' };
+  if (portableTextByteLength(text) > MAX_PORTABLE_FILE_BYTES) return { ok: false, error: 'File is too large (max 72 MB).' };
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {
@@ -69,6 +70,36 @@ export type ImportResult =
   | { ok: false; error: string; warnings: string[] };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Check bundle collections and alarms before any asset is stored or design is added. */
+function validateBundleExtras(obj: Record<string, unknown>): string | null {
+  if (obj.collections !== undefined) {
+    if (!Array.isArray(obj.collections)) return 'The collections section of this backup is not valid.';
+    for (let i = 0; i < obj.collections.length; i++) {
+      const c = obj.collections[i];
+      if (!isObj(c) || typeof c.name !== 'string' || !c.name.trim()) return `Collection ${i + 1} in this backup is not valid.`;
+      if (c.designIds !== undefined && (!Array.isArray(c.designIds) || c.designIds.some((id) => typeof id !== 'string'))) {
+        return `Collection ${i + 1} in this backup has an invalid design list.`;
+      }
+    }
+  }
+  if (obj.alarms !== undefined) {
+    if (!Array.isArray(obj.alarms)) return 'The alarms section of this backup is not valid.';
+    for (let i = 0; i < obj.alarms.length; i++) {
+      const a = obj.alarms[i];
+      if (!isObj(a)) return `Alarm ${i + 1} in this backup is not valid.`;
+      if (typeof a.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) return `Alarm ${i + 1} in this backup has an invalid time.`;
+      if (a.label !== undefined && typeof a.label !== 'string') return `Alarm ${i + 1} in this backup has an invalid label.`;
+      if (a.days !== undefined && (!Array.isArray(a.days) || a.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6))) {
+        return `Alarm ${i + 1} in this backup has an invalid day list.`;
+      }
+      if (a.sound !== undefined && !['chime', 'beep', 'none'].includes(String(a.sound))) {
+        return `Alarm ${i + 1} in this backup has an unsupported sound.`;
+      }
+    }
+  }
+  return null;
+}
 
 /**
  * Parse and strictly validate a design export, design-set export, backup bundle or raw design.
@@ -122,6 +153,11 @@ export function importDesignText(text: string): ImportResult {
       error: `This file has ${rawDesigns.length} designs. Import at most ${MAX_LIBRARY_DESIGNS} designs at a time.`,
       warnings: [],
     };
+  }
+
+  if (kind === 'bundle') {
+    const problem = validateBundleExtras(obj);
+    if (problem) return { ok: false, error: problem, warnings: [] };
   }
 
   // Validate the asset pack before touching any design.

@@ -600,6 +600,7 @@ export class AppStore {
   /** Restore a backup. A safety backup of the current state is taken first. */
   async restoreBackup(id: string, opts: { silent?: boolean } = {}): Promise<boolean> {
     const adapter = activeAdapter();
+    const previous = this.state;
     try {
       await this.createBackup('pre-restore', { silent: true });
       const payload = await adapter.readBackup(id);
@@ -609,8 +610,9 @@ export class AppStore {
       }
       const builtins = cloneBuiltins();
       const restored = this.stateFromPersisted(payload, builtins);
+      const revisionBeforeRestore = this.state.revision;
       // A restored backup replaces the database on purpose: base it on the current revision.
-      restored.revision = this.state.revision;
+      restored.revision = revisionBeforeRestore;
       if (restored.lastBackupAt === null) restored.lastBackupAt = Date.now();
       this.state = { ...this.state, ...restored, recoveredFromBackup: false };
       this.dirtySinceBackup = false;
@@ -618,6 +620,9 @@ export class AppStore {
       this.syncRuntimeRegistries();
       const saved = await this.persistNow({ mergeOnConflict: false });
       if (!saved) {
+        // On a revision conflict persistNow already loaded the newer saved state; keep it.
+        // On a storage failure it did not, so put the pre-restore designs back.
+        if (this.state.revision === revisionBeforeRestore) this.restoreSnapshot(previous);
         if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
         return false;
       }
@@ -625,6 +630,7 @@ export class AppStore {
       return true;
     } catch (e) {
       console.warn('restoreBackup failed', e);
+      this.restoreSnapshot(previous);
       if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Try again or export the state first.', tone: 'error' });
       return false;
     }

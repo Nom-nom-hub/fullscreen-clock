@@ -7,6 +7,7 @@ export const MAX_LIBRARY_DESIGNS = 200;
 /** Maximum distinct local videos one portable file or export can carry. */
 export const MAX_PORTABLE_VIDEOS = 40;
 const MAX_EMBEDDED_IMAGE_CHARS = 4_000_000;
+const MAX_EMBEDDED_VIDEO_CHARS = 4_000_000;
 const POSTER_CHARS = 900_000;
 /** One portable JSON file can carry a 48 MB video (about 64 MB as base64) plus design data. */
 export const MAX_PORTABLE_FILE_BYTES = 72_000_000;
@@ -40,6 +41,11 @@ export function decodeBase64Strict(input: unknown, maxChars = Number.POSITIVE_IN
   } catch {
     return null;
   }
+}
+
+/** UTF-8 byte size, so a file with non-ASCII text uses the same limit as File.size on import. */
+export function portableTextByteLength(text: string): number {
+  return new TextEncoder().encode(text).byteLength;
 }
 
 /** Byte length of valid base64 text without decoding it again. */
@@ -120,12 +126,15 @@ function validateVideoAsset(raw: unknown, index: number): { ok: true; asset: Por
   if (!container) return { ok: false, error: `${label} (${rawName}) is not a readable MP4, WebM or MOV video.` };
   if (ext === 'webm' && container !== 'webm') return { ok: false, error: `${label} (${rawName}) is named .webm but does not contain a WebM video.` };
   if (ext !== 'webm' && container !== 'mp4') return { ok: false, error: `${label} (${rawName}) is named .${ext} but does not contain an MP4 or MOV video.` };
+  // Keep the validated extension when shortening a long filename.
+  const stem = rawName.slice(0, rawName.length - ext.length - 1).slice(0, 160 - ext.length - 1);
+  const storedName = `${stem || 'video'}.${ext}`;
   return {
     ok: true,
     asset: {
       id,
       kind: 'video',
-      name: rawName.slice(0, 160),
+      name: storedName,
       type: expectedType,
       dataBase64: String(raw.dataBase64).replace(/\s+/g, ''),
       bytes: bytes.length,
@@ -197,6 +206,10 @@ function checkBackgroundAssets(bg: unknown, where: string, refs: Set<string>): s
     if (typeof vid.src === 'string' && vid.src.trim()) {
       const src = vid.src.trim();
       if (src.startsWith('data:video/')) {
+        // validateDesign keeps inline video below 4,000,000 characters; anything longer would be cut.
+        if (src.length > MAX_EMBEDDED_VIDEO_CHARS) {
+          return `${where} has an embedded video that is too large. Export the design from the Library so the video is stored as a video file instead.`;
+        }
         const m = /^data:video\/(mp4|webm);base64,([\s\S]+)$/i.exec(src);
         if (!m) return `${where} has an unsupported embedded video. Use an MP4 or WebM local video.`;
         const bytes = decodeBase64Strict(m[2], Math.ceil(MAX_VIDEO_BYTES * 1.38));
