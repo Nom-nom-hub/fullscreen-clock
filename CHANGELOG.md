@@ -29,7 +29,10 @@ the newest published release.
 
 ### Shipped
 
-- Pending release.
+- **PR #27 merged** to `main` at `d8ac197cc59eaca8e28aeaecbef1616a871ae357`; Windows PR checks run `51332643226` (`windows`) succeeded before merge. Temporary PR checks, import and landing helper workflows are removed from `main`; the `release/1.11.0` branch is deleted. Release run `51333807823` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`. Tag `v1.11.0` is at `8c2545089a91642abfbd3e139fdea26eb16b52e0`.
+- **Assets:** `Fullscreen.Clock_1.11.0_x64-setup.exe` 2,868,609 bytes + `.sig` 452 bytes; `Fullscreen.Clock_1.11.0_x64_en-US.msi` 3,735,552 bytes + `.sig` 452 bytes; `latest.json` 759 bytes, version `1.11.0`, `pub_date` 2026-12-23T12:43:47.960Z. All asset URLs returned HTTP 200. `releases/latest` is `v1.11.0`, published 2026-12-23T12:43:53Z, not a draft and not a pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commit `81112f995d1eb0f70ca3c5c62c6388664725b518` “Landing site: New in 1.11.0”, authored `Teck`. The live page at 1600×900 and 1280×800 shows the hero `Version 1.11.0`, the nav link “New in 1.11.0”, the four “New in 1.11.0” cards (one `.fsc` file, drop/preview/confirm, copy/paste as text, marketplace + Windows + first-run) and no horizontal overflow. Screenshots: `docs/screenshots/rel111-landing-1600.png`, `rel111-landing-1600-new111.png` and `rel111-landing-1280-new111.png`.
+- **Tests in CI:** Rust tests passed (14 test functions); frontend suite 52 files / 546 tests; Windows build and installer build passed. Local checks were the same frontend suite, `npx tsc --noEmit`, `npm run build`, marketplace validator (53 valid), validator selftest and host-name scan.
 
 ## 1.10.0 — 2026-12-23
 
