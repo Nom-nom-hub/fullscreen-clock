@@ -63,21 +63,6 @@ export function resolveSavedWindowMonitor(monitors: MonitorLike[], savedKey: str
   return monitors.find((m) => m.isPrimary) ?? monitors[0];
 }
 
-/** Picker value for a saved clock window: stable display key, or its legacy slot id mapped to that key. */
-export function savedWindowDisplayValue(monitors: MonitorLike[], savedKey: string | null | undefined): string {
-  if (monitors.length <= 1) return '';
-  const key = typeof savedKey === 'string' ? savedKey.trim() : '';
-  if (!key) return '';
-  const byKey = monitors.find((m) => monitorKey(m) === key);
-  if (byKey) return monitorKey(byKey);
-  const legacyId = Number(key);
-  if (Number.isFinite(legacyId)) {
-    const byIndex = monitors.find((m) => m.id === legacyId);
-    if (byIndex) return monitorKey(byIndex);
-  }
-  return key;
-}
-
 /** Saved assignment for a display, including legacy index-keyed assignments until they are migrated. */
 export function assignmentForMonitor(assignments: Record<string, string>, monitor: MonitorLike): string | undefined {
   return assignments[monitorKey(monitor)] ?? assignments[String(monitor.id)];

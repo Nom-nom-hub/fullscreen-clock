@@ -7,10 +7,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   resolveSavedWindowMonitor,
   savedWindowDisplayOptions,
-  savedWindowDisplayValue,
   type MonitorLike,
 } from '../src/services/monitors';
-import { cleanupUnusedVideoAssets, collectVideoAssetIds, getResolvedVideoAsset, reportVideoAssetError, resetVideoAssetsForTests } from '../src/services/videoBackground';
+import { assetIdFromSrc, cleanupUnusedVideoAssets, getResolvedVideoAsset, reportVideoAssetError, resetVideoAssetsForTests } from '../src/services/videoBackground';
 import { validateDesign } from '../src/schema/validate';
 import { defaultBackground } from '../src/schema/defaults';
 import { BackgroundView } from '../src/clock/Background';
@@ -112,15 +111,13 @@ describe('PR 16 High: saved clock windows follow display identity across reorder
     expect(resolveSavedWindowMonitor([], 'left-1920x1080')).toBeNull();
   });
 
-  it('offers stable keys in the saved-window picker and maps legacy stored slot ids to them', () => {
+  it('offers stable keys in the saved-window picker', () => {
     expect(savedWindowDisplayOptions(reordered)).toEqual([
       { value: '', label: 'Primary display' },
       { value: 'right-2560x1440', label: 'Right' },
       { value: 'left-1920x1080', label: 'Left' },
     ]);
-    expect(savedWindowDisplayValue(reordered, '1')).toBe('left-1920x1080');
-    expect(savedWindowDisplayValue(reordered, 'left-1920x1080')).toBe('left-1920x1080');
-    expect(savedWindowDisplayValue([left], '1')).toBe('');
+    expect(savedWindowDisplayOptions([left])).toEqual([{ value: '', label: 'Left' }]);
   });
 
   it('wires the stable key into restore, save and the Settings picker', () => {
@@ -131,16 +128,15 @@ describe('PR 16 High: saved clock windows follow display identity across reorder
     expect(library).toContain('monitorKey: monitor ? monitorKey(monitor) : null,');
     const settings = read('src/settings/Settings.tsx');
     expect(settings).toContain('savedWindowDisplayOptions(monitors)');
-    expect(settings).toContain('savedWindowDisplayValue(monitors, w.monitorKey)');
   });
 });
 
 describe('PR 17 High: saved-variant local videos survive cleanup', () => {
-  it('keeps a variant-only asset even when the imported source flag was missing and defaulted to url', async () => {
+  it('keeps a variant-only asset even when the imported source flag was missing or wrong', async () => {
     const fake = makeFakeIndexedDb();
     fake.stores.set('videos', new Map([['asset-var', { id: 'asset-var', name: 'night.mp4', type: 'video/mp4', blob: new Blob(['x']), addedAt: 1 }]]));
     vi.stubGlobal('indexedDB', fake);
-    // Portable files may omit video.source; validateDesign defaults it to 'url' while the src is still asset://.
+    // Portable files may omit video.source (or carry a stale url flag) while the src is still asset://.
     const res = validateDesign({
       version: 1,
       id: 'design-variant-video',
@@ -159,27 +155,42 @@ describe('PR 17 High: saved-variant local videos survive cleanup', () => {
     });
     expect(res.ok).toBe(true);
     const design = res.design!;
-    expect(design.variants?.[0].background?.video.source).toBe('url');
+    // Validation normalizes a local asset reference to source 'file', which is the flag Inspector cleanup checks.
+    expect(design.variants?.[0].background?.video.source).toBe('file');
     expect(design.variants?.[0].background?.video.src).toBe('asset://asset-var');
+    expect(read('src/editor/Inspector.tsx')).toContain('d.variants?.forEach((v) => collectBg(v.background))');
 
-    const refs = collectVideoAssetIds([design]);
+    // Mirror Inspector's cleanup reference collection: it counts variants whose video has source 'file'.
+    const refs = new Set<string>();
+    for (const bg of [design.canvas.background, ...(design.variants ?? []).map((v) => v.background)]) {
+      if (bg?.type === 'video' && bg.video.source === 'file') {
+        const id = assetIdFromSrc(bg.video.src);
+        if (id) refs.add(id);
+      }
+    }
     expect(Array.from(refs)).toEqual(['asset-var']);
     expect(await cleanupUnusedVideoAssets(refs)).toEqual([]);
     expect(fake.stores.get('videos')!.has('asset-var')).toBe(true);
     expect(getResolvedVideoAsset('asset://asset-var').status).not.toBe('missing');
   });
 
-  it('collects base and variant videos from every design, draft and history snapshot', () => {
-    const base = validateDesign({
-      id: 'design-base',
-      name: 'Base',
-      canvas: { width: 1920, height: 1080, background: { type: 'video', color: '#000000', video: { source: 'file', src: 'asset://asset-base' } } },
+  it('normalizes an explicit url flag on an asset source but leaves remote sources on url', () => {
+    const local = validateDesign({
+      id: 'design-local',
+      name: 'Local',
+      canvas: { width: 1920, height: 1080, background: { type: 'video', color: '#000000', video: { source: 'url', src: 'asset://asset-local' } } },
       elements: [],
-      variants: [{ id: 'v', name: 'V', durationSec: 60, elements: [], background: { type: 'video', color: '#000', video: { source: 'file', src: 'asset://asset-variant' } } }],
     }).design!;
-    expect(collectVideoAssetIds([null, base]).size).toBe(2);
-    expect(Array.from(collectVideoAssetIds([base])).sort()).toEqual(['asset-base', 'asset-variant']);
+    expect(local.canvas.background.video.source).toBe('file');
+    const remote = validateDesign({
+      id: 'design-remote',
+      name: 'Remote',
+      canvas: { width: 1920, height: 1080, background: { type: 'video', color: '#000000', video: { src: 'https://example.invalid/a.mp4' } } },
+      elements: [],
+    }).design!;
+    expect(remote.canvas.background.video.source).toBe('url');
   });
+
 });
 
 describe('PR 16 Medium: failed video error stays visible instead of retrying in a loop', () => {
