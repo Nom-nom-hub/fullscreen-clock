@@ -10,7 +10,7 @@ import { appStore, useApp } from '../store/appStore';
 import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
 import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
-import { assignmentForMonitor, monitorKey, showPerMonitorUI } from '../services/monitors';
+import { assignmentForMonitor, monitorKey, showPerMonitorUI, upsertSavedWindow } from '../services/monitors';
 import { designOwnHourCycles, hourCycleLabel } from '../clock/hourCycle';
 
 interface Props {
@@ -352,14 +352,12 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
       const savedWindow = {
         id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `win-${Date.now()}`,
         designId: d.id,
-        monitorKey: monitor ? String(monitor.id) : null,
+        monitorKey: monitor ? monitorKey(monitor) : null,
         alwaysOnTop: displayTop,
         clockTheme: displayTone,
       };
-      const saved = app.settings.windows.saved.filter(
-        (w) => !(w.designId === savedWindow.designId && w.monitorKey === savedWindow.monitorKey),
-      );
-      appStore.updateSettings({ windows: { ...app.settings.windows, saved: [...saved, savedWindow] } });
+      const saved = upsertSavedWindow(monitors, app.settings.windows.saved, savedWindow);
+      appStore.updateSettings({ windows: { ...app.settings.windows, saved } });
       toast({ title: 'Clock window saved', body: `${openDesign.name} · ${monitor ? monitor.name : 'Primary display'}`, tone: 'success' });
     }
     setDisplayTarget(null);

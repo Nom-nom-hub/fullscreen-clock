@@ -93,6 +93,7 @@ export function sanitizeBackground(v: unknown): Background {
   const overlay = isObj(v.overlay) ? v.overlay : {};
   // Accept spec legacy shape: { type: 'solid', value: '#050505' }
   const legacyColor = typeof v.value === 'string' ? v.value : undefined;
+  const videoSrc = isSafeAssetUrl(vid.src) ? String(vid.src).trim().slice(0, 4_000_000) : '';
   return {
     type: pick(v.type, ['solid', 'gradient', 'image', 'video', 'animated', 'shader'] as const, d.type),
     color: color(v.color ?? legacyColor, d.color),
@@ -109,8 +110,9 @@ export function sanitizeBackground(v: unknown): Background {
       opacity: num(img.opacity, 1, 0, 1),
     },
     video: {
-      source: pick(vid.source, ['url', 'file'] as const, 'url'),
-      src: isSafeAssetUrl(vid.src) ? String(vid.src).slice(0, 4_000_000) : '',
+      // An asset:// source is always a local file; keep imported/legacy files with a missing or wrong flag in sync.
+      source: videoSrc.startsWith('asset://') ? 'file' : pick(vid.source, ['url', 'file'] as const, 'url'),
+      src: videoSrc,
       assetId: typeof vid.assetId === 'string' ? vid.assetId.slice(0, 80) : undefined,
       name: typeof vid.name === 'string' ? cleanText(vid.name, '', 160) : undefined,
       poster: typeof vid.poster === 'string' && vid.poster.length <= 900_000 && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(vid.poster) ? vid.poster : undefined,

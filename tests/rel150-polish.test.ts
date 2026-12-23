@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { savedWindowDisplayOptions } from '../src/services/monitors';
 import type { MonitorLike } from '../src/services/monitors';
+import { collectDesignVideoAssetIds } from '../src/services/videoBackground';
+import type { Design } from '../src/schema/types';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
@@ -57,7 +59,13 @@ describe('1.5.0 quiet polish', () => {
 
   it('video cleanup keeps files used only by saved variants', () => {
     const inspector = read('src/editor/Inspector.tsx');
-    expect(inspector).toContain('d.variants?.forEach((v) => collectBg(v.background))');
+    expect(inspector).toContain('collectDesignVideoAssetIds(d, refs)');
+    const video = { type: 'video', src: 'asset://asset-var', source: 'file' };
+    const design = {
+      canvas: { background: { type: 'video', video } },
+      variants: [{ background: { type: 'video', video: { ...video } } }],
+    } as unknown as Design;
+    expect(Array.from(collectDesignVideoAssetIds(design))).toEqual(['asset-var']);
   });
 
   it('backup and window failures are real errors, not hidden empty lists or duplicate toasts', () => {
