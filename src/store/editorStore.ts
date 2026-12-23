@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Design, DesignElement, ElementType } from '../schema/types';
 import { createElement, newId } from '../schema/defaults';
+import { inheritDesignHourCycles } from '../clock/hourCycle';
 
 export type AlignMode = 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom';
 
@@ -330,6 +331,10 @@ class EditorStore {
   }
   setName(name: string) {
     this.update((d) => ({ ...d, name }), { coalesceKey: 'design-name' });
+  }
+  /** Make every clock element in the draft follow Settings → Time → Hour cycle. */
+  useAppHourCycle() {
+    this.update((d) => inheritDesignHourCycles(d), { coalesceKey: 'hour-cycle-app' });
   }
 }
 

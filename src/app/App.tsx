@@ -549,8 +549,10 @@ export function App() {
       const stored = appStore.getDesign(design.id);
       if (!stored || JSON.stringify(stored) !== JSON.stringify(design)) {
         const saved = appStore.saveDesign(design, { asNew: !stored || stored.origin === 'builtin', silent: true });
-        designId = saved.id;
-        if (editorStore.state.design && editorStore.state.sourceId === design.id && editorStore.state.dirty) editorStore.markSaved(saved);
+        if (saved) {
+          designId = saved.id;
+          if (editorStore.state.design && editorStore.state.sourceId === design.id && editorStore.state.dirty) editorStore.markSaved(saved);
+        }
       }
       void openClockWindow(designId, monitorId, monitorId !== null ? `monitor-${monitorId}` : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
         if (!label) {
@@ -873,6 +875,7 @@ export function App() {
                     return;
                   }
                   const saved = appStore.saveDesign(d, { asNew: false });
+                  if (!saved) return;
                   editorStore.markSaved(saved);
                 }
                 run?.();

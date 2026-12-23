@@ -18,6 +18,7 @@ import type {
 import { SCHEMA_VERSION } from '../schema/types';
 import { createAlarm, createDesign, defaultSettings, newId } from '../schema/defaults';
 import { sanitizeComponent, validateDesign } from '../schema/validate';
+import { MAX_LIBRARY_DESIGNS, libraryCapacityError } from '../schema/portable';
 import { activeAdapter, type PersistedState } from '../storage/state';
 import { threeWayMerge } from '../services/stateMerge';
 import { BUILTIN_PRESETS } from '../presets';
@@ -37,6 +38,7 @@ import {
 import { OFFICIAL_CATALOG_URL } from '../services/marketplace';
 import { setRuntimeComponents } from '../clock/componentRegistry';
 import { registerPluginShaders } from '../clock/shaderRegistry';
+import { inheritDesignHourCycles } from '../clock/hourCycle';
 
 export interface AppState {
   ready: boolean;
@@ -63,6 +65,8 @@ export interface AppState {
 }
 
 export const HOUR_CYCLE_MIGRATION = 'hour-cycle-inherit-installs';
+/** 1.5.0: older custom designs keep a fixed 24h/12h choice that silently blocked the app setting. */
+export const HOUR_CYCLE_ALL_MIGRATION = 'hour-cycle-inherit-all-designs';
 const HOUR_CYCLE_ELEMENT_TYPES = new Set(['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock']);
 
 /**
@@ -102,6 +106,30 @@ export function migrateInstalledHourCycles(
     if (!base.changed && !variantsChanged) return design;
     changed = true;
     return { ...design, elements: base.elements, ...(variants ? { variants } : {}) };
+  });
+  return { designs: changed ? out : designs, changed };
+}
+
+/**
+ * One-time 1.5.0 switch of every stored non-built-in design (base + variants) from a fixed
+ * hour cycle to "inherit". After this migration every clock follows Settings → Time unless
+ * the user chooses an explicit format in Studio, which Studio then marks as an own format.
+ */
+export function migrateAllHourCycles(
+  designs: Design[],
+  installed: InstalledMarketplaceItem[],
+  alreadyDone: boolean
+): { designs: Design[]; changed: boolean } {
+  if (alreadyDone) return { designs, changed: false };
+  // Marketplace installs had their own migration in 1.3.9, so an explicit choice made after
+  // that migration (for example 12h on an installed clock) must stay untouched.
+  const installedIds = new Set(installed.flatMap((it) => it.designIds ?? []));
+  let changed = false;
+  const out = designs.map((design) => {
+    if (design.origin === 'builtin' || installedIds.has(design.id)) return design;
+    const next = inheritDesignHourCycles(design);
+    if (next !== design) changed = true;
+    return next;
   });
   return { designs: changed ? out : designs, changed };
 }
@@ -244,6 +272,17 @@ export class AppStore {
     if (typeof window === 'undefined') return;
     if (this.saveTimer) window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => void this.persistNow(), 250);
+  }
+
+  /** Put back the in-memory state captured before an all-or-nothing import that failed to save. */
+  restoreSnapshot(snapshot: AppState) {
+    if (this.saveTimer) {
+      window.clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    this.state = snapshot;
+    this.listeners.forEach((cb) => cb());
+    this.syncRuntimeRegistries();
   }
 
   /** Same shape that is written to storage (also used for backups). */
@@ -410,6 +449,12 @@ export class AppStore {
       userDesigns = migrated.designs;
       migrations.push(HOUR_CYCLE_MIGRATION);
     }
+    const allCycleDone = migrations.includes(HOUR_CYCLE_ALL_MIGRATION);
+    const migratedAll = migrateAllHourCycles(userDesigns, marketplace.installed, allCycleDone);
+    if (!allCycleDone) {
+      userDesigns = migratedAll.designs;
+      migrations.push(HOUR_CYCLE_ALL_MIGRATION);
+    }
     const ids = new Set([...builtins, ...userDesigns].map((d) => d.id));
     favorites = favorites.filter((id) => ids.has(id));
     const alarms = (Array.isArray(loaded.alarms) ? loaded.alarms : []).filter((a) => a && typeof a.id === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time));
@@ -483,7 +528,8 @@ export class AppStore {
         components: [],
         marketplace: emptyMarketplaceData(),
         revision: 0,
-        migrations: [],
+        // A fresh 1.5.0 install has no legacy designs to migrate; explicit formats chosen now stay.
+        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION],
       };
       this.savedBase = this.buildPersisted();
       this.listeners.forEach((cb) => cb());
@@ -491,7 +537,10 @@ export class AppStore {
       return;
     }
     const fromLoaded = this.stateFromPersisted(loaded, builtins);
-    const migratedNow = !Array.isArray(loaded.migrations) || !loaded.migrations.includes(HOUR_CYCLE_MIGRATION);
+    const migratedNow =
+      !Array.isArray(loaded.migrations) ||
+      !loaded.migrations.includes(HOUR_CYCLE_MIGRATION) ||
+      !loaded.migrations.includes(HOUR_CYCLE_ALL_MIGRATION);
     if (recovered && fromLoaded.lastBackupAt === null) fromLoaded.lastBackupAt = Date.now();
     this.state = {
       ready: true,
@@ -533,13 +582,9 @@ export class AppStore {
     return meta;
   }
 
+  /** Throws when the backup list cannot be read so Settings can show a real error. */
   async listBackups(): Promise<BackupMeta[]> {
-    try {
-      return await activeAdapter().listBackups();
-    } catch (e) {
-      console.warn('listBackups failed', e);
-      return [];
-    }
+    return await activeAdapter().listBackups();
   }
 
   /** Called on a timer: takes an automatic backup when the interval has passed and data changed. */
@@ -553,19 +598,21 @@ export class AppStore {
   }
 
   /** Restore a backup. A safety backup of the current state is taken first. */
-  async restoreBackup(id: string): Promise<boolean> {
+  async restoreBackup(id: string, opts: { silent?: boolean } = {}): Promise<boolean> {
     const adapter = activeAdapter();
+    const previous = this.state;
     try {
       await this.createBackup('pre-restore', { silent: true });
       const payload = await adapter.readBackup(id);
       if (!payload || !isPersistedStateShaped(payload)) {
-        toast({ title: 'Could not restore backup', body: 'The backup file is unreadable.', tone: 'error' });
+        if (!opts.silent) toast({ title: 'Could not restore backup', body: 'The backup file is unreadable.', tone: 'error' });
         return false;
       }
       const builtins = cloneBuiltins();
       const restored = this.stateFromPersisted(payload, builtins);
+      const revisionBeforeRestore = this.state.revision;
       // A restored backup replaces the database on purpose: base it on the current revision.
-      restored.revision = this.state.revision;
+      restored.revision = revisionBeforeRestore;
       if (restored.lastBackupAt === null) restored.lastBackupAt = Date.now();
       this.state = { ...this.state, ...restored, recoveredFromBackup: false };
       this.dirtySinceBackup = false;
@@ -573,24 +620,25 @@ export class AppStore {
       this.syncRuntimeRegistries();
       const saved = await this.persistNow({ mergeOnConflict: false });
       if (!saved) {
-        toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
+        // On a revision conflict persistNow already loaded the newer saved state; keep it.
+        // On a storage failure it did not, so put the pre-restore designs back.
+        if (this.state.revision === revisionBeforeRestore) this.restoreSnapshot(previous);
+        if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
         return false;
       }
-      toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
+      if (!opts.silent) toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
       return true;
     } catch (e) {
       console.warn('restoreBackup failed', e);
-      toast({ title: 'Could not restore backup', body: 'Try again or export the state first.', tone: 'error' });
+      this.restoreSnapshot(previous);
+      if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Try again or export the state first.', tone: 'error' });
       return false;
     }
   }
 
+  /** Throws when a backup cannot be deleted so Settings can show a real error. */
   async deleteBackup(id: string): Promise<void> {
-    try {
-      await activeAdapter().deleteBackup(id);
-    } catch (e) {
-      console.warn('deleteBackup failed', e);
-    }
+    await activeAdapter().deleteBackup(id);
   }
 
   /* ----- Design version history ----- */
@@ -701,12 +749,22 @@ export class AppStore {
     this.set({ designs });
   }
 
+  /** False when adding custom designs would pass the honest library limit; shows a plain warning. */
+  private atCapacity(incoming = 1): boolean {
+    const custom = this.state.designs.filter((d) => d.origin !== 'builtin').length;
+    const problem = libraryCapacityError(custom, incoming);
+    if (!problem) return false;
+    toast({ title: 'Design limit reached', body: problem, tone: 'warn' });
+    return true;
+  }
+
   /** Save a draft. Built-ins are never overwritten: saving one creates a new user design. */
-  saveDesign(draft: Design, opts: { asNew?: boolean; silent?: boolean } = {}): Design {
+  saveDesign(draft: Design, opts: { asNew?: boolean; silent?: boolean } = {}): Design | null {
     const now = new Date().toISOString();
     const existing = this.getDesign(draft.id);
     const mustCreate = opts.asNew || !existing || existing.origin === 'builtin';
     if (mustCreate) {
+      if (this.atCapacity(1)) return null;
       const baseName = existing && existing.origin === 'builtin' && !opts.asNew ? `${draft.name} Custom` : draft.name || 'Untitled Design';
       const design: Design = {
         ...JSON.parse(JSON.stringify(draft)),
@@ -742,6 +800,7 @@ export class AppStore {
   duplicateDesign(id: string): Design | null {
     const src = this.getDesign(id);
     if (!src) return null;
+    if (this.atCapacity(1)) return null;
     const now = new Date().toISOString();
     const copy: Design = {
       ...JSON.parse(JSON.stringify(src)),
@@ -791,7 +850,8 @@ export class AppStore {
     this.set({ favorites: has ? this.state.favorites.filter((f) => f !== id) : [...this.state.favorites, id] });
   }
 
-  createBlankDesign(name = 'Untitled Design'): Design {
+  createBlankDesign(name = 'Untitled Design'): Design | null {
+    if (this.atCapacity(1)) return null;
     const d = createDesign(uniqueName(name, this.state.designs));
     this.set({ designs: [...this.state.designs, d] });
     return d;
@@ -1126,6 +1186,9 @@ export class AppStore {
     if (designIds.length + componentIds.length + shaderIds.length === 0) {
       return fail('This package has no installable content.');
     }
+    const customCount = designs.filter((d) => d.origin !== 'builtin').length;
+    const capacity = libraryCapacityError(customCount, newDesigns.length);
+    if (capacity) return fail(capacity);
 
     const record: InstalledMarketplaceItem = {
       installId: newId('mkt'),

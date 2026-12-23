@@ -29,6 +29,7 @@ import { toast } from '../services/notify';
 import { normalizeHex } from '../components/color';
 import { assetIdFromSrc, cleanupUnusedVideoAssets, importVideoFile, useVideoAsset, videoDisplayState } from '../services/videoBackground';
 import { appStore } from '../store/appStore';
+import { hourCycleConfigKey, hourCycleLabel, ownHourCycle } from '../clock/hourCycle';
 
 export function Inspector() {
   const state = useEditor();
@@ -97,6 +98,9 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
     }
   };
 
+  const ownCycle = ownHourCycle(el);
+  const cycleKey = hourCycleConfigKey(el);
+
   return (
     <>
       <div className="ins-head">
@@ -109,6 +113,17 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
         <IconButton label="Delete element" icon="trash" size="sm" onClick={() => editorStore.deleteSelected()} />
       </div>
       <div className="inspector">
+        {ownCycle && cycleKey ? (
+          <div className="hint-box own-format-note" role="note">
+            <Icon name="clock" size={15} />
+            <div>
+              <strong>Own time format: {hourCycleLabel(ownCycle)}.</strong> This element ignores Settings → Time → Hour cycle.{' '}
+              <button type="button" className="link-btn" onClick={() => setCfg(cycleKey, 'inherit')}>
+                Use app setting
+              </button>
+            </div>
+          </div>
+        ) : null}
         {/* ---------- Layout ---------- */}
         <Section title="Layout" icon="fit">
           <div className="ins-row2">
@@ -519,12 +534,17 @@ function DesignInspector({ design }: { design: Design }) {
   /** Remove saved videos that no current design, draft or history version references. */
   const cleanupVideos = () => {
     const refs = new Set<string>();
-    const collect = (d: Design | null | undefined) => {
-      const b = d?.canvas.background;
+    const collectBg = (b: Design['canvas']['background'] | undefined) => {
       if (b?.type === 'video' && b.video.source === 'file') {
         const id = assetIdFromSrc(b.video.src);
         if (id) refs.add(id);
       }
+    };
+    const collect = (d: Design | null | undefined) => {
+      if (!d) return;
+      collectBg(d.canvas.background);
+      // Saved variants can carry their own video background; never delete those files.
+      d.variants?.forEach((v) => collectBg(v.background));
     };
     collect(editorStore.state.design);
     appStore.state.designs.forEach(collect);

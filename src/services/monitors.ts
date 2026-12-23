@@ -27,6 +27,12 @@ export interface Placement {
   borderless: boolean;
 }
 
+/** Display choices for a saved clock window. One display shows its own name once, not a duplicate primary entry. */
+export function savedWindowDisplayOptions(monitors: MonitorLike[]): { value: string; label: string }[] {
+  if (monitors.length <= 1) return [{ value: '', label: monitors[0]?.name || 'This display' }];
+  return [{ value: '', label: 'Primary display' }, ...monitors.map((m) => ({ value: String(m.id), label: m.name }))];
+}
+
 /** Show the per-monitor manager and Library display pickers only when more than one display is present. */
 export function showPerMonitorUI(monitors: MonitorLike[]): boolean {
   return monitors.length > 1;

@@ -54,7 +54,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     label: 'Digital Clock', short: '12:34', category: 'Clocks', text: true,
     description: 'Precise digital time with seconds and milliseconds.',
     fields: [
-      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time' },
+      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time', hint: 'App follows Settings → Time. 24h or 12h gives this element its own format.' },
       TZ,
       { key: 'showSeconds', label: 'Seconds', type: 'toggle', section: 'Time' },
       { key: 'showMilliseconds', label: 'Milliseconds', type: 'toggle', section: 'Time', when: (c) => !!c.showSeconds },
@@ -98,7 +98,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     label: 'Flip Clock', short: '12:34', category: 'Clocks', text: true,
     description: 'Split-flap cards with animated digit transitions.',
     fields: [
-      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time' },
+      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time', hint: 'App follows Settings → Time. 24h or 12h gives this element its own format.' },
       TZ,
       { key: 'showSeconds', label: 'Seconds', type: 'toggle', section: 'Time' },
       { key: 'showLabels', label: 'Time labels', type: 'toggle', section: 'Time' },
@@ -114,7 +114,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     description: 'Binary-coded time in BCD columns or binary rows.',
     fields: [
       TZ,
-      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time' },
+      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time', hint: 'App follows Settings → Time. 24h or 12h gives this element its own format.' },
       { key: 'representation', label: 'Representation', type: 'segmented', options: opt('bcd', 'BCD', 'binary-5', 'Binary 5', 'binary-6', 'Binary 6'), section: 'Time' },
       { key: 'showSeconds', label: 'Seconds', type: 'toggle', section: 'Time' },
       { key: 'showLabels', label: 'Column labels', type: 'toggle', section: 'Time' },
@@ -132,7 +132,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     fields: [
       { key: 'language', label: 'Language', type: 'select', options: opt('en', 'English', 'de', 'Deutsch', 'es', 'Español', 'fr', 'Français', 'it', 'Italiano', 'pt', 'Português'), section: 'Words' },
       { key: 'display', label: 'Display', type: 'segmented', options: opt('phrase', 'Phrase', 'grid', 'Letter grid'), section: 'Words', when: () => true },
-      { key: 'mode', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '12h', '12h', '24h', '24h'), section: 'Time' },
+      { key: 'mode', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '12h', '12h', '24h', '24h'), section: 'Time', hint: 'App follows Settings → Time. 12h or 24h gives this element its own format.' },
       TZ,
       { key: 'highlightColor', label: 'Highlight', type: 'color', section: 'Words' },
       { key: 'inactiveColor', label: 'Inactive', type: 'color', section: 'Words' },
@@ -177,7 +177,7 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     fields: [
       { ...TZ, section: 'Time' },
       { key: 'city', label: 'City label', type: 'text', section: 'Time' },
-      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time' },
+      { key: 'hourCycle', label: 'Hour cycle', type: 'segmented', options: opt('inherit', 'App', '24h', '24h', '12h', '12h'), section: 'Time', hint: 'App follows Settings → Time. 24h or 12h gives this element its own format.' },
       { key: 'showSeconds', label: 'Seconds', type: 'toggle', section: 'Time' },
       { key: 'showDate', label: 'Show date', type: 'toggle', section: 'Time' },
       { key: 'showOffset', label: 'Show offset', type: 'toggle', section: 'Time' },

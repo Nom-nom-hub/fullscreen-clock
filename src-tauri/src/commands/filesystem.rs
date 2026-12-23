@@ -91,8 +91,9 @@ pub fn next_asset_id() -> String {
 /// Write a text export (design JSON or backup bundle) to the Exports folder.
 #[tauri::command]
 pub fn write_export(app: AppHandle, filename: String, contents: String) -> Result<String, String> {
-    if contents.len() > 64 * 1024 * 1024 {
-        return Err("Export is too large (max 64 MB).".to_string());
+    // Portable design exports can carry a 48 MB video (about 64 MB as base64) plus design data.
+    if contents.len() > 74_000_000 {
+        return Err("Export is too large (max 72 MB).".to_string());
     }
     let safe = sanitize_file_name(&filename, "export.json");
     let base = app

@@ -8,8 +8,9 @@
 import { useEffect, useState } from 'react';
 import type { VideoBackground } from '../schema/types';
 import { deleteVideoAsset, isDesktop, listVideoAssetsStrict, saveVideoAsset } from './desktop';
+import { MAX_VIDEO_BYTES, bytesToBase64, decodeBase64Strict, sniffVideoContainer, videoMimeTypeForName } from '../schema/portable';
 
-export const MAX_VIDEO_BYTES = 48 * 1024 * 1024;
+export { MAX_VIDEO_BYTES } from '../schema/portable';
 const POSTER_LIMIT = 900_000;
 
 export interface ImportedVideo {
@@ -57,6 +58,57 @@ export function isSafePosterUrl(v: unknown): v is string {
 
 const assetUrls = new Map<string, string>();
 const assetErrors = new Set<string>();
+
+/**
+ * Imported videos are saved a moment before their design is committed. A guard shared through
+ * localStorage keeps cleanup in another window from deleting them in that window of time.
+ */
+const PENDING_GUARD_KEY = 'fsc.videoPendingImports.v1';
+const PENDING_GUARD_MS = 10 * 60 * 1000;
+
+function readPendingGuards(): Record<string, number> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(PENDING_GUARD_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [id, at] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof at === 'number' && Number.isFinite(at)) out[id] = at;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writePendingGuards(guards: Record<string, number>) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (Object.keys(guards).length === 0) localStorage.removeItem(PENDING_GUARD_KEY);
+    else localStorage.setItem(PENDING_GUARD_KEY, JSON.stringify(guards));
+  } catch {
+    /* The guard is best-effort; storage failures keep the old behaviour. */
+  }
+}
+
+function markPendingGuard(id: string) {
+  const guards = readPendingGuards();
+  guards[id] = Date.now();
+  writePendingGuards(guards);
+}
+
+function clearPendingGuard(id: string) {
+  const guards = readPendingGuards();
+  if (!(id in guards)) return;
+  delete guards[id];
+  writePendingGuards(guards);
+}
+
+/** Release the import guard once the design is committed or rolled back. */
+export function releasePortableVideoGuard(id: string): void {
+  clearPendingGuard(id);
+}
 const listeners = new Set<() => void>();
 let hydrated = false;
 let hydratePromise: Promise<void> | null = null;
@@ -179,6 +231,16 @@ async function listBrowserVideos(): Promise<StoredVideoRecord[]> {
   }
 }
 
+async function getBrowserVideo(id: string): Promise<StoredVideoRecord | null> {
+  const db = await openDb();
+  try {
+    const row = await idbRequest(db.transaction(STORE, 'readonly').objectStore(STORE).get(id));
+    return row && typeof row === 'object' ? (row as StoredVideoRecord) : null;
+  } finally {
+    db.close();
+  }
+}
+
 async function deleteBrowserVideo(id: string): Promise<void> {
   const db = await openDb();
   try {
@@ -208,9 +270,13 @@ export async function cleanupUnusedVideoAssets(referenced: Set<string>): Promise
     console.warn('Could not list local video assets for cleanup', e);
     return [];
   }
+  const pending = readPendingGuards();
+  const now = Date.now();
   const removed: string[] = [];
   for (const id of ids) {
     if (referenced.has(id)) continue;
+    const guardedAt = pending[id];
+    if (typeof guardedAt === 'number' && now - guardedAt < PENDING_GUARD_MS) continue;
     try {
       if (isDesktop()) await deleteVideoAsset(id);
       else await deleteBrowserVideo(id);
@@ -307,6 +373,11 @@ function blobToBase64(file: Blob): Promise<string> {
   return readAsDataUrl(file).then((s) => s.slice(s.indexOf(',') + 1));
 }
 
+async function blobToBase64Bytes(file: Blob): Promise<string> {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  return bytesToBase64(buf);
+}
+
 /** Grab a small JPEG of the first readable frame. Returns undefined when decoding is unavailable. */
 export async function captureVideoPoster(file: Blob, maxWidth = 960): Promise<string | undefined> {
   if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return undefined;
@@ -374,6 +445,107 @@ export async function captureVideoPoster(file: Blob, maxWidth = 960): Promise<st
       }
     }
   }
+}
+
+/* ------------------------------ Portable export / import ------------------------------ */
+
+export interface PortableVideoInput {
+  id: string;
+  name: string;
+  type: string;
+  dataBase64: string;
+}
+
+/** Read a saved local video's bytes for a portable design export. Returns null when the asset is missing. */
+export async function readVideoAssetForPortableExport(id: string): Promise<{ name: string; type: string; dataBase64: string } | null> {
+  if (isDesktop()) {
+    const assets = await listVideoAssetsStrict();
+    if (assets === null) throw new Error('The saved video files could not be read. Try again.');
+    const hit = assets.find((a) => a.id === id);
+    if (!hit) return null;
+    try {
+      const core = await import('@tauri-apps/api/core');
+      const res = await fetch(core.convertFileSrc(hit.filePath));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (blob.size <= 0) return null;
+      if (blob.size > MAX_VIDEO_BYTES) throw new Error('Video is too large (max 48 MB).');
+      return { name: hit.name, type: blob.type || 'video/mp4', dataBase64: await blobToBase64Bytes(blob) };
+    } catch (e) {
+      throw new Error(`The video file “${hit.name}” could not be read: ${(e as Error).message}`);
+    }
+  }
+  if (typeof indexedDB === 'undefined') throw new Error('Local video storage is not available in this browser.');
+  let row: StoredVideoRecord | null = null;
+  try {
+    row = await getBrowserVideo(id);
+  } catch (e) {
+    throw new Error(`The local video files could not be read: ${(e as Error).message}`);
+  }
+  if (!row || !row.blob) return null;
+  if (row.blob.size > MAX_VIDEO_BYTES) throw new Error('Video is too large (max 48 MB).');
+  return { name: row.name || `${id}.mp4`, type: row.type || row.blob.type || 'video/mp4', dataBase64: await blobToBase64Bytes(row.blob) };
+}
+
+/** Store a validated portable video and return its new local id and reference. */
+export async function storePortableVideoAsset(input: PortableVideoInput): Promise<{ id: string; src: string }> {
+  const bytes = decodeBase64Strict(input.dataBase64, Math.ceil(MAX_VIDEO_BYTES * 1.38));
+  if (!bytes || bytes.length === 0) throw new Error('The video data is not valid base64.');
+  if (bytes.length > MAX_VIDEO_BYTES) throw new Error('Video is too large (max 48 MB).');
+  const container = sniffVideoContainer(bytes);
+  if (!container) throw new Error('The video is not a readable MP4, WebM or MOV file.');
+  const safeName = input.name.replace(/[\\/]/g, '_').slice(0, 160) || `video.${container === 'webm' ? 'webm' : 'mp4'}`;
+  // The actual filename extension and detected container decide the MIME type used to store the video.
+  const type = videoMimeTypeForName(safeName) ?? (container === 'webm' ? 'video/webm' : 'video/mp4');
+  if (isDesktop()) {
+    const saved = await saveVideoAsset(safeName, input.dataBase64);
+    if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
+    try {
+      const core = await import('@tauri-apps/api/core');
+      assetUrls.set(saved.id, core.convertFileSrc(saved.filePath));
+    } catch {
+      /* resolves on next hydration */
+    }
+    hydrated = true;
+    assetErrors.delete(saved.id);
+    markPendingGuard(saved.id);
+    notify();
+    return { id: saved.id, src: videoAssetSrc(saved.id) };
+  }
+  if (typeof indexedDB === 'undefined') throw new Error('Local video storage is not available in this browser.');
+  const id = `asset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy.buffer as ArrayBuffer], { type });
+  await putBrowserVideo({ id, name: safeName, type, blob, addedAt: Date.now() });
+  assetUrls.set(id, URL.createObjectURL(blob));
+  hydrated = true;
+  assetErrors.delete(id);
+  markPendingGuard(id);
+  notify();
+  return { id, src: videoAssetSrc(id) };
+}
+
+/** Remove a newly stored portable video when a later save in the same import fails. */
+export async function removeStoredPortableVideo(id: string): Promise<void> {
+  clearPendingGuard(id);
+  try {
+    if (isDesktop()) await deleteVideoAsset(id);
+    else if (typeof indexedDB !== 'undefined') await deleteBrowserVideo(id);
+  } catch (e) {
+    console.warn('Could not roll back imported video', id, e);
+  }
+  const url = assetUrls.get(id);
+  if (url && url.startsWith('blob:')) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      /* ignore */
+    }
+  }
+  assetUrls.delete(id);
+  assetErrors.delete(id);
+  notify();
 }
 
 /* ------------------------------ Import ------------------------------ */

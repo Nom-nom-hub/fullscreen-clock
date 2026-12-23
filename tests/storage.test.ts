@@ -82,7 +82,7 @@ describe('storage adapter and boot', () => {
 
   it('reloads saved user designs, settings, alarms and collections', async () => {
     const s1 = await fresh();
-    const mine = s1.createBlankDesign('Evening');
+    const mine = s1.createBlankDesign('Evening')!;
     mine.elements.push(...clone(BUILTIN_PRESETS[0].elements).slice(0, 2));
     s1.saveDesign(mine, { silent: true });
     s1.updateSettings({ theme: 'light' });
@@ -112,7 +112,7 @@ describe('saving rules for built-in presets', () => {
     const preset = s.getDesign('preset-minimal')!;
     const before = JSON.stringify(preset);
     const draft = { ...clone(preset), name: 'My Minimal', elements: [...predraft()] };
-    const saved = s.saveDesign(draft, { silent: true });
+    const saved = s.saveDesign(draft, { silent: true })!;
     expect(saved.id).not.toBe('preset-minimal');
     expect(saved.origin).toBe('user');
     expect(saved.name).toBe('My Minimal Custom');
@@ -124,8 +124,8 @@ describe('saving rules for built-in presets', () => {
 
   it('saving an existing user design updates it in place', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Mine');
-    const saved = s.saveDesign({ ...mine, name: 'Mine Renamed' }, { silent: true });
+    const mine = s.createBlankDesign('Mine')!;
+    const saved = s.saveDesign({ ...mine, name: 'Mine Renamed' }, { silent: true })!;
     expect(saved.id).toBe(mine.id);
     expect(s.state.designs.filter((d) => d.name.startsWith('Mine'))).toHaveLength(1);
     expect(s.getDesign(mine.id)!.name).toBe('Mine Renamed');
@@ -133,8 +133,8 @@ describe('saving rules for built-in presets', () => {
 
   it('save as new always creates a copy', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Mine');
-    const copy = s.saveDesign(mine, { asNew: true, silent: true });
+    const mine = s.createBlankDesign('Mine')!;
+    const copy = s.saveDesign(mine, { asNew: true, silent: true })!;
     expect(copy.id).not.toBe(mine.id);
     expect(s.state.designs).toHaveLength(14);
   });
@@ -158,8 +158,8 @@ describe('saving rules for built-in presets', () => {
 
   it('unique names are enforced case-insensitively', async () => {
     const s = await fresh();
-    const a = s.createBlankDesign('Evening');
-    const b = s.createBlankDesign('evening');
+    const a = s.createBlankDesign('Evening')!;
+    const b = s.createBlankDesign('evening')!;
     expect(b.name).not.toBe(a.name);
     expect(b.name.toLowerCase()).toBe('evening 2');
   });
@@ -185,7 +185,7 @@ describe('duplicate, rename, delete, favorites and collections', () => {
 
   it('renames user designs', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Old');
+    const mine = s.createBlankDesign('Old')!;
     expect(s.renameDesign(mine.id, '  New Name  ')).toBe(true);
     expect(s.getDesign(mine.id)!.name).toBe('New Name');
     expect(s.renameDesign(mine.id, '   ')).toBe(false);
@@ -193,7 +193,7 @@ describe('duplicate, rename, delete, favorites and collections', () => {
 
   it('deleting a design cleans favorites, collections and monitor assignments', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Temp');
+    const mine = s.createBlankDesign('Temp')!;
     s.toggleFavorite(mine.id);
     const col = s.createCollection('C');
     s.toggleInCollection(col.id, mine.id);
