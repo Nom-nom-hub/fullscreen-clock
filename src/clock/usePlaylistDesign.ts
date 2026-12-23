@@ -46,6 +46,23 @@ export function usePlaylistDesign(
     return () => timer.stop();
   }, [enabled, playlist?.id, playlist?.shape, playlist?.rotateMinutes, playlist?.designIds.join('|'), playlist?.dayWindows.map((w) => `${w.designId}:${w.start}:${w.end}`).join('|'), selection?.designId, selection?.nextChangeAt, tick]);
 
+  // After sleep or focus return, recompute the wall-clock slot at once instead of waiting for a stale timer.
+  useEffect(() => {
+    if (!enabled) return;
+    const bump = () => setTick((t) => (t + 1) % 1_000_000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') bump();
+    };
+    window.addEventListener('fsc:resume', bump);
+    window.addEventListener('focus', bump);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('fsc:resume', bump);
+      window.removeEventListener('focus', bump);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [enabled]);
+
   return {
     design,
     playlistName: playlist?.name ?? null,

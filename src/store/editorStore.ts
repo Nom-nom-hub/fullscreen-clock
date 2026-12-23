@@ -18,6 +18,8 @@ export interface EditorState {
   showGrid: boolean;
   snap: boolean;
   showSafe: boolean;
+  /** Show the night dimming target effect over the canvas (preview only). */
+  nightPreview: boolean;
   /** Shape preview in the Studio canvas and the class edited in Layout rules. */
   layoutClass: AspectClass;
   playKey: number;
@@ -43,6 +45,7 @@ class EditorStore {
     showGrid: false,
     snap: true,
     showSafe: true,
+    nightPreview: false,
     layoutClass: 'wide',
     playKey: 0,
     clipboard: null,
@@ -73,6 +76,7 @@ class EditorStore {
       future: [],
       dirty: false,
       preview: false,
+      nightPreview: false,
       layoutClass: 'wide',
       playKey: this.state.playKey + 1,
       guides: { v: [], h: [] },
@@ -317,7 +321,7 @@ class EditorStore {
   setLayoutClass(cls: AspectClass) {
     this.set({ layoutClass: cls });
   }
-  setFlag(flag: 'preview' | 'showGrid' | 'snap' | 'showSafe', value: boolean) {
+  setFlag(flag: 'preview' | 'showGrid' | 'snap' | 'showSafe' | 'nightPreview', value: boolean) {
     this.set({ [flag]: value } as unknown as Partial<EditorState>);
   }
   togglePreview() {

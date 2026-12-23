@@ -10,6 +10,9 @@ import { startResumeWatcher } from '../services/resume';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
 import { usePlaylistDesign } from '../clock/usePlaylistDesign';
+import { useCare } from '../clock/useCare';
+import { timeService } from '../clock/time';
+import { SCREEN_OFF_PEEK_MS } from '../services/alwaysOnCare';
 
 interface Props {
   design: Design;
@@ -21,15 +24,23 @@ interface Props {
   /** Tone from the window URL or a day/night switch. 'auto' follows Settings. */
   scheduledTheme?: 'auto' | 'dark' | 'light';
   monitorName?: string;
+  /** Stable display key matching always-on care schedules ('primary' on one display). */
+  monitorKey?: string | null;
+  monitorId?: number | null;
   onExit: () => void;
   /** Returns false when the app deferred the switch (for example to ask about unsaved changes). */
   onOpenEditor?: (designId: string) => boolean | void | Promise<boolean | void>;
 }
 
-export function ClockMode({ design: designProp, playlistId = null, settings, desktopWindow = false, scheduledTheme = 'auto', monitorName, onExit, onOpenEditor }: Props) {
+export function ClockMode({ design: designProp, playlistId = null, settings, desktopWindow = false, scheduledTheme = 'auto', monitorName, monitorKey = null, monitorId = null, onExit, onOpenEditor }: Props) {
   const playlistState = usePlaylistDesign(playlistId, designProp, true);
   const design = playlistState.design;
   const playlistName = playlistState.playlistName;
+  const care = useCare(settings, { monitorKey, monitorId });
+  const careRef = useRef(care);
+  careRef.current = care;
+  const [offDismissed, setOffDismissed] = useState(false);
+  const offDismissTimer = useRef<number | null>(null);
   const fs = settings.fullscreen;
   const launchedScreensaver = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screensaver') === '1';
   const [idle, setIdle] = useState(false);
@@ -163,7 +174,7 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
     }
   }, [desktopWindow, onOpenEditor, design.id]);
 
-  const wake = useCallback(() => {
+  const wake = useCallback((byUser = false) => {
     // Use of a separate clock window counts as activity for the main window's idle timer.
     if (desktopWindow && isDesktop()) {
       const now = Date.now();
@@ -171,6 +182,18 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
         lastRelayRef.current = now;
         void relayUserActivity();
       }
+    }
+    // During screen off hours, real input shows the clock for a minute so it never traps the user.
+    const careNow = careRef.current;
+    if (careNow.screenOffActive && byUser) {
+      setOffDismissed(true);
+      if (offDismissTimer.current) window.clearTimeout(offDismissTimer.current);
+      offDismissTimer.current = window.setTimeout(() => {
+        offDismissTimer.current = null;
+        setOffDismissed(false);
+      }, SCREEN_OFF_PEEK_MS);
+    } else if (!careNow.screenOffActive) {
+      setOffDismissed(false);
     }
     setIdle(false);
     setDim(0);
@@ -192,6 +215,17 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
     }
   }, [fs.cursorHideDelay, fs.dimAfter, fs.dimming, settings.screensaver, desktopWindow]);
 
+  // Leaving screen off hours clears the temporary peek timer immediately.
+  useEffect(() => {
+    if (!care.screenOffActive) {
+      setOffDismissed(false);
+      if (offDismissTimer.current) {
+        window.clearTimeout(offDismissTimer.current);
+        offDismissTimer.current = null;
+      }
+    }
+  }, [care.screenOffActive]);
+
   useEffect(() => {
     if (!launchedScreensaver) wake();
     const onMove = () => {
@@ -199,7 +233,7 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
         exitSaver();
         return;
       }
-      wake();
+      wake(true);
     };
     const onKey = (e: KeyboardEvent) => {
       // While the screensaver is up, the first key closes the screensaver only (Esc never exits the clock then).
@@ -209,7 +243,7 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
           e.stopPropagation();
         }
         if (launchedScreensaver) exitSaver();
-        else wake();
+        else wake(true);
         return;
       }
       if (e.key === 'Escape') {
@@ -220,7 +254,7 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
         else exit();
         return;
       }
-      wake();
+      wake(true);
     };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('pointerdown', onMove);
@@ -232,13 +266,22 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
       if (idleTimer.current) window.clearTimeout(idleTimer.current);
       if (dimTimer.current) window.clearTimeout(dimTimer.current);
       if (saverTimer.current) window.clearTimeout(saverTimer.current);
+      if (offDismissTimer.current) window.clearTimeout(offDismissTimer.current);
+      offDismissTimer.current = null;
     };
   }, [wake, exit, exitSaver, openEditor, settings.fullscreen.escapeAction, onOpenEditor, design.id, desktopWindow, launchedScreensaver]);
 
-  // Sleep / resume: restart idle and dim timers cleanly; desktop clock windows also re-check
-  // their display geometry and fullscreen state through the shell.
+  // Sleep / resume: show the right time and care state at once, restart idle and dim timers cleanly;
+  // desktop clock windows also re-check their display geometry and fullscreen state through the shell.
   useEffect(() => {
     const onResumeEvent = () => {
+      timeService.resync();
+      if (offDismissTimer.current) {
+        window.clearTimeout(offDismissTimer.current);
+        offDismissTimer.current = null;
+      }
+      setOffDismissed(false);
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('fsc:resume'));
       // A launched screensaver stays up until the user gives input; waking would drop its overlay.
       if (!launchedScreensaver) wake();
       if (isDesktop()) void refreshClockWindows();
@@ -278,20 +321,29 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
     return set;
   }, [design.elements]);
 
+  const shiftStyle: CSSProperties = {
+    inset: care.pixelShiftActive ? -(settings.care.pixelShift.amount + 4) : 0,
+    transform: `translate3d(${care.pixelShift.x}px, ${care.pixelShift.y}px, 0)`,
+    transition: settings.reducedMotion ? 'none' : 'transform 1.4s ease-in-out',
+  };
+  const careOff = care.screenOffActive && !offDismissed;
+
   return (
     <div className={`clock-mode ${idle && fs.cursorHide ? 'is-idle' : ''} ${screenSaver ? 'is-screensaver' : ''}`} data-clock-mode>
-      {fadeFrom ? (
-        <div className="clock-mode-stage clock-mode-stage-under" key={`from:${fadeFrom.id}`} aria-hidden="true">
-          <StageSurface design={fadeFrom} settings={settings} mode="safe" theme={clockTheme} />
+      <div className="clock-mode-shift" style={shiftStyle} data-pixel-shift={care.pixelShiftActive ? `${care.pixelShift.x},${care.pixelShift.y}` : 'off'}>
+        {fadeFrom ? (
+          <div className="clock-mode-stage clock-mode-stage-under" key={`from:${fadeFrom.id}`} aria-hidden="true">
+            <StageSurface design={fadeFrom} settings={settings} mode="safe" theme={clockTheme} />
+          </div>
+        ) : null}
+        <div
+          className="clock-mode-stage"
+          key={`${design.id}:${safeIndex}`}
+          data-transition={fadeFrom ? 'crossfade' : transition.type}
+          style={fadeFrom ? ({ ...transitionStyle, '--transition-duration': '650ms' } as CSSProperties) : transitionStyle}
+        >
+          <StageSurface design={design} settings={settings} mode="safe" theme={clockTheme} variantIndex={safeIndex} />
         </div>
-      ) : null}
-      <div
-        className="clock-mode-stage"
-        key={`${design.id}:${safeIndex}`}
-        data-transition={fadeFrom ? 'crossfade' : transition.type}
-        style={fadeFrom ? ({ ...transitionStyle, '--transition-duration': '650ms' } as CSSProperties) : transitionStyle}
-      >
-        <StageSurface design={design} settings={settings} mode="safe" theme={clockTheme} variantIndex={safeIndex} />
       </div>
       <div className="clock-mode-dim" style={{ opacity: dim }} />
       {settings.performance?.showOnClocks ? <PerfOverlay onClock /> : null}
@@ -303,6 +355,27 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
           onExit={launchedScreensaver ? exitSaver : () => wake()}
         />
       ) : null}
+      {/* Night dimming layers sit above the design and (when active) above the screensaver, below the HUD. */}
+      <div className={`care-layers ${screenSaver ? 'is-over-saver' : ''}`} aria-hidden="true" style={{ zIndex: screenSaver ? 9550 : 22 }} data-care-dim={care.dimOpacity} data-care-warm={care.warmthOpacity}>
+        <div className="care-warm" style={{ opacity: care.warmthOpacity }} />
+        <div className="care-dim" style={{ opacity: care.dimOpacity }} />
+      </div>
+      {careOff ? (
+        <div
+          className="care-off-veil"
+          role="status"
+          aria-live="polite"
+          aria-label="Screen off hours. Move the mouse or press any key to show the clock. Press Esc to exit."
+          data-care-off
+        >
+          <span className="sr-only">Screen off hours. Move the mouse or press any key to show the clock. Press Esc to exit.</span>
+        </div>
+      ) : null}
+      {care.screenOffActive && offDismissed && !screenSaver ? (
+        <div className="care-off-note" role="status">
+          <Icon name="moon" size={13} /> Screen off hours · shows the clock until you stop · Esc exits
+        </div>
+      ) : null}
       <div className="clock-hud">
         <div className="clock-hud-top">
           <span className="clock-hud-pill">
@@ -310,6 +383,7 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
             {design.name}
             {playlistName ? <span style={{ opacity: 0.6 }}>· {playlistName}</span> : null}
             {monitorName ? <span style={{ opacity: 0.6 }}>· {monitorName}</span> : null}
+            {care.screenOffActive ? <span style={{ opacity: 0.6 }}>· Screen off hours</span> : care.dimLevel > 0 ? <span style={{ opacity: 0.6 }}>· Night dimming</span> : null}
           </span>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <button

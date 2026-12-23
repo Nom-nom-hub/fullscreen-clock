@@ -2,7 +2,17 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
-## What is new in 1.9.0
+## What is new in 1.10.0
+
+- **Settings → Always-on care.** Pixel shift, night dimming and screen off hours, each with a real switch and values per display.
+- **Pixel shift is on by default** for fullscreen clock windows: a small stepped move once a minute, with an independent phase per display and a 2–20 px amount setting.
+- **Night dimming per display** with start and end times, a target dim amount, a smooth ramp and a warm colour-temperature layer. Preview the target effect in Design Studio with the moon button.
+- **Screen off hours per display** blank the clock to black outside chosen hours and turn it back on by itself, including after sleep. Any input shows the clock for a minute; Esc always exits.
+- **Faster long idle runs.** The shared time service uses a boundary timer instead of a frame loop for ordinary clocks, and progress elements no longer force layout every frame.
+
+See [ALWAYS-ON.md](ALWAYS-ON.md) for the full guide.
+
+## What was new in 1.9.0
 
 - **One design for every screen shape.** Elements have layout rules for **wide** (16:9 and wider), **square-ish** (4:3 and 16:10) and **portrait** (3:4 and taller). A shape without a rule scales and centers the design uniformly and never stretches it.
 - **Studio → Layout → Responsive layout.** Pin an element to center, edges or corners; scale with the shortest side, width or height; set min/max size; hide it on a shape; and keep it inside the safe area. Controls show only when they matter.
@@ -47,7 +57,7 @@ Updates apply only to the Windows app. The browser build has no installer and al
 
 ## Upgrading from an older version
 
-Version 1.9.0 keeps your data when you install it over 1.5.0, 1.6.0, 1.7.0, 1.7.1, 1.7.2 or 1.8.0. The library, collections and their order, playlists, saved clock windows, per-display assignments and day/night schedules stay as they were. Saved and installed version 1 designs migrate to schema version 2 when loaded. Their elements, positions, styles, variants, timeline and assets stay unchanged, and no layout rules are added to old designs.
+Version 1.10.0 keeps your data when you install it over 1.5.0 through 1.9.0. The library, collections and their order, playlists, saved clock windows, per-display assignments, day/night schedules and all new care settings stay as they were. Pixel shift starts on with its default 6 px; night dimming and screen off hours start off until you enable them. Version 1 designs migrate to schema version 2 when loaded.
 
 To check an upgrade:
 

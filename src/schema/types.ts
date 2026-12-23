@@ -482,6 +482,38 @@ export interface DayNightSchedule {
   nightStart: string;
 }
 
+/** Slow, stepped pixel shift that protects OLED and plasma panels from burn-in. */
+export interface PixelShiftSettings {
+  enabled: boolean;
+  amount: number; // maximum offset in CSS pixels (2..20)
+}
+
+/** Night dimming schedule for one display. Times are local HH:MM. */
+export interface NightDimmingSchedule {
+  enabled: boolean;
+  start: string; // local HH:MM when dimming begins
+  end: string; // local HH:MM when dimming ends
+  amount: number; // target dark overlay opacity at full night (0.1..0.9)
+  rampMinutes: number; // smooth ramp in and out of the night window (0..60)
+  warmth: number; // 0..1 colour temperature shift strength
+}
+
+/** Screen off hours for one display. Blank while inside the window, on again outside it. */
+export interface ScreenOffSchedule {
+  enabled: boolean;
+  start: string; // local HH:MM when the screen goes black
+  end: string; // local HH:MM when the clock comes back
+}
+
+/** Always-on care settings: burn-in protection, night dimming and screen off hours. */
+export interface AlwaysOnCareSettings {
+  pixelShift: PixelShiftSettings;
+  /** Night dimming per display, keyed like monitors.dayNight ('primary' on one display). */
+  nightDimming: Record<string, NightDimmingSchedule>;
+  /** Screen off hours per display, keyed like monitors.dayNight. */
+  screenOff: Record<string, ScreenOffSchedule>;
+}
+
 /* ---------- App settings, alarms, collections ---------- */
 
 export interface ShortcutMap {
@@ -544,6 +576,8 @@ export interface Settings {
     /** Kept for old saved data. Any key or mouse movement always exits the screensaver. */
     exitOnInput: boolean;
   };
+  /** Always-on care for clocks left running for hours or days. */
+  care: AlwaysOnCareSettings;
   /** Accessibility preferences applied to the whole app. */
   accessibility: {
     highContrast: boolean;

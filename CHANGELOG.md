@@ -4,6 +4,42 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.10.0 — 2026-12-23
+
+### Added
+
+- **Always-on care in Settings.** One new **Settings → Always-on care** section holds pixel shift, night dimming and screen off hours, with one row per display and real switches, time inputs and sliders. Values save as you change them and survive a restart.
+- **Pixel shift for OLED and plasma panels.** On by default in fullscreen clock windows. Moves the whole clock by a small stepped amount once a minute around an eight-step loop, with a short glide and slight overscan so no edge shows. Each display gets its own step phase, so monitors never shift in sync. Settings: on/off and 2–20 px (default 6 px).
+- **Night dimming per display.** Start and end times, a target dim amount (15–85%), a smooth ramp (0–60 minutes, clamped to half the window) and a warm colour-temperature layer. Overnight windows across midnight work. It dims any design in both themes.
+- **Night dimming preview in Design Studio.** The moon button in the canvas toolbar shows the saved target dim and warmth over the canvas, with a pill such as `Night dimming preview · 60% dim · 80% warm`. It works even while the schedule is off, in dark and light themes.
+- **Screen off hours per display.** Blanks the clock to black during the chosen hours (overnight windows work) and turns it back on by itself at the end time, including after sleep. Any mouse move or key shows the clock for a minute so it never traps the user; Esc always exits.
+- **Wake and resume re-evaluation.** `TimeService.resync()` wakes clock subscribers at once on resume and focus return. Care schedules, the minute scheduler and playlist rotation re-evaluate immediately from the real wall clock instead of a stale timer. Desktop clock windows still refresh geometry and fullscreen state through the shell.
+- **`docs/ALWAYS-ON.md`** with the schedules, ramp rules, safety behaviour, wake logic and measured long-run numbers.
+
+### Performance
+
+- **`TimeService` no longer runs a requestAnimationFrame loop for ordinary clocks.** One shared timer aligns to the next real second, 15-second or minute boundary; a frame loop runs only for subscribers under 100 ms (milliseconds display, smooth analog hands).
+- **Progress elements no longer force layout every frame.** Removed the 250 ms tick and the `width` transition that restarted on each tick; progress now ticks at 1 s for countdowns, 15 s for day and 60 s for week/month/year, and animates `transform: scaleX()` on the compositor.
+- **Ambient widgets share the time service** instead of each running a private interval. Always-on care checks on a 5-second boundary and keeps the same state object when nothing visible changed.
+- **Measured in cloud Chromium (not the Windows app), 20 s idle, 1920×1080, video background + playlist + pulsing clock + progress:** idle CPU 3.84% → 0.81%, script 0.39% → 0.13%, layout 5.79 → 0.02 ms/s, layout count 1203 → 1, style recalc 8.0 → 0.76 ms/s, JS heap 7.5 MB → 5.4 MB. Method and limits are in `docs/ALWAYS-ON.md`.
+
+### Fixed
+
+- **Screen off never traps the user.** Even with a black clock, Esc exits or opens Studio, any input shows the clock for 60 seconds, and a note states when it will blank again. A screensaver window also exits on any input.
+- **Schedules with equal start and end times stay off** instead of blanking or dimming all day, and Settings explains why.
+- **Bad stored care values are clamped or reset** and keyed schedule maps replace old entries, so deleted display schedules cannot linger.
+
+### Tests
+
+- **New `tests/rel110-always-on.test.ts` (12 tests):** schedules across midnight, per-display fallbacks, night ramp maths including clamped ramps and opacity output, editor preview targets, the eight-step pixel shift cycle and independent display phases, screen-off stopping shift, fake-clock wake re-evaluation, `TimeService.resync()` after a sleep jump, playlist slot across a sleep jump, sanitize/clamp and settings persistence across an app restart.
+- **Full suite:** 51 files / 527 tests. `npx tsc --noEmit` and `npm run build` pass.
+- **Look checks:** Always-on care settings dark; clock night dimming in dark and light with a live video background and playlist; Studio night preview in dark and light; screen off veil and input peek in the browser. Screenshots: `docs/screenshots/rel110-settings-care-dark.png`, `rel110-clock-night-dim-dark.png`, `rel110-clock-night-dim-light.png`, `rel110-studio-night-preview.png`, `rel110-studio-night-preview-light.png`.
+
+### Notes
+
+- **Unsigned installer unchanged.** No code signing. Windows SmartScreen still warns on first run.
+- **Left for a real Windows PC:** pixel shift, night dimming and screen off inside native Tauri clock windows and the Windows screensaver; the real Windows sleep/resume event across an overnight schedule boundary; long-run GPU/CPU and memory in the Tauri app; and the installed 1.10.0 update over 1.9.0. Rust tests and the Windows build run in Release CI only.
+
 ## 1.9.0 — 2026-12-23
 
 ### Added

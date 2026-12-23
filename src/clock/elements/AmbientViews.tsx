@@ -1,6 +1,7 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import type { DesignElement, Settings } from '../../schema/types';
 import { monthGrid, moonPhase, sunTimesUTC } from '../ambient';
+import { useTimeTick } from '../hooks';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -20,14 +21,10 @@ export function minutesToClock(min: number | null, settings: Settings): string {
   return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
-/** Ticking clock for widgets: updates every 30 seconds (or faster when a test date is injected). */
+/** Shared clock for widgets: one boundary timer through the time service, no per-widget intervals. */
 function useNow(intervalMs = 30_000): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
-  return now;
+  const nowMs = useTimeTick(intervalMs);
+  return useMemo(() => new Date(nowMs), [nowMs]);
 }
 
 function MoonPhaseWidget({ cfg, now }: { cfg: Record<string, any>; now: Date }) {

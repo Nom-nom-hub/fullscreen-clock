@@ -3,13 +3,25 @@ import packageInfo from '../../package.json';
 import { Button, Field, Icon, IconButton, Modal, NumberInput, Select, Segmented, Slider, TextInput, TimezoneField, Toggle } from '../components/ui';
 import type { BackupMeta, ClockWindowConfig, Design, MonitorOverride, Settings as AppSettings, ShortcutMap } from '../schema/types';
 import { SCHEMA_VERSION } from '../schema/types';
-import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
+import { DEFAULT_SHORTCUTS, defaultNightDimmingSchedule, defaultScreenOffSchedule, newId } from '../schema/defaults';
 import { appStore, useApp } from '../store/appStore';
 import { downloadText, MAX_PORTABLE_FILE_BYTES, safeFileName } from '../schema/io';
 import { exportPortableBundle, importPortableText, planPortableImport, type ImportConflictChoice, type PortableImportPlan } from '../services/portable';
 import { ImportPreviewModal } from '../components/ImportPreviewModal';
 import { dayNightKey, defaultDayNightSchedule, effectiveDesignForMonitor, localMinutes, sanitizeDayNightSchedule, scheduleForMonitor, timeOfDayPeriod } from '../services/dayNight';
 import { useMinuteNow } from '../services/useMinuteNow';
+import {
+  NIGHT_RAMP_MAX_MINUTES,
+  PIXEL_SHIFT_MAX,
+  PIXEL_SHIFT_MIN,
+  careDisplayKey,
+  isScreenOffAt,
+  nightDimLevelAt,
+  nightDimmingForDisplay,
+  sanitizeNightDimming,
+  sanitizeScreenOff,
+  screenOffForDisplay,
+} from '../services/alwaysOnCare';
 import { toast } from '../services/notify';
 import { createSettingsSectionListener, takeSettingsSection } from '../services/navigate';
 import {
@@ -32,11 +44,12 @@ import { assignmentForMonitor, monitorKey, savedWindowDisplayOptions, showPerMon
 import { playlistForMonitor } from '../services/playlist';
 import { designOwnHourCycles } from '../clock/hourCycle';
 
-type SectionId = 'general' | 'display' | 'time' | 'appearance' | 'screensaver' | 'performance' | 'accessibility' | 'storage' | 'shortcuts' | 'weather' | 'about';
+type SectionId = 'general' | 'display' | 'care' | 'time' | 'appearance' | 'screensaver' | 'performance' | 'accessibility' | 'storage' | 'shortcuts' | 'weather' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
   { id: 'general', label: 'General', icon: 'settings' },
   { id: 'display', label: 'Display', icon: 'monitor' },
+  { id: 'care', label: 'Always-on care', icon: 'moon' },
   { id: 'time', label: 'Time', icon: 'clock' },
   { id: 'appearance', label: 'Appearance', icon: 'palette' },
   { id: 'screensaver', label: 'Screensaver', icon: 'eye' },
@@ -234,6 +247,8 @@ export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
           ) : null}
 
           {section === 'display' ? <DisplaysManager monitors={monitors} /> : null}
+
+          {section === 'care' ? <CareSettings monitors={monitors} /> : null}
 
           {section === 'time' ? (
             <div className="card">
@@ -1046,6 +1061,196 @@ const TONE_OPTIONS = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
 ];
+
+/** Always-on care: pixel shift, night dimming and screen off hours, all saved live. */
+function CareSettings({ monitors: monitorsProp }: { monitors: MonitorInfo[] }) {
+  const app = useApp();
+  const s = app.settings;
+  const minuteNow = useMinuteNow();
+  const care = s.care;
+  const displays: MonitorInfo[] = monitorsProp.length > 0
+    ? monitorsProp
+    : [{ id: 0, name: 'Primary display', width: 0, height: 0, scaleFactor: 1, isPrimary: true, x: 0, y: 0 }];
+  const totalDisplays = monitorsProp.length > 0 ? monitorsProp.length : 1;
+
+  const updateCare = (patch: Partial<AppSettings['care']>) => appStore.updateSettings({ care: { ...care, ...patch } });
+  const setPixelShift = (patch: Partial<AppSettings['care']['pixelShift']>) => updateCare({ pixelShift: { ...care.pixelShift, ...patch } });
+  const setNightDimming = (key: string, patch: Partial<ReturnType<typeof defaultNightDimmingSchedule>>) => {
+    const current = sanitizeNightDimming(care.nightDimming?.[key] ?? nightDimmingForDisplay(care, key));
+    updateCare({ nightDimming: { ...(care.nightDimming ?? {}), [key]: { ...current, ...patch } } });
+  };
+  const setScreenOff = (key: string, patch: Partial<ReturnType<typeof defaultScreenOffSchedule>>) => {
+    const current = sanitizeScreenOff(care.screenOff?.[key] ?? screenOffForDisplay(care, key));
+    updateCare({ screenOff: { ...(care.screenOff ?? {}), [key]: { ...current, ...patch } } });
+  };
+
+  return (
+    <>
+      <div className="card care-card">
+        <h3 className="card-title"><Icon name="sparkles" size={15} /> Pixel shift</h3>
+        <p className="card-desc">Nudges the whole clock by a few pixels once a minute so OLED and plasma panels do not hold a ghost image. On by default in every fullscreen clock window. Each display gets its own step phase, so monitors never shift in sync. Moves are small and stepped with a short glide, never a visible jump.</p>
+        <div className="setting-row">
+          <div className="setting-row-text">
+            <div className="setting-row-label">Pixel shift</div>
+            <div className="setting-row-desc">{care.pixelShift.enabled ? `On · moves up to ${care.pixelShift.amount} px each minute.` : 'Off · the clock stays at a fixed position.'}</div>
+          </div>
+          <div className="setting-row-ctl">
+            <Toggle checked={care.pixelShift.enabled} onChange={(v) => setPixelShift({ enabled: v })} label="Pixel shift" />
+          </div>
+        </div>
+        <div className="setting-row">
+          <div className="setting-row-text">
+            <div className="setting-row-label">Offset amount</div>
+            <div className="setting-row-desc">Largest nudge in each direction. Keep it small so the layout does not look off-centre.</div>
+          </div>
+          <div className="setting-row-ctl grow">
+            <Slider value={care.pixelShift.amount} min={PIXEL_SHIFT_MIN} max={PIXEL_SHIFT_MAX} step={1} suffix=" px" ariaLabel="Pixel shift offset amount" onChange={(v) => setPixelShift({ amount: v })} />
+          </div>
+        </div>
+      </div>
+
+      <div className="card care-card">
+        <h3 className="card-title"><Icon name="moon" size={15} /> Night dimming</h3>
+        <p className="card-desc">Dims the clock on a schedule for each display and warms the colour temperature at the same time. The ramp fades in after the start time and back out before the end time. Works with every design in both themes. Preview the target effect any time in Design Studio.</p>
+        {displays.map((m) => {
+          const key = careDisplayKey(m, totalDisplays);
+          const schedule = nightDimmingForDisplay(care, key);
+          const level = nightDimLevelAt(minuteNow, schedule);
+          const sameTime = schedule.start === schedule.end;
+          return (
+            <div className="daynight-block" key={`dim-${key}`}>
+              <div className="daynight-head">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">
+                    <Icon name="monitor" size={13} /> {m.name}
+                    <span className={`badge ${schedule.enabled && level > 0 ? 'badge-accent' : ''}`} style={{ marginLeft: 6 }}>
+                      {!schedule.enabled ? 'Off' : level > 0 ? `Dimming now · ${Math.round(level * 100)}% of target` : 'Scheduled'}
+                    </span>
+                  </div>
+                  <div className="setting-row-desc">
+                    {schedule.enabled
+                      ? sameTime
+                        ? 'Start and end are the same, so dimming stays off. Set different times to use it.'
+                        : `Dim by ${Math.round(schedule.amount * 100)}% from ${schedule.start} to ${schedule.end}, with a ${schedule.rampMinutes} minute ramp. Times use this device’s local clock.`
+                      : 'Night dimming is off for this display.'}
+                  </div>
+                </div>
+                <div className="setting-row-ctl">
+                  <Toggle checked={schedule.enabled} onChange={(v) => setNightDimming(key, { enabled: v })} label={`Night dimming on ${m.name}`} />
+                </div>
+              </div>
+              <div className="daynight-grid care-time-grid">
+                <div className="daynight-field">
+                  <span className="od-label"><Icon name="moon" size={12} /> Dimming starts</span>
+                  <input
+                    className="input"
+                    type="time"
+                    value={schedule.start}
+                    aria-label={`Dimming start time for ${m.name}`}
+                    onChange={(e) => setNightDimming(key, { start: e.target.value || '22:00' })}
+                  />
+                </div>
+                <div className="daynight-field">
+                  <span className="od-label"><Icon name="sun" size={12} /> Dimming ends</span>
+                  <input
+                    className="input"
+                    type="time"
+                    value={schedule.end}
+                    aria-label={`Dimming end time for ${m.name}`}
+                    onChange={(e) => setNightDimming(key, { end: e.target.value || '07:00' })}
+                  />
+                </div>
+              </div>
+              <div className="care-sliders">
+                <div className="daynight-field">
+                  <span className="od-label">Dim by</span>
+                  <Slider value={Math.round(schedule.amount * 100)} min={15} max={85} step={5} suffix="%" ariaLabel={`Night dimming amount for ${m.name}`} onChange={(v) => setNightDimming(key, { amount: v / 100 })} />
+                </div>
+                <div className="daynight-field">
+                  <span className="od-label">Ramp</span>
+                  <Slider value={schedule.rampMinutes} min={0} max={NIGHT_RAMP_MAX_MINUTES} step={1} suffix=" min" ariaLabel={`Night dimming ramp for ${m.name}`} onChange={(v) => setNightDimming(key, { rampMinutes: v })} />
+                </div>
+                <div className="daynight-field">
+                  <span className="od-label">Warmth</span>
+                  <Slider value={Math.round(schedule.warmth * 100)} min={0} max={100} step={5} suffix="%" ariaLabel={`Night dimming warmth for ${m.name}`} onChange={(v) => setNightDimming(key, { warmth: v / 100 })} />
+                </div>
+              </div>
+              {sameTime ? (
+                <div className="hint-box daynight-note">
+                  <Icon name="warning" size={14} />
+                  <div>Dimming start and end are the same time. Choose different times, or turn the schedule off.</div>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="card care-card">
+        <h3 className="card-title"><Icon name="eyeOff" size={15} /> Screen off hours</h3>
+        <p className="card-desc">Blanks the clock to black during the chosen hours, so a clock left on overnight is dark instead of bright. It turns back on by itself at the end time, including after sleep. Any mouse move or key shows the clock for a minute so it never traps you, and Esc always exits.</p>
+        {displays.map((m) => {
+          const key = careDisplayKey(m, totalDisplays);
+          const schedule = screenOffForDisplay(care, key);
+          const offNow = isScreenOffAt(minuteNow, schedule);
+          const sameTime = schedule.start === schedule.end;
+          return (
+            <div className="daynight-block" key={`off-${key}`}>
+              <div className="daynight-head">
+                <div className="setting-row-text">
+                  <div className="setting-row-label">
+                    <Icon name="monitor" size={13} /> {m.name}
+                    <span className={`badge ${schedule.enabled && offNow ? 'badge-accent' : ''}`} style={{ marginLeft: 6 }}>
+                      {!schedule.enabled ? 'Off' : offNow ? 'Screen off now' : 'Clock on'}
+                    </span>
+                  </div>
+                  <div className="setting-row-desc">
+                    {schedule.enabled
+                      ? sameTime
+                        ? 'Start and end are the same, so the screen stays on. Set different times to blank it.'
+                        : `Black from ${schedule.start} to ${schedule.end}. Overnight hours work across midnight. Any input shows the clock for a minute.`
+                      : 'Screen off hours are off for this display.'}
+                  </div>
+                </div>
+                <div className="setting-row-ctl">
+                  <Toggle checked={schedule.enabled} onChange={(v) => setScreenOff(key, { enabled: v })} label={`Screen off hours on ${m.name}`} />
+                </div>
+              </div>
+              <div className="daynight-grid care-time-grid">
+                <div className="daynight-field">
+                  <span className="od-label"><Icon name="moon" size={12} /> Screen off at</span>
+                  <input
+                    className="input"
+                    type="time"
+                    value={schedule.start}
+                    aria-label={`Screen off start time for ${m.name}`}
+                    onChange={(e) => setScreenOff(key, { start: e.target.value || '23:00' })}
+                  />
+                </div>
+                <div className="daynight-field">
+                  <span className="od-label"><Icon name="sun" size={12} /> Clock on at</span>
+                  <input
+                    className="input"
+                    type="time"
+                    value={schedule.end}
+                    aria-label={`Screen on time for ${m.name}`}
+                    onChange={(e) => setScreenOff(key, { end: e.target.value || '07:00' })}
+                  />
+                </div>
+              </div>
+              {sameTime ? (
+                <div className="hint-box daynight-note">
+                  <Icon name="warning" size={14} />
+                  <div>Screen off start and end are the same time. Choose different times, or turn the schedule off.</div>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
 
 function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }) {
   const app = useApp();

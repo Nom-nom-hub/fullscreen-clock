@@ -12,9 +12,11 @@ interface Props {
 
 export const ProgressView = memo(function ProgressView({ el, settings }: Props) {
   const cfg = el.config as Record<string, any>;
-  const now = useTimeTick(250);
-  const parts = getZonedParts(now, cfg.timezone || settings.time.timezone);
   const metric = (['day', 'week', 'month', 'year', 'countdown'].includes(cfg.metric) ? cfg.metric : 'day') as ProgressMetric;
+  // Seconds for a countdown, 15 s for day progress (label changes every ~14 min), 60 s for week/month/year.
+  // Updating at 250 ms used to restart the width transition every 250 ms and force a layout every frame.
+  const now = useTimeTick(metric === 'countdown' ? 1000 : metric === 'day' ? 15_000 : 60_000);
+  const parts = getZonedParts(now, cfg.timezone || settings.time.timezone);
   const info = progressFraction(parts, metric, now, cfg.target);
   const color = el.style.color;
   const track = cfg.trackColor || 'rgba(255,255,255,0.1)';
@@ -33,7 +35,8 @@ export const ProgressView = memo(function ProgressView({ el, settings }: Props) 
           <div
             className="fsc-progress-fill"
             style={{
-              width: `${info.fraction * 100}%`,
+              width: '100%',
+              transform: `scaleX(${info.fraction})`,
               background: gradient && gradient.stops?.length ? gradientCss(gradient) : color,
               borderRadius: thickness,
               boxShadow: `0 0 ${thickness * 1.6}px ${color}55`,
