@@ -2575,6 +2575,176 @@ html[data-text-size='large'] {
   min-width: 9.5rem;
 }
 
+/* ============ 1.6.0: collection sections, import preview and day/night schedule ============ */
+
+.collection-section {
+  margin-bottom: 1.75rem;
+}
+.collection-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+.collection-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.collection-section-title h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  letter-spacing: -0.01em;
+}
+.collection-section-title span {
+  font-size: 0.74rem;
+  color: var(--text-3);
+}
+.collection-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.collection-empty {
+  margin-top: 0;
+}
+.collection-scheduled-note {
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.45rem;
+  background: var(--accent-softer);
+  border: 1px solid var(--line);
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.collection-pick-row {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.collection-pick-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.import-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.7rem 0;
+}
+.import-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+.import-count strong {
+  color: var(--text);
+  font-size: 0.86rem;
+}
+.import-note {
+  margin: 0.55rem 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.import-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0.5rem 0 0.7rem;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.import-conflict-row {
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.55rem 0;
+}
+.import-conflict-row .setting-row-text {
+  min-width: 12rem;
+  flex: 1 1 14rem;
+}
+.import-choice {
+  flex: 0 1 17rem;
+  min-width: 13rem;
+}
+
+.daynight-block {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+.daynight-block:first-of-type {
+  border-top: 0;
+  padding-top: 0.35rem;
+}
+.daynight-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+}
+.daynight-head .setting-row-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.daynight-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+.daynight-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.daynight-field .od-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.daynight-field .input {
+  width: 100%;
+  min-width: 0;
+}
+.daynight-note {
+  margin-top: 0.6rem;
+}
+@media (max-width: 1180px) {
+  .daynight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .daynight-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* The in-app Reduce motion setting also turns off smooth page scrolling. */
 [data-reduced-motion="true"] .page {
   scroll-behavior: auto;

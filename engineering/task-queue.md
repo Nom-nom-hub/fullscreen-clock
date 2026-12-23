@@ -1,6 +1,26 @@
 # Task queue
 
-Updated: 2026-12-23 (UTC), cycle 1.5.0
+Updated: 2026-12-23 (UTC), cycle 1.6.0
+
+## Done in this cycle (1.6.0)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Collections with order, moving and Library sections | feature | ordered collections + store methods, sections/Other designs, move/reorder/rename/delete, Collections dialog Move here, portable export/import collections merge, legacy files; `tests/rel160-collections.test.ts` (9) |
+| 2 | Import conflicts with counts and all-or-nothing | feature | shared Import designs preview with Replace / Keep both / Skip, live counts, built-in handling, skipped videos not stored, bundle skip-all no-op, vanished-target skip; `tests/rel160-import-conflicts.test.ts` (10) |
+| 3 | Automatic day/night design per display | feature | `settings.monitors.dayNight`, whole-minute period logic, one-design fallback, equal-time day, Settings card, Present/Test/Open clock/restored/screensaver/in-window resolution, clock-window replacement preserving flags/tone/display, persistence/cleanup/dedupe remap, Rust `always_on_top`; `tests/rel160-daynight.test.ts` (14) |
+| 4 | Defect pass on touched areas | fix | skip-all bundle, vanished replace target, primary schedule after second monitor, inline collection-create toggle, duplicate New collection name, saved-window chosen design; regression tests |
+| 5 | Browser review and local gates | checks | Chromium 1600×900 & 1366×700 dark/light, 0 overflow, screenshots `rel160-*.png`; tsc pass; vitest 41 files / 438 tests; build pass; validator 53 valid; selftest pass; host scan clean |
+| 6 | Review, release, landing and docs | release/docs | Pending final publish; recorded in `engineering/quality-report.md` |
+
+## Next (ordered by value, 1.7.0)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.6.0 installer | Collections, import conflicts, day/night schedules on real displays/windows, multi-monitor placement, desktop dialogs and asset playback are covered by tests/browser only. | Run checklist items 29–33 in `docs/WINDOWS.md`, then the earlier checklist. |
+| 2 | Day/night transition polish for real desktop windows | Confirm seamless replacement without flicker/focus jumps when several clock windows and the screensaver are open. | On Windows, open 2–3 clock windows plus the screensaver on two displays, cross a switch and observe focus/always-on-top. |
+| 3 | Signed Windows installers | Installers remain unsigned; SmartScreen warns until signed. | Load a certificate, add signing to Release, rerun installer smoke test. |
+| 4 | Collection drag-and-drop and bulk actions | Ordering currently uses move buttons; a future cycle could add drag-and-drop and multi-select add/move/export. | Prototype in Library with keyboard-accessible fallback. |
 
 ## Done in this cycle (1.5.0)
 
@@ -11,9 +31,9 @@ Updated: 2026-12-23 (UTC), cycle 1.5.0
 | 3 | Review single-display Saved/Open clock windows cards | fix | `savedWindowDisplayOptions`, disabled `This display` picker, normalized legacy display key, conditional copy; browser viewed 1600×900, 1366×700, 390×844 dark and light with 0 horizontal overflow; `tests/rel150-polish.test.ts` |
 | 4 | Quiet polish pass | polish | strict backup/delete/window failures, single toast, restore rollback, plain backup errors, Open clock windows retry notice, Library empty-state wording, Library card role group with real focusable buttons and button test assertions; `tests/rel150-polish.test.ts` (9) |
 | 5 | Local gates | checks | `tsc` pass; vitest 38 files / 405 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host scan clean |
-| 6 | Review, release, landing and docs | release/docs | PR #17: Sourcery 20 + CodeRabbit 13 findings, all 33 fixed before merge; merge, tag, Release run and `gh-pages` landing update recorded in current-state and quality-report after publish |
+| 6 | Review, release, landing and docs | release/docs | PR #17: Sourcery 20 + CodeRabbit 13 findings, all 33 fixed before merge; merged at `7c7b845`, tag `v1.5.0`, Release run `51229886120` succeeded (installer 2,799,633 bytes, MSI 3,653,632 bytes, `latest.json` 751 bytes), landing `gh-pages` `d9b416b` “Landing site: New in 1.5.0” |
 
-## Next (ordered by value, 1.5.0)
+## Next after 1.5.0 (historical)
 
 | # | Task | Why | First step |
 | --- | --- | --- | --- |

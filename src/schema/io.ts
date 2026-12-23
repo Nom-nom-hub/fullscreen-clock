@@ -15,6 +15,14 @@ import {
 
 export const APP_SIGNATURE = 'fullscreen-clock';
 
+/** Collection inside a portable file. Optional designIds keep the chosen order; older files have none. */
+export interface PortableCollection {
+  id?: string;
+  name: string;
+  designIds?: string[];
+  createdAt?: string;
+}
+
 export interface DesignExport {
   app: typeof APP_SIGNATURE;
   kind: 'design';
@@ -25,6 +33,8 @@ export interface DesignExport {
   formatPolicy?: 'preserve';
   /** Local video files used by this design, carried so the file works on another machine. */
   assets?: PortableAsset[];
+  /** Collections that contain this design, filtered to this design. */
+  collections?: PortableCollection[];
 }
 
 export interface DesignsExport {
@@ -35,6 +45,8 @@ export interface DesignsExport {
   designs: Design[];
   formatPolicy?: 'preserve';
   assets?: PortableAsset[];
+  /** Collections with at least one exported design, filtered to the exported set. */
+  collections?: PortableCollection[];
 }
 
 export interface BundleExport {
@@ -46,7 +58,7 @@ export interface BundleExport {
   formatPolicy?: 'preserve';
   assets?: PortableAsset[];
   alarms?: unknown[];
-  collections?: unknown[];
+  collections?: PortableCollection[];
   settings?: unknown;
 }
 
@@ -65,24 +77,36 @@ export function parseJson(text: string): { ok: true; value: unknown } | { ok: fa
 }
 
 export type ImportResult =
-  | { ok: true; kind: 'design' | 'designs'; designs: Design[]; assets: PortableAsset[]; warnings: string[] }
-  | { ok: true; kind: 'bundle'; designs: Design[]; assets: PortableAsset[]; bundle: BundleExport; warnings: string[] }
+  | { ok: true; kind: 'design' | 'designs'; designs: Design[]; assets: PortableAsset[]; collections: PortableCollection[]; warnings: string[] }
+  | { ok: true; kind: 'bundle'; designs: Design[]; assets: PortableAsset[]; collections: PortableCollection[]; bundle: BundleExport; warnings: string[] }
   | { ok: false; error: string; warnings: string[] };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Check bundle collections and alarms before any asset is stored or design is added. */
-function validateBundleExtras(obj: Record<string, unknown>): string | null {
-  if (obj.collections !== undefined) {
-    if (!Array.isArray(obj.collections)) return 'The collections section of this backup is not valid.';
-    for (let i = 0; i < obj.collections.length; i++) {
-      const c = obj.collections[i];
-      if (!isObj(c) || typeof c.name !== 'string' || !c.name.trim()) return `Collection ${i + 1} in this backup is not valid.`;
-      if (c.designIds !== undefined && (!Array.isArray(c.designIds) || c.designIds.some((id) => typeof id !== 'string'))) {
-        return `Collection ${i + 1} in this backup has an invalid design list.`;
-      }
+/** Validate portable collection names and member lists before anything changes. */
+function validateCollections(raw: unknown): { ok: true; collections: PortableCollection[] } | { ok: false; error: string } {
+  if (!Array.isArray(raw)) return { ok: false, error: 'The collections section of this file is not valid.' };
+  if (raw.length > 500) return { ok: false, error: 'This file contains too many collections.' };
+  const collections: PortableCollection[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (!isObj(c) || typeof c.name !== 'string' || !c.name.trim()) return { ok: false, error: `Collection ${i + 1} in this file is not valid.` };
+    if (c.name.trim().length > 60) return { ok: false, error: `Collection ${i + 1} has a name that is too long.` };
+    if (c.designIds !== undefined && (!Array.isArray(c.designIds) || c.designIds.some((id) => typeof id !== 'string'))) {
+      return { ok: false, error: `Collection ${i + 1} in this file has an invalid design list.` };
     }
+    collections.push({
+      ...(typeof c.id === 'string' && c.id.trim() ? { id: c.id.trim().slice(0, 120) } : {}),
+      name: c.name.trim().slice(0, 60),
+      ...(Array.isArray(c.designIds) ? { designIds: c.designIds as string[] } : {}),
+      ...(typeof c.createdAt === 'string' && c.createdAt.trim() ? { createdAt: c.createdAt.trim().slice(0, 40) } : {}),
+    });
   }
+  return { ok: true, collections };
+}
+
+/** Check collections and alarms before any asset is stored or design is added. */
+function validateBundleExtras(obj: Record<string, unknown>): string | null {
   if (obj.alarms !== undefined) {
     if (!Array.isArray(obj.alarms)) return 'The alarms section of this backup is not valid.';
     for (let i = 0; i < obj.alarms.length; i++) {
@@ -155,6 +179,12 @@ export function importDesignText(text: string): ImportResult {
     };
   }
 
+  let collections: PortableCollection[] = [];
+  if (obj.collections !== undefined) {
+    const colRes = validateCollections(obj.collections);
+    if (!colRes.ok) return { ok: false, error: colRes.error, warnings: [] };
+    collections = colRes.collections;
+  }
   if (kind === 'bundle') {
     const problem = validateBundleExtras(obj);
     if (problem) return { ok: false, error: problem, warnings: [] };
@@ -220,14 +250,15 @@ export function importDesignText(text: string): ImportResult {
       kind: 'bundle',
       designs,
       assets: usedAssets,
-      bundle: { ...bundle, designs, assets: usedAssets },
+      collections,
+      bundle: { ...bundle, designs, assets: usedAssets, collections },
       warnings,
     };
   }
-  return { ok: true, kind, designs, assets: usedAssets, warnings };
+  return { ok: true, kind, designs, assets: usedAssets, collections, warnings };
 }
 
-export function exportDesign(design: Design, assets: PortableAsset[] = []): string {
+export function exportDesign(design: Design, assets: PortableAsset[] = [], collections: PortableCollection[] = []): string {
   const payload: DesignExport = {
     app: APP_SIGNATURE,
     kind: 'design',
@@ -236,12 +267,13 @@ export function exportDesign(design: Design, assets: PortableAsset[] = []): stri
     design,
     formatPolicy: 'preserve',
     ...(assets.length ? { assets } : {}),
+    ...(collections.length ? { collections } : {}),
   };
   return JSON.stringify(payload, null, 2);
 }
 
 /** Export one or more designs as one portable file. */
-export function exportDesigns(designs: Design[], assets: PortableAsset[] = []): string {
+export function exportDesigns(designs: Design[], assets: PortableAsset[] = [], collections: PortableCollection[] = []): string {
   const payload: DesignsExport = {
     app: APP_SIGNATURE,
     kind: 'designs',
@@ -250,6 +282,7 @@ export function exportDesigns(designs: Design[], assets: PortableAsset[] = []): 
     designs,
     formatPolicy: 'preserve',
     ...(assets.length ? { assets } : {}),
+    ...(collections.length ? { collections } : {}),
   };
   return JSON.stringify(payload, null, 2);
 }

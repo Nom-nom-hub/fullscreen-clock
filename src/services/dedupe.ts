@@ -96,11 +96,19 @@ export function applyDesignRemap(
 
   const assignments: Record<string, string> = {};
   for (const [k, v] of Object.entries(refs.settings.monitors.assignments ?? {})) assignments[k] = mapId(v);
+  const dayNight: Settings['monitors']['dayNight'] = {};
+  for (const [k, s] of Object.entries(refs.settings.monitors.dayNight ?? {})) {
+    dayNight[k] = {
+      ...s,
+      dayDesignId: s.dayDesignId ? mapId(s.dayDesignId) : s.dayDesignId,
+      nightDesignId: s.nightDesignId ? mapId(s.nightDesignId) : s.nightDesignId,
+    };
+  }
   const savedWindows = (refs.settings.windows?.saved ?? []).map((w) => ({ ...w, designId: mapId(w.designId) }));
   const settings: Settings = {
     ...refs.settings,
     defaultDesignId: refs.settings.defaultDesignId ? mapId(refs.settings.defaultDesignId) : refs.settings.defaultDesignId,
-    monitors: { ...refs.settings.monitors, assignments },
+    monitors: { ...refs.settings.monitors, assignments, dayNight },
     windows: { ...refs.settings.windows, saved: savedWindows },
   };
   return {

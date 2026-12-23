@@ -4,7 +4,10 @@ import type { BackupMeta, ClockWindowConfig, Design, MonitorOverride, Settings a
 import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
 import { appStore, useApp } from '../store/appStore';
 import { downloadText, MAX_PORTABLE_FILE_BYTES, safeFileName } from '../schema/io';
-import { exportPortableBundle, importPortableText } from '../services/portable';
+import { exportPortableBundle, importPortableText, planPortableImport, type ImportConflictChoice, type PortableImportPlan } from '../services/portable';
+import { ImportPreviewModal } from '../components/ImportPreviewModal';
+import { dayNightKey, defaultDayNightSchedule, effectiveDesignForMonitor, localMinutes, sanitizeDayNightSchedule, scheduleForMonitor, timeOfDayPeriod } from '../services/dayNight';
+import { useMinuteNow } from '../services/useMinuteNow';
 import { toast } from '../services/notify';
 import { createSettingsSectionListener, takeSettingsSection } from '../services/navigate';
 import {
@@ -608,6 +611,9 @@ function StorageSection() {
   const app = useApp();
   const importRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [importPlan, setImportPlan] = useState<PortableImportPlan | null>(null);
+  const [importChoices, setImportChoices] = useState<Record<number, ImportConflictChoice>>({});
+  const [pendingImportText, setPendingImportText] = useState<string | null>(null);
 
   const exportAll = async () => {
     setBusy(true);
@@ -639,13 +645,42 @@ function StorageSection() {
     setBusy(true);
     try {
       if (file.size > MAX_PORTABLE_FILE_BYTES) throw new Error('File is too large (max 72 MB).');
-      const outcome = await importPortableText(await file.text());
-      const names = outcome.added.map((d) => d.name).join(', ');
+      const text = await file.text();
+      const plan = planPortableImport(text, appStore);
+      const initial: Record<number, ImportConflictChoice> = {};
+      for (const item of plan.items) if (item.duplicate) initial[item.index] = 'keep';
+      setPendingImportText(text);
+      setImportChoices(initial);
+      setImportPlan(plan);
+    } catch (e) {
+      toast({ title: 'Restore failed', body: (e as Error).message, tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!pendingImportText || !importPlan) return;
+    setBusy(true);
+    try {
+      const outcome = await importPortableText(pendingImportText, appStore, { choices: importChoices });
+      const names = [...outcome.replaced, ...outcome.added].map((d) => d.name).join(', ');
       if (outcome.kind === 'bundle') {
-        toast({ title: 'Backup restored', body: `${outcome.added.length} designs${outcome.extras ? ` and ${outcome.extras} extra items` : ''} added. Existing designs were kept.`, tone: 'success' });
+        toast({
+          title: 'Backup restored',
+          body: `${outcome.added.length} added${outcome.replaced.length ? `, ${outcome.replaced.length} replaced` : ''}${outcome.skipped ? `, ${outcome.skipped} skipped` : ''}${outcome.extras ? ` · ${outcome.extras} extra items` : ''}.`,
+          tone: 'success',
+        });
       } else {
-        toast({ title: outcome.added.length === 1 ? 'Design imported' : 'Designs imported', body: names, tone: 'success' });
+        toast({
+          title: outcome.importedCount === 1 ? 'Design imported' : `${outcome.importedCount} designs imported`,
+          body: `${names}${outcome.skipped ? ` · ${outcome.skipped} skipped` : ''}`,
+          tone: 'success',
+        });
       }
+      setImportPlan(null);
+      setPendingImportText(null);
+      setImportChoices({});
     } catch (e) {
       toast({ title: 'Restore failed', body: (e as Error).message, tone: 'error' });
     } finally {
@@ -689,7 +724,7 @@ function StorageSection() {
           <div className="setting-row-ctl"><Button icon="download" disabled={busy} onClick={() => void exportAll()}>{busy ? 'Working…' : 'Export'}</Button></div>
         </div>
         <div className="setting-row">
-          <div className="setting-row-text"><div className="setting-row-label">Restore from backup or import designs</div><div className="setting-row-desc">Accept a backup file, a single exported design or a design set. Imported items are added; nothing you already have is overwritten. Broken files are refused before anything changes.</div></div>
+          <div className="setting-row-text"><div className="setting-row-label">Restore from backup or import designs</div><div className="setting-row-desc">Accept a backup file, a single exported design or a design set. When a name already exists you choose Replace, Keep both or Skip before anything changes. Broken files are refused first.</div></div>
           <div className="setting-row-ctl"><Button icon="upload" disabled={busy} onClick={() => importRef.current?.click()}>Choose file…</Button></div>
         </div>
         <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void importFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
@@ -698,6 +733,14 @@ function StorageSection() {
           <div className="setting-row-ctl"><Button icon="reset" variant="ghost" onClick={() => { appStore.restorePreset(); toast({ title: 'Presets restored', tone: 'success' }); }}>Restore</Button></div>
         </div>
       </div>
+      <ImportPreviewModal
+        plan={importPlan}
+        choices={importChoices}
+        onChoice={(index, choice) => setImportChoices((cur) => ({ ...cur, [index]: choice }))}
+        onCancel={() => { if (!busy) { setImportPlan(null); setPendingImportText(null); setImportChoices({}); } }}
+        onConfirm={() => void confirmImport()}
+        busy={busy}
+      />
     </>
   );
 }
@@ -962,6 +1005,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
   const app = useApp();
   const s = app.settings;
   const desktop = isDesktop();
+  const minuteNow = useMinuteNow();
   const [localMonitors, setLocalMonitors] = useState<MonitorInfo[]>([]);
   const monitors = monitorsProp ?? localMonitors;
   const [windows, setWindows] = useState<ClockWindowInfo[]>([]);
@@ -1004,8 +1048,32 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
     appStore.updateSettings({ monitors: { ...s.monitors, overrides: { ...overrides, [key]: { ...cur, ...patch } } } });
   };
 
+  const designIdForMonitor = (m: MonitorInfo): string | null => {
+    const requested = assignmentForMonitor(s.monitors.assignments, m) ?? s.defaultDesignId;
+    return effectiveDesignForMonitor({
+      monitor: m,
+      totalMonitors: monitors.length,
+      schedules: s.monitors.dayNight,
+      assignments: s.monitors.assignments,
+      defaultDesignId: s.defaultDesignId,
+      requestedDesignId: requested,
+      now: Date.now(),
+      designExists: (id) => !!appStore.getDesign(id),
+    });
+  };
+
+  const setDayNight = (key: string, patch: Partial<ReturnType<typeof defaultDayNightSchedule>>) => {
+    const current = sanitizeDayNightSchedule(s.monitors.dayNight?.[key] ?? defaultDayNightSchedule());
+    appStore.updateSettings({
+      monitors: {
+        ...s.monitors,
+        dayNight: { ...(s.monitors.dayNight ?? {}), [key]: { ...current, ...patch } },
+      },
+    });
+  };
+
   const openOn = async (m: MonitorInfo) => {
-    const designId = assignmentForMonitor(s.monitors.assignments, m) ?? s.defaultDesignId;
+    const designId = designIdForMonitor(m);
     if (!designId) {
       toast({ title: 'No design assigned', body: `Choose a design for ${m.name} first.`, tone: 'warn' });
       return;
@@ -1111,6 +1179,113 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
         </div>
       </div>
       ) : null}
+
+      <div className="card daynight-card">
+        <h3 className="card-title">Day and night design</h3>
+        <p className="card-desc">Pick a day design and a night design for each display, then set the switch hours. The app changes over on its own, including the screensaver and every open clock window on that display. Times use this device’s local clock.</p>
+        {monitors.length === 0 ? (
+          <div className="hint-box" style={{ marginTop: '0.6rem' }}>
+            <Icon name="monitor" size={15} />
+            <div>No displays found yet. Day and night designs appear when a display is available.</div>
+          </div>
+        ) : (
+          monitors.map((m) => {
+            const key = dayNightKey(m, monitors.length);
+            const schedule = scheduleForMonitor(s.monitors.dayNight, m, monitors.length) ?? defaultDayNightSchedule();
+            const period = timeOfDayPeriod(localMinutes(minuteNow), schedule.dayStart, schedule.nightStart);
+            const onlyDay = !!schedule.dayDesignId && !schedule.nightDesignId;
+            const onlyNight = !schedule.dayDesignId && !!schedule.nightDesignId;
+            const sameTime = schedule.dayStart === schedule.nightStart;
+            const noDesigns = !schedule.dayDesignId && !schedule.nightDesignId;
+            const currentId = effectiveDesignForMonitor({
+              monitor: m,
+              totalMonitors: monitors.length,
+              schedules: s.monitors.dayNight,
+              assignments: s.monitors.assignments,
+              defaultDesignId: s.defaultDesignId,
+              requestedDesignId: assignmentForMonitor(s.monitors.assignments, m) ?? s.defaultDesignId,
+              now: minuteNow,
+              designExists: (id) => !!appStore.getDesign(id),
+            });
+            const currentName = appStore.getDesign(currentId)?.name ?? 'the normal display design';
+            return (
+              <div className="daynight-block" key={key}>
+                <div className="daynight-head">
+                  <div className="setting-row-text">
+                    <div className="setting-row-label">
+                      <Icon name="monitor" size={13} /> {m.name}
+                      {schedule.enabled ? (
+                        <span className="badge badge-accent" style={{ marginLeft: 6 }}>{noDesigns ? 'Off · no designs set' : period === 'day' ? 'Day now' : 'Night now'}</span>
+                      ) : (
+                        <span className="badge" style={{ marginLeft: 6 }}>Off</span>
+                      )}
+                    </div>
+                    <div className="setting-row-desc">
+                      {schedule.enabled
+                        ? noDesigns
+                          ? 'Pick a day or night design below. Until then the normal display design shows.'
+                          : `Showing ${currentName}. ${onlyDay ? 'Only the day design is set, so it shows all day and night.' : onlyNight ? 'Only the night design is set, so it shows all day and night.' : ''}`
+                        : `Automatic switching is off. ${currentName} shows all day.`}
+                    </div>
+                  </div>
+                  <div className="setting-row-ctl">
+                    <Toggle checked={schedule.enabled} onChange={(v) => setDayNight(key, { enabled: v })} label={`Automatic day and night design on ${m.name}`} />
+                  </div>
+                </div>
+                <div className="daynight-grid">
+                  <div className="daynight-field">
+                    <span className="od-label">Day design</span>
+                    <Select
+                      value={schedule.dayDesignId ?? ''}
+                      onChange={(v) => setDayNight(key, { dayDesignId: v || null })}
+                      options={[{ value: '', label: 'None' }, ...designOptions]}
+                      ariaLabel={`Day design for ${m.name}`}
+                    />
+                  </div>
+                  <div className="daynight-field">
+                    <span className="od-label">Night design</span>
+                    <Select
+                      value={schedule.nightDesignId ?? ''}
+                      onChange={(v) => setDayNight(key, { nightDesignId: v || null })}
+                      options={[{ value: '', label: 'None' }, ...designOptions]}
+                      ariaLabel={`Night design for ${m.name}`}
+                    />
+                  </div>
+                  <div className="daynight-field">
+                    <span className="od-label"><Icon name="sun" size={12} /> Day starts</span>
+                    <input
+                      className="input"
+                      type="time"
+                      value={schedule.dayStart}
+                      aria-label={`Day start for ${m.name}`}
+                      onChange={(e) => setDayNight(key, { dayStart: e.target.value || '07:00' })}
+                    />
+                  </div>
+                  <div className="daynight-field">
+                    <span className="od-label"><Icon name="moon" size={12} /> Night starts</span>
+                    <input
+                      className="input"
+                      type="time"
+                      value={schedule.nightStart}
+                      aria-label={`Night start for ${m.name}`}
+                      onChange={(e) => setDayNight(key, { nightStart: e.target.value || '19:00' })}
+                    />
+                  </div>
+                </div>
+                {sameTime && !noDesigns ? (
+                  <div className="hint-box daynight-note">
+                    <Icon name="warning" size={14} />
+                    <div>Day and night start at the same time. The day design stays on until you set a different time.</div>
+                  </div>
+                ) : null}
+                {onlyDay || onlyNight ? (
+                  <p className="od-note daynight-note">One design is enough: the {onlyDay ? 'day' : 'night'} design shows in both periods, so the display never goes blank.</p>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+      </div>
 
       <div className="card">
         <h3 className="card-title">Saved clock windows</h3>

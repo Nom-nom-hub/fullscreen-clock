@@ -15,13 +15,15 @@ import { timeService } from '../clock/time';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
 import { clearPendingOpenDesign, closeClockWindow, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
-import { assignedMonitorFor, reconcileAssignments } from '../services/monitors';
+import { assignedMonitorFor, reconcileAssignments, monitorKey } from '../services/monitors';
+import { effectiveDesignForMonitor, planClockWindowScheduleUpdates, scheduleForMonitor } from '../services/dayNight';
+import { useMinuteNow } from '../services/useMinuteNow';
 import { hydrateVideoAssets } from '../services/videoBackground';
 import { checkForUpdate } from '../services/updater';
 import { applyAccessibility } from '../services/accessibility';
 import { perfResync } from '../services/perf';
 import { startResumeWatcher } from '../services/resume';
-import { isScreensaverDue, screensaverMonitorTargets } from '../services/screensaver';
+import { applyScheduleToScreensaverTargets, isScreensaverDue, scheduledDesignForScreensaver, screensaverMonitorTargets } from '../services/screensaver';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
 import { createAppSettingsNavigationListener, rememberSettingsSection } from '../services/navigate';
@@ -70,6 +72,8 @@ export function App() {
   const saverGenRef = useRef(0);
   const startScreensaverRef = useRef<() => void>(() => undefined);
   const restoredWindows = useRef(false);
+  const windowScheduleBusyRef = useRef(false);
+  const minuteNow = useMinuteNow();
   const openDesignRef = useRef<(id: string) => void>(() => undefined);
   const pendingQueueRef = useRef<PendingOpenQueue>(new PendingOpenQueue());
   const openRefArmed = useRef(false);
@@ -211,13 +215,94 @@ export function App() {
     restoredWindows.current = true;
     const cfg = appStore.state.settings.windows;
     if (!cfg?.restoreOnLaunch || !Array.isArray(cfg.saved) || cfg.saved.length === 0) return;
-    for (const w of cfg.saved) {
-      if (!w || !appStore.getDesign(w.designId)) continue;
-      const num = w.monitorKey !== null && w.monitorKey !== '' ? Number(w.monitorKey) : NaN;
-      const mid = Number.isFinite(num) ? num : null;
-      void openClockWindow(w.designId, mid, mid !== null ? `monitor-${mid}` : null, w.clockTheme ?? 'auto', !!w.alwaysOnTop);
-    }
+    void (async () => {
+      const ms = monitors.length ? monitors : await listMonitors();
+      for (const w of cfg.saved) {
+        if (!w || !appStore.getDesign(w.designId)) continue;
+        const num = w.monitorKey !== null && w.monitorKey !== '' ? Number(w.monitorKey) : NaN;
+        const mid = Number.isFinite(num) ? num : null;
+        const monitor = mid !== null ? ms.find((m) => m.id === mid) : ms.find((m) => m.isPrimary) ?? ms[0];
+        let designId = w.designId;
+        if (monitor) {
+          const cur = appStore.state.settings;
+          const chosen = effectiveDesignForMonitor({
+            monitor,
+            totalMonitors: ms.length,
+            schedules: cur.monitors.dayNight,
+            assignments: cur.monitors.assignments,
+            defaultDesignId: cur.defaultDesignId,
+            requestedDesignId: w.designId,
+            now: Date.now(),
+            designExists: (id) => !!appStore.getDesign(id),
+          });
+          if (chosen) designId = chosen;
+        }
+        void openClockWindow(designId, mid, mid !== null ? `monitor-${mid}` : null, w.clockTheme ?? 'auto', !!w.alwaysOnTop);
+      }
+    })();
   }, [app.ready]);
+
+  /* ---------------- Day/night schedule: update every open clock window at a switch ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl || !isDesktop() || monitors.length === 0) return;
+    let cancelled = false;
+    const run = async () => {
+      if (windowScheduleBusyRef.current) return;
+      windowScheduleBusyRef.current = true;
+      try {
+        const list = await tryListClockWindows();
+        if (cancelled || !list) return;
+        const updates = planClockWindowScheduleUpdates(list, monitors, appStore.state.settings, Date.now(), (id) => !!appStore.getDesign(id));
+        for (const u of updates) {
+          if (cancelled) break;
+          // Open the scheduled replacement first, then close the old window, so a failure keeps the old clock.
+          const label = await openClockWindow(
+            u.designId,
+            u.monitorId,
+            u.monitorId !== null ? `monitor-${u.monitorId}` : null,
+            u.theme ?? 'auto',
+            u.alwaysOnTop,
+            u.screensaver,
+          );
+          if (label) await closeClockWindow(u.label);
+        }
+      } catch {
+        /* a failed update is retried on the next settings or time change */
+      } finally {
+        windowScheduleBusyRef.current = false;
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [app.ready, minuteNow, app.settings.monitors, app.settings.defaultDesignId, monitors]);
+
+  /* ---------------- Keep an in-window clock on the scheduled design ---------------- */
+  useEffect(() => {
+    if (!clock || isClockWindowUrl) return;
+    const cur = appStore.state.settings;
+    const monitor = clock.monitorId !== null
+      ? monitors.find((m) => m.id === clock.monitorId)
+      : monitors.find((m) => m.isPrimary) ?? monitors[0];
+    if (!monitor) return;
+    const schedule = scheduleForMonitor(cur.monitors.dayNight, monitor, monitors.length);
+    if (!schedule?.enabled) return;
+    const nextId = effectiveDesignForMonitor({
+      monitor,
+      totalMonitors: monitors.length,
+      schedules: cur.monitors.dayNight,
+      assignments: cur.monitors.assignments,
+      defaultDesignId: cur.defaultDesignId,
+      requestedDesignId: clock.sourceId ?? clock.design.id,
+      now: minuteNow,
+      designExists: (id) => !!appStore.getDesign(id),
+    });
+    const next = nextId ? appStore.getDesign(nextId) : null;
+    if (next && next.id !== clock.design.id) {
+      setClock((c) => (c ? { ...c, design: JSON.parse(JSON.stringify(next)), sourceId: next.id } : c));
+    }
+  }, [clock, minuteNow, monitors, app.settings.monitors, app.settings.defaultDesignId]);
 
   /* ---------------- Sleep / resume: resync timers, monitors and clock windows ---------------- */
   useEffect(() => {
@@ -542,24 +627,48 @@ export function App() {
   /* ---------------- Clock helpers ---------------- */
   function openClockInternal(design: Design, monitorId: number | null) {
     prevEnv.current = env;
+    const cur = appStore.state.settings;
+    const targetMonitor = monitorId !== null
+      ? monitors.find((m) => m.id === monitorId)
+      : (isDesktop() ? assignedMonitorFor(monitors, cur.monitors.assignments, design.id) : undefined)
+        ?? monitors.find((m) => m.isPrimary) ?? monitors[0];
+    // An active day/night schedule takes over the display, so Present, Test and Open clock all follow it.
+    let effective = design;
+    if (targetMonitor) {
+      const chosenId = effectiveDesignForMonitor({
+        monitor: targetMonitor,
+        totalMonitors: monitors.length,
+        schedules: cur.monitors.dayNight,
+        assignments: cur.monitors.assignments,
+        defaultDesignId: cur.defaultDesignId,
+        requestedDesignId: design.id,
+        now: Date.now(),
+        designExists: (id) => !!appStore.getDesign(id),
+      });
+      const chosen = chosenId ? appStore.getDesign(chosenId) : null;
+      if (chosen) effective = chosen;
+    }
     if (isDesktop()) {
-      const monitorOverride = monitorId !== null ? appStore.state.settings.monitors.overrides?.[String(monitorId)] : undefined;
+      const monitorOverride = targetMonitor
+        ? cur.monitors.overrides?.[monitorKey(targetMonitor)] ?? cur.monitors.overrides?.[String(targetMonitor.id)]
+        : monitorId !== null ? cur.monitors.overrides?.[String(monitorId)] : undefined;
       // Make sure the desktop window shows what the user sees (persist drafts first).
-      let designId = design.id;
-      const stored = appStore.getDesign(design.id);
-      if (!stored || JSON.stringify(stored) !== JSON.stringify(design)) {
-        const saved = appStore.saveDesign(design, { asNew: !stored || stored.origin === 'builtin', silent: true });
+      let designId = effective.id;
+      const stored = appStore.getDesign(effective.id);
+      if (!stored || JSON.stringify(stored) !== JSON.stringify(effective)) {
+        const saved = appStore.saveDesign(effective, { asNew: !stored || stored.origin === 'builtin', silent: true });
         if (saved) {
           designId = saved.id;
-          if (editorStore.state.design && editorStore.state.sourceId === design.id && editorStore.state.dirty) editorStore.markSaved(saved);
+          if (editorStore.state.design && editorStore.state.sourceId === effective.id && editorStore.state.dirty) editorStore.markSaved(saved);
         }
       }
-      void openClockWindow(designId, monitorId, monitorId !== null ? `monitor-${monitorId}` : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
+      const targetId = targetMonitor ? targetMonitor.id : monitorId;
+      void openClockWindow(designId, targetId, targetId !== null ? `monitor-${targetId}` : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
         if (!label) {
           // Desktop shell refused (or window creation failed): fall back to an in-window clock.
-          setClock({ design: JSON.parse(JSON.stringify(design)), sourceId: design.id, monitorId, desktopWindow: false });
+          setClock({ design: JSON.parse(JSON.stringify(effective)), sourceId: effective.id, monitorId: targetId, desktopWindow: false });
         } else {
-          toast({ title: 'Clock opened', body: monitorId !== null ? `Fullscreen clock started on ${monitors.find((m) => m.id === monitorId)?.name ?? `display ${monitorId + 1}`}. Esc closes it.` : 'Fullscreen clock started. Esc closes it.', tone: 'success' });
+          toast({ title: 'Clock opened', body: targetId !== null ? `Fullscreen clock started on ${monitors.find((m) => m.id === targetId)?.name ?? `display ${targetId + 1}`}. Esc closes it.` : 'Fullscreen clock started. Esc closes it.', tone: 'success' });
         }
       });
       return;
@@ -572,7 +681,7 @@ export function App() {
     } catch {
       /* ignore */
     }
-    setClock({ design: JSON.parse(JSON.stringify(design)), sourceId: design.id, monitorId, desktopWindow: false });
+    setClock({ design: JSON.parse(JSON.stringify(effective)), sourceId: effective.id, monitorId, desktopWindow: false });
   }
 
   /** Idle timer or hotkey: show the fullscreen screensaver on every real display, or in this window. */
@@ -616,9 +725,10 @@ export function App() {
           await closeAll(existing);
           if (saverGenRef.current !== gen) return;
           const targets = screensaverMonitorTargets(ms, s.monitors.assignments, defaultDesignId);
+          const scheduledTargets = applyScheduleToScreensaverTargets(targets, ms, s, Date.now(), (id) => !!appStore.getDesign(id));
           const opened: string[] = [];
           let failed = false;
-          for (const t of targets) {
+          for (const t of scheduledTargets) {
             if (saverGenRef.current !== gen) {
               await closeAll(opened);
               return;
@@ -710,6 +820,11 @@ export function App() {
 
   /* ---------------- Render ---------------- */
   const activeDesign = useMemo(() => app.designs.find((d) => d.id === app.settings.defaultDesignId) ?? app.designs[0], [app.designs, app.settings.defaultDesignId]);
+
+  const screenSaverDesignId = scheduledDesignForScreensaver(monitors, app.settings, minuteNow, (id) => !!appStore.getDesign(id));
+  const screenSaverDesign = appStore.getDesign(screenSaverDesignId)
+    ?? appStore.getDesign(app.settings.defaultDesignId)
+    ?? appStore.state.designs[0];
 
   if (!app.ready) {
     return (
@@ -909,7 +1024,7 @@ export function App() {
       {screenSaverOn ? (
         <ScreensaverOverlay
           settings={app.settings}
-          design={appStore.getDesign(app.settings.defaultDesignId) ?? appStore.state.designs[0]}
+          design={screenSaverDesign}
           onExit={() => {
             setScreenSaverOn(false);
             lastInputRef.current = Date.now();

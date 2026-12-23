@@ -83,6 +83,7 @@ export interface ClockWindowInfo {
   monitorId: number | null;
   theme: 'auto' | 'dark' | 'light' | null;
   screensaver?: boolean;
+  alwaysOnTop?: boolean;
 }
 
 export async function openClockWindow(

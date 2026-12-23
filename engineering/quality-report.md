@@ -1,5 +1,40 @@
 # Quality report
 
+## Cycle 1.6.0 — collections, import conflicts, automatic day/night design, defect pass (2026-12-23 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.6.0`, release v1.6.0, GitHub Pages landing site, local dev server in Chromium.
+
+### What ran
+
+| Area | Check | Result |
+| --- | --- | --- |
+| Types | `npx tsc --noEmit` | Pass |
+| Unit/UI logic tests | `npx vitest run` | 41 files, 438 tests pass; new: `rel160-collections` 9, `rel160-import-conflicts` 10, `rel160-daynight` 14 |
+| Production build | `npm run build` | Pass (Vite warnings only about dynamic import chunking and bundle size) |
+| Marketplace | `node marketplace/scripts/validate.mjs --all`; `node marketplace/scripts/selftest.mjs` | 53 submissions valid; selftest pass |
+| Host-name scan | grep for internal host names excluding node_modules/dist/.git/shots | Clean |
+| Browser review | Chromium dev build, 1600×900 and 1366×700, dark and light | Library collection sections, Import designs preview dialog, Settings → Display Day and night design card viewed; 0 horizontal overflow; screenshots `docs/screenshots/rel160-*.png` |
+| PR review | GitHub bot findings on PR #19 | Pending / recorded below after publish |
+| Release workflow | Tag `v1.6.0` on `windows-latest` | Pending / recorded below after publish |
+| Landing | `gh-pages` “New in 1.6.0” authored `github-actions[bot]` | Pending / recorded below after publish |
+
+### Defects found and fixed in this cycle
+
+- Skip-all bundle import was not a no-op: it still created empty collections and added alarms. Now returns before videos/collections/alarms; regression test in `rel160-import-conflicts`.
+- A replace whose target design vanished during video storage silently added a new design outside capacity accounting. Store now skips it; regression test in `rel160-import-conflicts`.
+- A single-display schedule stored under `primary` was lost from the primary display once a second monitor appeared. `scheduleForMonitor` now falls back to `primary` for the primary display; regression test in `rel160-daynight`.
+- Library inline collection-create with an existing name toggled the design out of that collection; New collection accepted duplicate names; saved clock windows stored whichever day/night design was showing. Fixed in `src/library/Library.tsx`; source regression test in `rel160-collections`.
+- Visual review: removed the repeated “Not shown while day/night is active” note from Library cards because it added noise to every collection card; no other visual issues found at the checked sizes/themes.
+
+### Left for a real Windows PC
+
+- Native file export/import dialogs (`write_export`, file pickers) and desktop asset storage/playback for video designs.
+- Real multi-monitor layout, placement and `list_monitors` behavior, including schedule key changes on hot-plug and primary display changes.
+- Scheduled replacement of real open clock windows: open-new-before-close, label selection, always-on-top preservation (`top=1` / `always_on_top`), failure keeping the old window, and restored saved windows on launch.
+- Screensaver launch across real displays with schedules, and in-window/desktop clock transition at the minute boundary.
+- Upgrading a real 1.5.0 installation and preserving real user collections/settings; checklist items 29–33 in `docs/WINDOWS.md`.
+- Rust compile/tests only run in Release CI; no local Rust toolchain.
+
 ## Cycle 1.5.0 — 12-hour fix, portable design files, single-display cards review, quiet polish (2026-12-23 UTC)
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.5.0`, release v1.5.0, GitHub Pages landing site, local dev server in Chromium.
@@ -15,7 +50,9 @@ Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.5.0`,
 | `node marketplace/scripts/selftest.mjs` | PASS |
 | Repository internal host-name scan | no matches |
 | Browser (Chromium, local dev server) | hour-cycle override reproduced + fix/own-format banner/action; portable export with MP4 → clear data → import with fresh asset id; broken import plain error and unchanged library; single-display Settings cards at 1600×900, 1366×700, 390×844 dark and light |
-| Rust tests / Windows installer build | not run locally (no Rust toolchain); only in Release CI |
+| Rust tests / Windows installer build | not run locally (no Rust toolchain); Release run `51229886120` on `windows-latest` succeeded: `Run Rust tests` (10 tests in source), `Build app and installers`, `Publish release` |
+| Release checks | `v1.5.0` published (not draft, not pre-release); assets installer 2,799,633 bytes + `.sig` 448, MSI 3,653,632 bytes + `.sig` 448, `latest.json` 751 bytes with version 1.5.0; installer range HTTP 206, MSI HTTP 200, release page HTTP 200 |
+| Landing site | `gh-pages` `d9b416bc0050a0d4a024b7fd488764e25f079ffb` “Landing site: New in 1.5.0” (authored `github-actions[bot]`); live page New in 1.5.0 ×2, Version 1.5.0 ×3, `id="new150"` ×1, no `1.4.0`; temporary workflows removed |
 | Real Windows PC | not checked: desktop portable export/import, `write_export` 72 MB, asset reads, file dialogs, installed migration, multiple clock windows, real second monitor |
 
 ### PR #17 review triage (Sourcery 20 + CodeRabbit 13 = 33 comments)
@@ -64,7 +101,7 @@ Fetched `pulls/17/comments`, issue comments and reviews. **33 valid and fixed, 0
 - Portable export/import tests use a tiny valid MP4 header, not a full-length video; the 48 MB / 72 MB boundaries and real `<video>` playback of a remapped asset were not exercised end to end.
 - Older custom designs are auto-migrated once; a user who wants an explicit 12h/24h choice after 1.5.0 can set it again in Studio and it stays, marked as own format.
 - Sourcery and CodeRabbit reviewed the initial PR commit; their 33 findings were all fixed in two follow-up commits. Sourcery skipped re-review after those pushes and CodeRabbit automatic review is disabled below 10 stars; the follow-ups were checked by TypeScript, 405 Vitest tests, Vite build, marketplace validator/selftest and host-name scan.
-- Release, tag and landing facts are added after publish.
+- PR #17 was merged to `main` at `7c7b84521b9f167306d9348b330c412d398546b1` and tagged `v1.5.0` at the same commit; the docs-push style follow-up did not change app code. No new bot re-review happened on the two follow-up review-fix commits (Sourcery skipped, CodeRabbit auto review disabled under 10 stars).
 
 ## Cycle 1.4.0 — local video backgrounds, fullscreen screensaver, per-monitor UI, PR #16 review and release (2026-12-23 UTC)
 
