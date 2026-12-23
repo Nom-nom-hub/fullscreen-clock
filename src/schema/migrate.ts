@@ -17,8 +17,12 @@ export function migrateDesign(raw: unknown): unknown {
     version = 1;
   }
 
-  // Example of a future migration chain:
-  // if (version === 1) { obj = migrateV1toV2(obj); obj.version = 2; version = 2; }
+  // 1.9.0: v1 -> v2 adds optional responsive layout rules. Existing positions, styles,
+  // config, variants and assets stay untouched; classes without rules use fallback scaling.
+  if (version === 1) {
+    obj.version = 2;
+    version = 2;
+  }
 
   if (version > SCHEMA_VERSION) return obj; // validateDesign reports it
   return obj;

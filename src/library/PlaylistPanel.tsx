@@ -174,7 +174,7 @@ export function PlaylistPanel() {
                             <input
                               className="input playlist-time"
                               type="time"
-                              value={win?.end === '00:00' ? '23:59' : win?.end ?? '23:59'}
+                              value={win?.end ?? '23:59'}
                               aria-label={`End time for ${d?.name ?? designId}`}
                               onChange={(e) => appStore.setPlaylistDayWindow(selected.id, designId, win?.start ?? '00:00', e.target.value || '00:00')}
                             />

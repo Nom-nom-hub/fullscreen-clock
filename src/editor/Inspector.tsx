@@ -20,8 +20,9 @@ import { editorStore, useEditor } from '../store/editorStore';
 import { listShaders } from '../clock/shaderRegistry';
 import { sanitizeShaderGlsl } from '../services/shaderCode';
 import { applyAccentChange } from './accent';
-import type { Design, DesignElement, DesignVariant, TransitionType } from '../schema/types';
+import type { Design, DesignElement, DesignVariant, ElementLayoutRule, TransitionType } from '../schema/types';
 import { FONT_OPTIONS, FONT_STACKS } from '../schema/types';
+import { ASPECT_CLASSES, ASPECT_LABELS, defaultRuleForGeometry, safeAreaForClass } from '../layout/responsive';
 import { defaultGradient, newId } from '../schema/defaults';
 import { ELEMENT_REGISTRY, setPath } from '../elements/registry';
 import { importFontFile, importImageFile, listStoredFonts } from '../storage/state';
@@ -53,6 +54,7 @@ export function Inspector() {
 
 function ElementInspector({ el, design }: { el: DesignElement; design: Design }) {
   const def = ELEMENT_REGISTRY[el.type];
+  const state = useEditor();
   const [fontTick, setFontTick] = useState(0);
   const fontInput = useRef<HTMLInputElement>(null);
   const [floatTick] = useState(0);
@@ -100,6 +102,41 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
 
   const ownCycle = ownHourCycle(el);
   const cycleKey = hourCycleConfigKey(el);
+
+  // Responsive layout controls are scoped to the shape chosen in the canvas shape bar.
+  const layoutClass = state.layoutClass;
+  const activeRule = el.layout?.[layoutClass];
+  const geomRule = defaultRuleForGeometry(el, design.canvas);
+  const rule = activeRule ?? geomRule;
+  const updateRule = (patch: Partial<ElementLayoutRule>, key: string) => {
+    const next: ElementLayoutRule = { ...(activeRule ?? geomRule), ...patch };
+    editorStore.updateElement(
+      el.id,
+      (e) => ({ ...e, layout: { ...(e.layout ?? {}), [layoutClass]: next } }),
+      { coalesceKey: `${el.id}:layout:${layoutClass}:${key}` }
+    );
+  };
+  const resetRule = () => {
+    editorStore.updateElement(el.id, (e) => {
+      if (!e.layout) return e;
+      const next = { ...e.layout };
+      delete next[layoutClass];
+      return { ...e, layout: Object.keys(next).length ? next : undefined };
+    });
+  };
+  const hasLimits = [rule.minWidth, rule.maxWidth, rule.minHeight, rule.maxHeight].some((v) => v != null);
+  const pinEdge = rule.pinH !== 'center' || rule.pinV !== 'middle';
+  const pinRows: { h: ElementLayoutRule['pinH']; v: ElementLayoutRule['pinV']; glyph: string }[] = [
+    { h: 'left', v: 'top', glyph: '↖' },
+    { h: 'center', v: 'top', glyph: '↑' },
+    { h: 'right', v: 'top', glyph: '↗' },
+    { h: 'left', v: 'middle', glyph: '←' },
+    { h: 'center', v: 'middle', glyph: '●' },
+    { h: 'right', v: 'middle', glyph: '→' },
+    { h: 'left', v: 'bottom', glyph: '↙' },
+    { h: 'center', v: 'bottom', glyph: '↓' },
+    { h: 'right', v: 'bottom', glyph: '↘' },
+  ];
 
   return (
     <>
@@ -155,6 +192,84 @@ function ElementInspector({ el, design }: { el: DesignElement; design: Design })
           <div className="ins-toggle-row">
             <span>Lock position on canvas</span>
             <Toggle checked={el.locked} onChange={(v) => setRoot({ locked: v }, 'locked')} label="Locked" />
+          </div>
+
+          <div className="ins-subhead">Responsive layout</div>
+          <div className="ins-shape-tabs" role="group" aria-label="Rule shape">
+            {ASPECT_CLASSES.map((cls) => (
+              <button
+                key={cls}
+                type="button"
+                className={`ins-shape-tab ${layoutClass === cls ? 'is-active' : ''}`}
+                aria-pressed={layoutClass === cls}
+                title={`Edit ${ASPECT_LABELS[cls]} layout rule`}
+                onClick={() => editorStore.setLayoutClass(cls)}
+              >
+                {ASPECT_LABELS[cls]}
+                {el.layout?.[cls] ? <span className="rule-dot" aria-label="custom rule" /> : null}
+              </button>
+            ))}
+          </div>
+          <div className="ins-toggle-row">
+            <span>Hide on {ASPECT_LABELS[layoutClass].toLowerCase()}</span>
+            <Toggle checked={!!rule.hide} onChange={(v) => updateRule({ hide: v }, 'hide')} label={`Hide on ${ASPECT_LABELS[layoutClass]}`} />
+          </div>
+          {rule.hide ? (
+            <div className="ins-rule-note">This element is hidden on {ASPECT_LABELS[layoutClass].toLowerCase()} shapes.</div>
+          ) : (
+            <>
+              <Field label="Pin">
+                <div className="pin-grid" role="group" aria-label={`Pin on ${ASPECT_LABELS[layoutClass]}`}>
+                  {pinRows.map((p) => {
+                    const on = rule.pinH === p.h && rule.pinV === p.v;
+                    return (
+                      <button
+                        key={`${p.v}-${p.h}`}
+                        type="button"
+                        className={`pin-cell ${on ? 'is-active' : ''}`}
+                        aria-label={`Pin ${p.v} ${p.h}`}
+                        aria-pressed={on}
+                        title={`Pin ${p.v} ${p.h}`}
+                        onClick={() => updateRule({ pinH: p.h, pinV: p.v }, 'pin')}
+                      >
+                        {p.glyph}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
+              <Field label="Scale with">
+                <Segmented
+                  value={rule.scaleMode}
+                  onChange={(v) => updateRule({ scaleMode: v as ElementLayoutRule['scaleMode'] }, 'scaleMode')}
+                  options={[{ value: 'shortest', label: 'Shortest' }, { value: 'width', label: 'Width' }, { value: 'height', label: 'Height' }]}
+                  ariaLabel="Scale with"
+                  full
+                />
+              </Field>
+              <details className="ins-details" open={hasLimits || undefined}>
+                <summary>Size limits</summary>
+                <div className="ins-row2 ins-limits-row">
+                  <Field label="Min W"><NumberInput value={rule.minWidth ?? 0} min={0} max={10000} suffix="px" ariaLabel="Minimum width" onChange={(v) => updateRule({ minWidth: v > 0 ? v : null }, 'minW')} /></Field>
+                  <Field label="Max W"><NumberInput value={rule.maxWidth ?? 0} min={0} max={10000} suffix="px" ariaLabel="Maximum width" onChange={(v) => updateRule({ maxWidth: v > 0 ? v : null }, 'maxW')} /></Field>
+                  <Field label="Min H"><NumberInput value={rule.minHeight ?? 0} min={0} max={10000} suffix="px" ariaLabel="Minimum height" onChange={(v) => updateRule({ minHeight: v > 0 ? v : null }, 'minH')} /></Field>
+                  <Field label="Max H"><NumberInput value={rule.maxHeight ?? 0} min={0} max={10000} suffix="px" ariaLabel="Maximum height" onChange={(v) => updateRule({ maxHeight: v > 0 ? v : null }, 'maxH')} /></Field>
+                </div>
+              </details>
+              {pinEdge ? (
+                <div className="ins-toggle-row">
+                  <span>Keep inside safe area</span>
+                  <Toggle checked={rule.safe !== false} onChange={(v) => updateRule({ safe: v }, 'safe')} label="Keep inside safe area" />
+                </div>
+              ) : null}
+            </>
+          )}
+          <div className="ins-rule-foot">
+            {activeRule ? (
+              <button type="button" className="link-btn" onClick={resetRule}>Use automatic fallback</button>
+            ) : (
+              <span className="ins-rule-note">No rule yet: scales and centers on {ASPECT_LABELS[layoutClass].toLowerCase()}.</span>
+            )}
           </div>
         </Section>
 
@@ -518,6 +633,12 @@ function DesignInspector({ design }: { design: Design }) {
   const shaderValue = bg.shader.preset === 'custom' ? (bg.shader.pluginShaderId ? `plugin:${bg.shader.pluginShaderId}` : 'custom') : bg.shader.preset;
   const missingPlugin = bg.shader.preset === 'custom' && bg.shader.pluginShaderId && !pluginShaders.some((s) => s.id === bg.shader.pluginShaderId);
   const currentSize = `${design.canvas.width}x${design.canvas.height}`;
+  const layoutClass = editorStore.state.layoutClass;
+  const safeInsets = safeAreaForClass(layoutClass, design.canvas.safeAreas);
+  const setSafeInset = (patch: Partial<{ x: number; y: number }>, key: string) => {
+    const next = { ...safeInsets, ...patch };
+    editorStore.updateCanvas({ safeAreas: { ...(design.canvas.safeAreas ?? {}), [layoutClass]: next } }, { coalesceKey: `safe:${layoutClass}:${key}` });
+  };
 
   const onImageFile = async (file: File | null) => {
     if (!file) return;
@@ -627,6 +748,27 @@ function DesignInspector({ design }: { design: Design }) {
           </Field>
           <Field label="Accent color" hint="Tints the design's accent colors: text, glow, outlines and highlights.">
             <ColorField value={design.theme.accent} onChange={(v) => editorStore.update((d) => applyAccentChange(d, d.theme.accent, normalizeHex(v) ?? d.theme.accent), { coalesceKey: 'accent' })} label="Accent color" /></Field>
+        </Section>
+
+        <Section title="Safe area" icon="fit" defaultOpen={false}>
+          <div className="ins-shape-tabs" role="group" aria-label="Safe area shape">
+            {ASPECT_CLASSES.map((cls) => (
+              <button
+                key={cls}
+                type="button"
+                className={`ins-shape-tab ${layoutClass === cls ? 'is-active' : ''}`}
+                aria-pressed={layoutClass === cls}
+                onClick={() => editorStore.setLayoutClass(cls)}
+              >
+                {ASPECT_LABELS[cls]}
+              </button>
+            ))}
+          </div>
+          <div className="ins-row2">
+            <Field label="Side inset"><NumberInput value={Math.round(safeInsets.x * 1000) / 10} min={0} max={25} suffix="%" ariaLabel="Safe area side inset" onChange={(v) => setSafeInset({ x: Math.min(25, Math.max(0, v)) / 100 }, 'x')} /></Field>
+            <Field label="Top/bottom inset"><NumberInput value={Math.round(safeInsets.y * 1000) / 10} min={0} max={25} suffix="%" ariaLabel="Safe area top and bottom inset" onChange={(v) => setSafeInset({ y: Math.min(25, Math.max(0, v)) / 100 }, 'y')} /></Field>
+          </div>
+          <div className="ins-tip"><Icon name="eye" size={13} /> The guide shows in Studio only, never in Clock Mode or the screensaver.</div>
         </Section>
 
         <Section title="Background" icon="image">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import packageInfo from '../../package.json';
 import { Button, Field, Icon, IconButton, Modal, NumberInput, Select, Segmented, Slider, TextInput, TimezoneField, Toggle } from '../components/ui';
 import type { BackupMeta, ClockWindowConfig, Design, MonitorOverride, Settings as AppSettings, ShortcutMap } from '../schema/types';
+import { SCHEMA_VERSION } from '../schema/types';
 import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
 import { appStore, useApp } from '../store/appStore';
 import { downloadText, MAX_PORTABLE_FILE_BYTES, safeFileName } from '../schema/io';
@@ -127,8 +128,9 @@ export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
                       label="Launch at sign-in"
                       onChange={async (v) => {
                         const ok = await setStartup(v);
-                        appStore.updateSettings({ startupLaunch: v });
-                        if (!ok) toast({ title: 'Startup could not be changed', body: 'Windows rejected the startup entry.', tone: 'warn' });
+                        // Keep the saved setting in step with Windows: do not show it as on when the OS refused it.
+                        if (ok) appStore.updateSettings({ startupLaunch: v });
+                        else toast({ title: 'Startup could not be changed', body: 'Windows rejected the startup entry.', tone: 'warn' });
                       }}
                     />
                   </div>
@@ -563,7 +565,7 @@ function AboutSection() {
       </div>
       <div className="setting-row"><div className="setting-row-text"><div className="setting-row-label">Storage engine</div><div className="setting-row-desc">{app.storageName === 'sqlite' ? 'SQLite database in the app data folder. Imported assets live in the app assets folder.' : 'Browser local storage on this device. In the Windows app this is a SQLite database in the app data folder.'}</div></div></div>
       <div className="setting-row"><div className="setting-row-text"><div className="setting-row-label">Rendering engine</div><div className="setting-row-desc">One engine and one time service power Design Studio and Clock Mode. Five clock types, 18 element types, twelve built-in presets.</div></div></div>
-      <div className="setting-row"><div className="setting-row-text"><div className="setting-row-label">Design schema</div><div className="setting-row-desc">Version 1 JSON with validation, migration and safe import. Imported files never run code.</div></div></div>
+      <div className="setting-row"><div className="setting-row-text"><div className="setting-row-label">Design schema</div><div className="setting-row-desc">Version {SCHEMA_VERSION} JSON with validation, migration and safe import. Imported files never run code.</div></div></div>
       <div className="setting-row">
         <div className="setting-row-text"><div className="setting-row-label">Reset preferences</div><div className="setting-row-desc">Restores default settings. Designs, alarms and collections are not touched.</div></div>
         <div className="setting-row-ctl"><Button variant="ghost" icon="reset" onClick={() => { appStore.resetSettings(); toast({ title: 'Preferences reset', tone: 'info' }); }}>Reset</Button></div>
@@ -799,18 +801,27 @@ function ShortcutsSection() {
       const accel = accelFromEvent(e);
       if (accel) {
         setPreview(accel);
-        const next = appStore.state.settings.shortcuts.map((x) => (x.id === capture.id ? { ...x, accel } : x));
+        const previous = appStore.state.settings.shortcuts;
+        const next = previous.map((x) => (x.id === capture.id ? { ...x, accel } : x));
         appStore.updateSettings({ shortcuts: next });
-        if (isDesktop()) {
-          const open = next.find((x) => x.id === 'open-clock')?.accel ?? '';
-          const show = next.find((x) => x.id === 'show-app')?.accel ?? '';
-          const saver = next.find((x) => x.id === 'screensaver')?.accel ?? '';
-          void registerGlobalShortcuts(open, show, saver).then((ok) => {
-            if (!ok) toast({ title: 'Shortcut saved, but Windows did not accept it', body: 'Your previous global shortcuts are unchanged. Try another combination.', tone: 'warn' });
-          });
-        }
+        const label = capture.label;
+        const register = (list: ShortcutMap[]) => {
+          if (!isDesktop()) return Promise.resolve(true);
+          const open = list.find((x) => x.id === 'open-clock')?.accel ?? '';
+          const show = list.find((x) => x.id === 'show-app')?.accel ?? '';
+          const saver = list.find((x) => x.id === 'screensaver')?.accel ?? '';
+          return registerGlobalShortcuts(open, show, saver);
+        };
+        void register(next).then((ok) => {
+          if (!ok) {
+            // Windows kept the previous shortcuts, so put the saved list back too.
+            appStore.updateSettings({ shortcuts: previous });
+            toast({ title: 'Shortcut not changed', body: 'Windows did not accept that combination. Your previous shortcut stays active. Try another combination.', tone: 'warn' });
+          } else {
+            toast({ title: 'Shortcut updated', body: `${label}: ${prettyAccel(accel)}. Some combinations are reserved by Windows or the browser.`, tone: 'success' });
+          }
+        });
         setCapture(null);
-        toast({ title: 'Shortcut updated', body: `${capture.label}: ${prettyAccel(accel)}. Some combinations are reserved by Windows or the browser.`, tone: 'success' });
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -832,7 +843,26 @@ function ShortcutsSection() {
         </div>
       ))}
       <div style={{ marginTop: '0.8rem' }}>
-        <Button size="sm" variant="ghost" icon="reset" onClick={() => { appStore.updateSettings({ shortcuts: DEFAULT_SHORTCUTS.map((x) => ({ ...x })) }); toast({ title: 'Shortcuts reset', tone: 'info' }); }}>Reset to defaults</Button>
+        <Button size="sm" variant="ghost" icon="reset" onClick={() => {
+          const previous = appStore.state.settings.shortcuts;
+          const next = DEFAULT_SHORTCUTS.map((x) => ({ ...x }));
+          appStore.updateSettings({ shortcuts: next });
+          if (isDesktop()) {
+            const open = next.find((x) => x.id === 'open-clock')?.accel ?? '';
+            const show = next.find((x) => x.id === 'show-app')?.accel ?? '';
+            const saver = next.find((x) => x.id === 'screensaver')?.accel ?? '';
+            void registerGlobalShortcuts(open, show, saver).then((ok) => {
+              if (!ok) {
+                appStore.updateSettings({ shortcuts: previous });
+                toast({ title: 'Shortcuts not reset', body: 'Windows did not accept a default global shortcut. Your previous shortcuts stay active.', tone: 'warn' });
+              } else {
+                toast({ title: 'Shortcuts reset', tone: 'info' });
+              }
+            });
+          } else {
+            toast({ title: 'Shortcuts reset', tone: 'info' });
+          }
+        }}>Reset to defaults</Button>
       </div>
       <Modal open={!!capture} title={`Shortcut · ${capture?.label ?? ''}`} onClose={() => setCapture(null)}>
         <div style={{ textAlign: 'center', padding: '1.4rem 0.5rem' }}>

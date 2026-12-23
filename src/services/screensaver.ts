@@ -44,13 +44,15 @@ export function screensaverMonitorTargets(
   assignments: Record<string, string>,
   defaultDesignId: string | null,
 ): { monitorId: number; designId: string }[] {
-  if (!defaultDesignId) return [];
   const real = monitors.filter((m) => !m.virtual);
   const list = real.length ? real : monitors;
-  return list.map((m) => ({
-    monitorId: m.id,
-    designId: designForMonitor(m.id, assignments, defaultDesignId, m.key) ?? defaultDesignId,
-  }));
+  const targets: { monitorId: number; designId: string }[] = [];
+  for (const m of list) {
+    // A valid per-display assignment still works when the default design is missing.
+    const designId = designForMonitor(m.id, assignments, defaultDesignId, m.key) ?? defaultDesignId;
+    if (designId) targets.push({ monitorId: m.id, designId });
+  }
+  return targets;
 }
 
 /** Apply an active day/night schedule to the per-display screensaver targets. */

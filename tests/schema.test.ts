@@ -186,10 +186,10 @@ describe('design validation', () => {
 });
 
 describe('migration', () => {
-  it('migrates unversioned legacy data to version 1', () => {
+  it('migrates unversioned legacy data to the current schema version', () => {
     const legacy = { name: 'Old', canvas: { width: 1920, height: 1080, background: { type: 'solid', value: '#000000' } }, elements: [{ type: 'digital-clock', config: { format: '12h' } }] };
     const migrated = migrateDesign(legacy) as Record<string, unknown>;
-    expect(migrated.version).toBe(1);
+    expect(migrated.version).toBe(SCHEMA_VERSION);
     const res = loadDesign(legacy);
     expect(res.ok).toBe(true);
     expect(res.design!.elements[0].config.hourCycle).toBe('12h');
@@ -207,7 +207,7 @@ describe('import and export', () => {
   it('exports a versioned envelope and imports it back', () => {
     const text = exportDesign(design);
     const parsed = JSON.parse(text);
-    expect(parsed).toMatchObject({ app: 'fullscreen-clock', kind: 'design', schemaVersion: 1 });
+    expect(parsed).toMatchObject({ app: 'fullscreen-clock', kind: 'design', schemaVersion: SCHEMA_VERSION });
     const res = importDesignText(text);
     expect(res.ok).toBe(true);
     if (res.ok) {

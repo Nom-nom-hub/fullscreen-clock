@@ -74,6 +74,10 @@ export const TIMELINE_PROPS = new Set(['x', 'y', 'scale', 'rotation', 'opacity']
 export const WIDGETS = new Set(['moon-phase', 'sun-arc', 'calendar-month']);
 export const AUDIO_MODES = new Set(['bars', 'wave', 'ring', 'pulse']);
 export const EFFECT_PRESETS = new Set(['none', 'chromatic', 'glitch', 'vhs', 'bloom', 'pixel']);
+const LAYOUT_CLASSES = new Set(['wide', 'square', 'portrait']);
+const LAYOUT_PIN_H = new Set(['left', 'center', 'right']);
+const LAYOUT_PIN_V = new Set(['top', 'middle', 'bottom']);
+const LAYOUT_SCALE_MODES = new Set(['shortest', 'width', 'height']);
 
 const TEXT_FORBIDDEN = [
   { re: /<\s*script/i, msg: 'must not contain <script>' },
@@ -158,6 +162,24 @@ function checkElement(el, idx, seenIds, errors, where) {
     if (el.type === 'component' && (!isStr(el.config.componentId) || !COMPONENT_ID_RE.test(el.config.componentId))) errors.push(`${p}: component config.componentId must match ${COMPONENT_ID_RE}`);
   }
   if (!isObj(el.animation) || !ANIMATION_TYPES.has(el.animation.type)) errors.push(`${p}: animation.type is not allowed`);
+  if (el.layout !== undefined) {
+    if (!isObj(el.layout)) errors.push(`${p}: layout must be an object when present`);
+    else for (const cls of Object.keys(el.layout)) {
+      if (!LAYOUT_CLASSES.has(cls)) continue;
+      const r = el.layout[cls];
+      const rp = `${p}: layout.${cls}`;
+      if (!isObj(r)) { errors.push(`${rp} must be an object`); continue; }
+      if (r.pinH !== undefined && !LAYOUT_PIN_H.has(r.pinH)) errors.push(`${rp}.pinH must be left, center or right`);
+      if (r.pinV !== undefined && !LAYOUT_PIN_V.has(r.pinV)) errors.push(`${rp}.pinV must be top, middle or bottom`);
+      if (r.scaleMode !== undefined && !LAYOUT_SCALE_MODES.has(r.scaleMode)) errors.push(`${rp}.scaleMode must be shortest, width or height`);
+      if (r.scale !== undefined && (!isNum(r.scale) || r.scale < 0.05 || r.scale > 10)) errors.push(`${rp}.scale must be 0.05..10`);
+      for (const k of ['minWidth', 'maxWidth', 'minHeight', 'maxHeight']) {
+        if (r[k] !== undefined && r[k] !== null && (!isNum(r[k]) || r[k] < 0 || r[k] > 10000)) errors.push(`${rp}.${k} must be 0..10000`);
+      }
+      if (r.hide !== undefined && !isBool(r.hide)) errors.push(`${rp}.hide must be a boolean`);
+      if (r.safe !== undefined && !isBool(r.safe)) errors.push(`${rp}.safe must be a boolean`);
+    }
+  }
 }
 
 function checkBackground(bg, where, errors) {
@@ -206,7 +228,7 @@ function checkTimeline(tl, where, elementIds, errors) {
 export function validateDesign(design, where, errors, opts = {}) {
   const { requireImportedOrigin = true } = opts;
   if (!isObj(design)) { errors.push(`${where}: design must be an object`); return; }
-  if (design.version !== 1) errors.push(`${where}: design.version must be 1`);
+  if (design.version !== 1 && design.version !== 2) errors.push(`${where}: design.version must be 1 or 2`);
   if (!isStr(design.id) || !ELEMENT_ID_RE.test(design.id)) errors.push(`${where}: design.id must match ${ELEMENT_ID_RE}`);
   checkText(`${where}: design.name`, design.name, 80, errors);
   if (isStr(design.description) && design.description.length > 400) errors.push(`${where}: design.description must be at most 400 characters`);
@@ -220,6 +242,15 @@ export function validateDesign(design, where, errors, opts = {}) {
     if (!isNum(design.canvas.width) || design.canvas.width < 320 || design.canvas.width > 7680) errors.push(`${where}: canvas.width must be 320..7680`);
     if (!isNum(design.canvas.height) || design.canvas.height < 240 || design.canvas.height > 4320) errors.push(`${where}: canvas.height must be 240..4320`);
     checkBackground(design.canvas.background, `${where}: canvas`, errors);
+    if (design.canvas.safeAreas !== undefined) {
+      if (!isObj(design.canvas.safeAreas)) errors.push(`${where}: canvas.safeAreas must be an object`);
+      else for (const cls of Object.keys(design.canvas.safeAreas)) {
+        if (!LAYOUT_CLASSES.has(cls)) continue;
+        const sa = design.canvas.safeAreas[cls];
+        const sp = `${where}: canvas.safeAreas.${cls}`;
+        if (!isObj(sa) || !isNum(sa.x) || !isNum(sa.y) || sa.x < 0 || sa.x > 0.3 || sa.y < 0 || sa.y > 0.3) errors.push(`${sp} must have x and y in 0..0.3`);
+      }
+    }
   }
   if (!isObj(design.theme) || !isStr(design.theme.accent)) errors.push(`${where}: theme.accent must be a color string`);
   checkElements(design.elements, where, errors);

@@ -179,7 +179,8 @@ export function windowMatchesMinute(window: PlaylistDayWindow, minute: number): 
   const end = parseEndMinutes(window.end);
   if (start === null || end === null) return false;
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440;
-  if (start === end) return true;
+  // A zero-length window (for example 09:00 to 09:00) covers no time. A full day uses 00:00 to 00:00.
+  if (start === end) return false;
   if (end > start && end <= 1440) return m >= start && m < end;
   // The window wraps past midnight (for example 22:00 to 06:00).
   return m >= start || m < end;

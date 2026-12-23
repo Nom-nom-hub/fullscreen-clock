@@ -48,6 +48,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   const [filter, setFilter] = useState<'all' | 'favorites' | string>('all');
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [scrolling, setScrolling] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
   const scrollTimer = useRef<number | null>(null);
   const onPageScroll = () => {
     if (scrollTimer.current === null) setScrolling(true);
@@ -102,6 +103,16 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
 
   const deferredQuery = useDeferredValue(query);
   const families = useMemo(() => libraryFamilies(app.designs), [app.designs]);
+
+  // A new search, filter or collection starts at the top instead of keeping an old deep scroll position.
+  const firstFilterPass = useRef(true);
+  useEffect(() => {
+    if (firstFilterPass.current) {
+      firstFilterPass.current = false;
+      return;
+    }
+    if (pageRef.current) pageRef.current.scrollTop = 0;
+  }, [deferredQuery, filter, collectionId]);
 
   const activeCollection = collectionId ? app.collections.find((x) => x.id === collectionId) ?? null : null;
   const visible = useMemo(
@@ -459,7 +470,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   };
 
   return (
-    <div className={`page ${scrolling ? 'is-scrolling' : ''}`} onScroll={onPageScroll}>
+    <div ref={pageRef} className={`page ${scrolling ? 'is-scrolling' : ''}`} onScroll={onPageScroll}>
       <div className="page-head">
         <div>
           <div className="page-eyebrow"><Icon name="sparkles" size={13} /> Local design library</div>

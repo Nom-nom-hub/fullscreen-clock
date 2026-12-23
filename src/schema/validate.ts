@@ -32,6 +32,7 @@ import { SCHEMA_VERSION } from './types';
 import { isValidTimeZone } from '../clock/time';
 import { sanitizeSvg } from '../services/svg';
 import { sanitizeShaderGlsl } from '../services/shaderCode';
+import { sanitizeElementLayout, sanitizeSafeAreas } from '../layout/responsive';
 
 export interface ValidationResult {
   ok: boolean;
@@ -229,7 +230,12 @@ const sanitizeConfigValue = (v: unknown, depth = 0): unknown => {
   return undefined;
 };
 
-export function sanitizeElement(v: unknown, seenIds: Set<string>, fallbackZ: number): DesignElement | null {
+export function sanitizeElement(
+  v: unknown,
+  seenIds: Set<string>,
+  fallbackZ: number,
+  canvas: { width: number; height: number } = { width: 1920, height: 1080 }
+): DesignElement | null {
   if (!isObj(v)) return null;
   const type = pick(v.type, Object.keys(ELEMENT_TYPE_LABELS) as ElementType[], '' as ElementType);
   if (!type) return null;
@@ -267,18 +273,22 @@ export function sanitizeElement(v: unknown, seenIds: Set<string>, fallbackZ: num
     if (typeof cfg.timezone !== 'string') cfg.timezone = 'local';
     else if (cfg.timezone !== 'local' && !isValidTimeZone(cfg.timezone)) cfg.timezone = 'local';
   }
+  const position = { x: num(pos.x, 960, -10000, 10000), y: num(pos.y, 540, -10000, 10000) };
+  const elementSize = { width: num(size.width, base.size.width, 8, 10000), height: num(size.height, base.size.height, 4, 10000) };
+  const layout = sanitizeElementLayout(v.layout, { position, size: elementSize }, canvas);
   return {
     id,
     type,
     name: str(v.name, ELEMENT_TYPE_LABELS[type], 80),
-    position: { x: num(pos.x, 960, -10000, 10000), y: num(pos.y, 540, -10000, 10000) },
-    size: { width: num(size.width, base.size.width, 8, 10000), height: num(size.height, base.size.height, 4, 10000) },
+    position,
+    size: elementSize,
     rotation: num(v.rotation, 0, -3600, 3600),
     opacity: num(v.opacity, 1, 0, 1),
     visible: bool(v.visible, true),
     locked: bool(v.locked, false),
     z: num(v.z, fallbackZ, -1000, 10000),
     responsive: pick(v.responsive, ['scale', 'anchor'] as const, 'scale'),
+    ...(layout ? { layout } : {}),
     style: sanitizeStyle(v.style),
     config: cfg,
     animation: sanitizeAnimation(v.animation),
@@ -332,19 +342,19 @@ export function sanitizeTimeline(v: unknown): Timeline | undefined {
   return { duration, loop, tracks };
 }
 
-export function sanitizeVariantElements(list: unknown): DesignElement[] {
+export function sanitizeVariantElements(list: unknown, canvas: { width: number; height: number } = { width: 1920, height: 1080 }): DesignElement[] {
   const seen = new Set<string>();
   const out: DesignElement[] = [];
   if (!Array.isArray(list)) return out;
   list.slice(0, 300).forEach((raw, i) => {
-    const el = sanitizeElement(raw, seen, i + 1);
+    const el = sanitizeElement(raw, seen, i + 1, canvas);
     if (el) out.push(el);
   });
   out.forEach((el, i) => (el.z = Math.round(el.z) || i + 1));
   return out;
 }
 
-export function sanitizeVariants(v: unknown): DesignVariant[] | undefined {
+export function sanitizeVariants(v: unknown, canvas: { width: number; height: number } = { width: 1920, height: 1080 }): DesignVariant[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out: DesignVariant[] = [];
   const seenIds = new Set<string>();
@@ -356,7 +366,7 @@ export function sanitizeVariants(v: unknown): DesignVariant[] | undefined {
     const variant: DesignVariant = {
       id,
       name: cleanText(raw.name, 'Variant', 60).trim() || 'Variant',
-      elements: sanitizeVariantElements(raw.elements),
+      elements: sanitizeVariantElements(raw.elements, canvas),
       durationSec: Math.round(num(raw.durationSec, 60, 3, 86_400)),
     };
     if (isObj(raw.background)) variant.background = sanitizeBackground(raw.background);
@@ -401,8 +411,9 @@ export function validateDesign(input: unknown): ValidationResult {
     const elements: DesignElement[] = [];
     const rawEls = Array.isArray(input.elements) ? input.elements : [];
     if (!Array.isArray(input.elements)) warnings.push('No elements array found; design has no elements.');
+    const canvasSize = { width: w, height: h };
     rawEls.slice(0, 300).forEach((raw, i) => {
-      const el = sanitizeElement(raw, seen, i + 1);
+      const el = sanitizeElement(raw, seen, i + 1, canvasSize);
       if (el) elements.push(el);
       else warnings.push(`Element ${i + 1} was skipped (unknown type).`);
     });
@@ -410,6 +421,7 @@ export function validateDesign(input: unknown): ValidationResult {
     elements.forEach((el, i) => (el.z = Math.round(el.z) || i + 1));
     const base = createDesign('Untitled');
     const now = new Date().toISOString();
+    const safeAreas = sanitizeSafeAreas(canvas.safeAreas);
     const design: Design = {
       version: SCHEMA_VERSION,
       id: (() => {
@@ -423,13 +435,13 @@ export function validateDesign(input: unknown): ValidationResult {
       presetKey: typeof input.presetKey === 'string' ? input.presetKey.slice(0, 60) : undefined,
       createdAt: typeof input.createdAt === 'string' ? input.createdAt : now,
       updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : now,
-      canvas: { width: w, height: h, background: sanitizeBackground(canvas.background) },
+      canvas: { width: w, height: h, background: sanitizeBackground(canvas.background), ...(safeAreas ? { safeAreas } : {}) },
       elements,
       theme: { accent: color(isObj(input.theme) ? input.theme.accent : undefined, base.theme.accent) },
     };
     const timeline = sanitizeTimeline(input.timeline);
     if (timeline) design.timeline = timeline;
-    const variants = sanitizeVariants(input.variants);
+    const variants = sanitizeVariants(input.variants, canvasSize);
     if (variants && variants.length) design.variants = variants;
     if (input.variantMode === 'rotate' || input.variantMode === 'off') design.variantMode = input.variantMode;
     if (input.baseDurationSec !== undefined) design.baseDurationSec = Math.round(num(input.baseDurationSec, 60, 3, 86_400));
