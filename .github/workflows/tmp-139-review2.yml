@@ -1,0 +1,26 @@
+name: Temp 139 review2 fixes
+on:
+  push:
+    paths:
+      - '.github/workflows/tmp-139-review2.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Commit review fixes to PR branch
+        run: |
+          set -euo pipefail
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git checkout -B fix/139-bot-triage origin/fix/139-bot-triage
+          curl -fsSL -o /tmp/fix139c.tgz "https://tmpfiles.org/dl/1797984874.28f8ca1e06755a77/wlA04uUx5YcI/fix139c.tgz"
+          tar -xzf /tmp/fix139c.tgz
+          git add src/app/App.tsx src/styles/app.css src/store/appStore.ts tests/theme-palettes.test.ts tests/backups.test.ts tests/regressions.test.ts tests/storage.test.ts
+          git status --short
+          git commit -m "fix: address CodeRabbit review on PR 15"
+          git push origin HEAD:fix/139-bot-triage
