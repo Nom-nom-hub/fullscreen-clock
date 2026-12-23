@@ -6,12 +6,12 @@ Updated: 2026-12-23 (UTC), cycle 1.5.0
 
 | # | Task | Type | Verification |
 | --- | --- | --- | --- |
-| 1 | Fix 12-hour format override and show own format | fix | `hour-cycle-inherit-all-designs` migration, `src/clock/hourCycle.ts`, Library badge, Settings note, Studio banner + Inspector notice + **Use app setting**; `tests/rel150-hour-cycle.test.tsx` (5) + browser reproduction/fix check |
-| 2 | Portable design export/import with assets and honest limit | feature | `src/schema/portable.ts`, `src/schema/io.ts`, `src/services/portable.ts`, Library **Export set…**, Settings backup; strict all-or-nothing validation, base64/magic/size/extension, video remap + rollback, 200 limit incl. marketplace installs, 72 MB file cap and Rust `write_export` limit; `tests/rel150-portable.test.ts` (11) + browser export/clear/import/broken-file check |
-| 3 | Review single-display Saved/Open clock windows cards | fix | `savedWindowDisplayOptions`, disabled `This display` picker, conditional copy; browser viewed 1600×900, 1366×700, 390×844 dark and light with 0 horizontal overflow; `tests/rel150-polish.test.ts` |
-| 4 | Quiet polish pass | polish | plain backup errors, Open clock windows retry notice, Library empty-state wording, Library card role group with real focusable buttons; `tests/rel150-polish.test.ts` |
-| 5 | Local gates | checks | `tsc` pass; vitest 38 files / 391 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host scan clean |
-| 6 | Review, release, landing and docs | release/docs | pending at hand-off; updated after PR review, merge, tag, Release run and `gh-pages` landing update |
+| 1 | Fix 12-hour format override and show own format | fix | `hour-cycle-inherit-all-designs` migration, fresh-install markers and persisted marker check, `src/clock/hourCycle.ts`, Library badge, Settings note, Studio banner + Inspector notice + **Use app setting**; `tests/rel150-hour-cycle.test.tsx` (7) + isolated analog AM/PM test + browser reproduction/fix check |
+| 2 | Portable design export/import with assets and honest limit | feature | `src/schema/portable.ts`, `src/schema/io.ts`, `src/services/portable.ts`, Library **Export set…**, Settings backup; strict all-or-nothing validation (remote media rejected, MIME/name checks, inline video limit, bundle alarms, collection mapping), base64/magic/byte sizes, video remap + rollback + in-flight cleanup guard, variant cleanup, 200-design limit on every add path incl. marketplace, 40-video and 72 MB UTF-8 caps, legacy/own format policy, Rust `write_export` limit; `tests/rel150-portable.test.ts` (20) + browser export/clear/import/broken-file check |
+| 3 | Review single-display Saved/Open clock windows cards | fix | `savedWindowDisplayOptions`, disabled `This display` picker, normalized legacy display key, conditional copy; browser viewed 1600×900, 1366×700, 390×844 dark and light with 0 horizontal overflow; `tests/rel150-polish.test.ts` |
+| 4 | Quiet polish pass | polish | strict backup/delete/window failures, single toast, restore rollback, plain backup errors, Open clock windows retry notice, Library empty-state wording, Library card role group with real focusable buttons and button test assertions; `tests/rel150-polish.test.ts` (9) |
+| 5 | Local gates | checks | `tsc` pass; vitest 38 files / 405 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host scan clean |
+| 6 | Review, release, landing and docs | release/docs | PR #17: Sourcery 20 + CodeRabbit 13 findings, all 33 fixed before merge; merge, tag, Release run and `gh-pages` landing update recorded in current-state and quality-report after publish |
 
 ## Next (ordered by value, 1.5.0)
 

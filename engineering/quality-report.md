@@ -9,7 +9,7 @@ Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.5.0`,
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit` | pass |
-| `npx vitest run` | 38 files, 391 tests pass (new: rel150-hour-cycle 5, rel150-portable 11, rel150-polish 6) |
+| `npx vitest run` | 38 files, 405 tests pass (new: rel150-hour-cycle 7, rel150-portable 20, rel150-polish 9) |
 | `npm run build` | pass (Vite build, 123 modules) |
 | `node marketplace/scripts/validate.mjs --all` | OK: 53 submissions valid |
 | `node marketplace/scripts/selftest.mjs` | PASS |
@@ -18,15 +18,52 @@ Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.5.0`,
 | Rust tests / Windows installer build | not run locally (no Rust toolchain); only in Release CI |
 | Real Windows PC | not checked: desktop portable export/import, `write_export` 72 MB, asset reads, file dialogs, installed migration, multiple clock windows, real second monitor |
 
-### PR review triage
+### PR #17 review triage (Sourcery 20 + CodeRabbit 13 = 33 comments)
 
-Pending at hand-off: Sourcery and CodeRabbit comments on the 1.5.0 PR are fetched after it opens; each finding is added to the table below before merge.
+Fetched `pulls/17/comments`, issue comments and reviews. **33 valid and fixed, 0 skipped, 0 rejected.** Sourcery posted 20 inline comments on the first review; CodeRabbit posted 13 inline comments when its first review completed. All fixes landed in two review commits before merge (author Teck): `38ed1a2` and `9b98eea`. Sourcery's check on later commits was skipped, and CodeRabbit's automatic review is disabled for repositories under 10 stars, so the follow-up commits were verified with the local gates and targeted tests rather than a fresh bot review.
+
+| Bot | Comment id | File | Finding | Verdict | Fix / evidence |
+| --- | --- | --- | --- | --- | --- |
+| Sourcery | 5026784689 | `portable.ts` | Imported designs could load remote image/video URLs | Fixed | Portable inspection requires embedded data URLs, allows only `asset://` video refs or inline video, rejects remote media; test |
+| Sourcery | 5026784697 | `portable.ts` service | Import reported success before persistence | Fixed | Import awaits `persistNow()`, rolls back designs, extras and stored videos on save failure; test |
+| Sourcery | 5026784703 | `appStore.ts` | Fresh 1.5 installs could lose own formats on restart | Fixed | Fresh state starts with both hour-cycle migration markers; persisted-marker reload test |
+| Sourcery | 5026784708 | `portable.ts` service | Pre-1.5 imports kept obsolete fixed formats | Fixed | New exports carry `formatPolicy: "preserve"`; files without it inherit Settings; test covers both |
+| Sourcery | 5026784716 | `portable.ts` service | Restored collections contained unrelated designs | Fixed | Collection `designIds` map to imported design ids; test |
+| Sourcery | 5026784723 | `portable.ts` | Exports included designs imports reject | Fixed | `findPortableAssetRefs` throws on media inspection failure; export refuses remote media; test |
+| Sourcery | 5026784727 | `portable.ts` service | Exports could exceed 40-video import limit | Fixed | Export checks distinct video count before reading files; test |
+| Sourcery | 5026784733 | `portable.ts` | Mismatched video MIME could fail to play | Fixed | Asset type must match extension; storage derives type from filename/container; test |
+| Sourcery | 5026784744 | `portable.ts` service | Concurrent imports could exceed capacity | Fixed | Capacity rechecked after async video storage before commit, inside rollback path |
+| Sourcery | 5026784754 | `Library.tsx` | Export set could exceed 200-design import limit | Fixed | Export rejects over 200 designs before reading videos; test |
+| Sourcery | 5026784761 | `portable.ts` / store | Normal create/duplicate/save-as-new exceeded 200 limit | Fixed | `saveDesign`, `duplicateDesign`, `createBlankDesign` enforce capacity; test at 200 |
+| Sourcery | 5026784763 | `Settings.tsx` | Backup/window failures stayed hidden | Fixed | Store backup list/delete throw; strict desktop variants; web delete rethrows; Settings uses `tryListClockWindows`; tests |
+| Sourcery | 5026784768 | `Settings.tsx` | Duplicate failure toasts on backup/restore | Fixed | Settings calls `createBackup(..., { silent: true })` and `restoreBackup(id, { silent: true })`; source test |
+| Sourcery | 5026784776 | `portable.ts` service | Cross-window cleanup could delete in-flight imported videos | Fixed | Shared localStorage import guard protects ids until commit/rollback; test with cleanup |
+| Sourcery | 5026784783 | `portable.ts` / Inspector | Variant-only videos deleted as unused | Fixed | Cleanup collects base and variant backgrounds; test/source check |
+| Sourcery | 5026784790 | `monitors.ts` / Settings | Legacy numeric key made single-display picker blank | Fixed | Single-display Select value normalized to `''`; source test |
+| Sourcery | 5026784796 | `portable.ts` service | Exported video `bytes` was always 0 | Fixed | Export computes decoded byte length; test expects 88 bytes for 24+64 MP4 |
+| Sourcery | 5026784802 | `rel150-hour-cycle.test.tsx` | Migration marker test never checked persistence | Fixed | Test checks stored marker and reloads state to keep an explicit 24h choice |
+| Sourcery | 5026784806 | `rel150-polish.test.ts` | Test did not assert real card buttons | Fixed | Checks IconButton/Button labels and `<button>`/`aria-label` implementation |
+| Sourcery | 5026784810 | `rel150-hour-cycle.test.tsx` | Analog indicator test passed via digital clock output | Fixed | Renders `AnalogClock` alone and checks AM/PM present in 12h, absent in 24h |
+| CodeRabbit | 5026839224 | `Library.tsx` | Collection memberships flattened on backup import | Fixed | Same collection id mapping as Sourcery 5026784716; bundle test |
+| CodeRabbit | 5026839232 | `io.ts` | Inline video could be accepted then truncated by schema | Fixed | Portable inspection rejects inline video over 4,000,000 chars with a plain error; test |
+| CodeRabbit | 5026839241 | `portable.ts` | Long video name lost its extension | Fixed | Shortening keeps validated extension within 160 chars; test |
+| CodeRabbit | 5026839248 | `portable.ts` service | Asset count checked after reading videos | Fixed | Export checks 40-video limit before reading files; test |
+| CodeRabbit | 5026839257 | `portable.ts` service | 201-design export produced unimportable file | Fixed | Export limit check before reading files; test |
+| CodeRabbit | 5026839268 | `portable.ts` service | 72 MB limit measured UTF-16 units, not bytes | Fixed | Export and `parseJson` use UTF-8 byte length; helper test |
+| CodeRabbit | 5026839277 | `portable.ts` service | Capacity not rechecked after video storage | Fixed | Recheck before commit with rollback; same fix as Sourcery 5026784744 |
+| CodeRabbit | 5026839282 | `portable.ts` service | Bundle alarm label object could reach React render | Fixed | Bundle collections/alarms validated in `importDesignText` before assets or state; test |
+| CodeRabbit | 5026839290 | `Settings.tsx` | Backup-list failure looked like no backups | Fixed | Strict desktop adapter + store propagation + Settings catch; source/test |
+| CodeRabbit | 5026839295 | `Settings.tsx` | Failed restore claimed current designs were kept | Fixed | Restore restores previous state on storage failure and keeps newer remote state on conflict; backups tests |
+| CodeRabbit | 5026839299 | `Settings.tsx` | Backup deletion failure was swallowed | Fixed | Web and desktop delete paths propagate failure to Settings handler; source test |
+| CodeRabbit | 5026839306 | `Settings.tsx` | Clock-window failure looked like no windows open | Fixed | Settings calls `tryListClockWindows()` and treats null as failure; source test |
+| CodeRabbit | 5026839314 | `appStore.ts` | Fresh state saved with empty migration markers | Fixed | Fresh state records both markers; persisted-marker reload test |
 
 ### Known gaps and limits
 
 - The 72 MB file cap allows one 48 MB video (about 64 MB as base64) plus design JSON; exports with several large videos are refused with a plain message rather than split.
 - Portable export/import tests use a tiny valid MP4 header, not a full-length video; the 48 MB / 72 MB boundaries and real `<video>` playback of a remapped asset were not exercised end to end.
 - Older custom designs are auto-migrated once; a user who wants an explicit 12h/24h choice after 1.5.0 can set it again in Studio and it stays, marked as own format.
+- Sourcery and CodeRabbit reviewed the initial PR commit; their 33 findings were all fixed in two follow-up commits. Sourcery skipped re-review after those pushes and CodeRabbit automatic review is disabled below 10 stars; the follow-ups were checked by TypeScript, 405 Vitest tests, Vite build, marketplace validator/selftest and host-name scan.
 - Release, tag and landing facts are added after publish.
 
 ## Cycle 1.4.0 — local video backgrounds, fullscreen screensaver, per-monitor UI, PR #16 review and release (2026-12-23 UTC)
