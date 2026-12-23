@@ -15,7 +15,7 @@ import { timeService } from '../clock/time';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
 import { applyClockWindowUpdates, clearPendingOpenDesign, closeClockWindow, getClockWindowUpdate, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
-import { assignedMonitorFor, reconcileAssignments, monitorKey } from '../services/monitors';
+import { assignedMonitorFor, reconcileAssignments, monitorKey, resolveSavedWindowMonitor } from '../services/monitors';
 import { effectiveDesignForMonitor, planClockWindowScheduleUpdates, scheduleForMonitor } from '../services/dayNight';
 import { useMinuteNow } from '../services/useMinuteNow';
 import { hydrateVideoAssets } from '../services/videoBackground';
@@ -223,9 +223,8 @@ export function App() {
       const ms = monitors.length ? monitors : await listMonitors();
       for (const w of cfg.saved) {
         if (!w || !appStore.getDesign(w.designId)) continue;
-        const num = w.monitorKey !== null && w.monitorKey !== '' ? Number(w.monitorKey) : NaN;
-        const mid = Number.isFinite(num) ? num : null;
-        const monitor = mid !== null ? ms.find((m) => m.id === mid) : ms.find((m) => m.isPrimary) ?? ms[0];
+        const monitor = resolveSavedWindowMonitor(ms, w.monitorKey);
+        const mid = monitor ? monitor.id : null;
         let designId = w.designId;
         if (monitor) {
           const cur = appStore.state.settings;
