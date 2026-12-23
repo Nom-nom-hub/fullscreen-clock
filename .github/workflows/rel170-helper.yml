@@ -6,40 +6,51 @@ on:
       job:
         description: Job to run
         required: true
-        default: sync
+        default: landing
 
 permissions:
   contents: write
 
 jobs:
-  sync:
-    if: github.event.inputs.job == 'sync'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download snapshot
-        run: curl -fL --retry 4 -o /tmp/rel170.tar.gz 'https://tmpfiles.org/dl/1797999434.8256c432c971cb32/wmAU4aW9Sxuw/rel170.tar.gz'
-      - name: Extract and push release branch
-        run: |
-          mkdir -p /tmp/src && tar -xzf /tmp/rel170.tar.gz -C /tmp/src
-          git config user.name 'Teck'
-          git config user.email 'ftwenty903@gmail.com'
-          git checkout -B release/1.7.0
-          rsync -a --delete --exclude='.git' --exclude='.github' /tmp/src/ ./
-          git add -A
-          git commit -m 'Release 1.7.0 (address review findings)'
-          git push origin release/1.7.0 --force
-  tag:
-    if: github.event.inputs.job == 'tag'
+  landing:
+    if: github.event.inputs.job == 'landing'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: gh-pages
           fetch-depth: 0
-      - name: Tag v1.7.0
+      - name: Update landing page for 1.7.0
         run: |
-          git config user.name 'Teck'
-          git config user.email 'ftwenty903@gmail.com'
-          git tag -f v1.7.0
-          git push origin refs/tags/v1.7.0 --force
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          t = p.read_text()
+          t = t.replace('<a href="#new160">New in 1.6.0</a>', '<a href="#new170">New in 1.7.0</a>')
+          t = t.replace('Version 1.6.0', 'Version 1.7.0')
+          t = t.replace('<!-- NEW IN 1.6.0 -->', '<!-- NEW IN 1.7.0 -->')
+          t = t.replace('id="new160"', 'id="new170"')
+          t = t.replace('<span class="eyebrow">New in 1.6.0</span>', '<span class="eyebrow">New in 1.7.0</span>')
+          t = t.replace('<h2>Day and night switch on their own.<br /><span class="dim">Collections that keep your order, and import choices you can see before anything changes.</span></h2>', '<h2>Collections you can drag, bulk and keep in order.<br /><span class="dim">Day and night now switch every open window in place, together, without a focus jump.</span></h2>')
+          old1 = '<h3>Collections in your chosen order</h3>\n          <p>Group designs into named collections, reorder the collections and the designs inside them, and move a design between collections. The Library shows each collection as its own section in your order, plus an <strong>Other designs</strong> section for anything not grouped yet. Export set…, single-design export and backups carry collections on the portable format. Importing merges same-name collections without dropping existing members, and older files without collections still import cleanly.</p>'
+          new1 = '<h3>Collections, finished</h3>\n          <p>Drag collection handles to reorder them, drag designs onto other designs to reorder inside a collection, or drag a design onto a collection section to add or move it there. Every move also has keyboard and screen-reader controls with announcements. Tick designs to bulk add them to a collection, move them into a collection, or export just the selected set.</p>'
+          t = t.replace(old1, new1)
+          old3 = '<h3>Automatic day and night design</h3>\n          <p>Pick a day design and a night design for each display and set the switch hours in Settings → Display. The display changes over on its own, including Present, Test, Open clock, restored windows and the fullscreen screensaver, and every open clock window is replaced at the switch while keeping its display, tone and always-on-top setting. Schedules survive a restart, a display with only one design never goes blank, equal switch times keep the day design on, and changes settle at the minute boundary without flip-flopping.</p>'
+          new3 = '<h3>Day and night land together</h3>\n          <p>Every open clock window now updates in place from one shell command at the minute boundary: no window reopens, no focus jump and no flash of the old design. The window keeps its display, tone and always-on-top setting. A clock window opened during a switch still gets the right design, and rapid schedule changes are queued instead of dropped.</p>'
+          t = t.replace(old3, new3)
+          old4 = '<h3>Edge cases fixed before release</h3>\n          <p>Skipping every design in a backup bundle no longer creates empty collections or adds alarms. A replace whose target design vanished is skipped instead of adding a surprise design. A single-display schedule keeps working when you connect a second display. Creating a collection with an existing name adds the design instead of toggling it out, duplicate collection names are refused, and a saved clock window remembers the design you chose rather than the period that happened to be showing.</p>'
+          new4 = '<h3>Upgrades and fixes under the hood</h3>\n          <p>Installing over 1.5.0 or 1.6.0 keeps your library, collections, saved clock windows, display assignments and day/night settings. Backup bundles restore their settings again, malformed saved collections no longer crash, repeated names in one import file cannot overwrite each other, mixed-skip bundles do not leave empty collections, and the fallback screensaver follows the primary display assignment.</p>'
+          t = t.replace(old4, new4)
+          oldcopy = 'Version 1.7.0 includes ordered collections, import controls for replace, keep both and skip, automatic day and night designs per display, and a round of edge-case fixes.'
+          newcopy = 'Version 1.7.0 finishes collections with drag ordering and bulk actions, switches open clock windows in place at the minute boundary, and keeps your data when upgrading from 1.5.0 or 1.6.0.'
+          t = t.replace(oldcopy, newcopy)
+          oldfeat = 'Version 1.7.0 adds ordered collections, import merge controls with counts, and automatic day/night designs across displays, the screensaver and open clock windows.'
+          newfeat = 'Version 1.7.0 adds drag-and-drop collection order, bulk add/move/export, in-place day/night switching for open clock windows, and upgrade-safe data.'
+          t = t.replace(oldfeat, newfeat)
+          p.write_text(t)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html
+          git commit -m 'Landing site: New in 1.7.0'
+          git push origin gh-pages
