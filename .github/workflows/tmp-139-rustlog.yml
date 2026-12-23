@@ -1,0 +1,41 @@
+name: Tmp 139 windows rust log
+
+on:
+  push:
+    paths:
+      - '.github/workflows/tmp-139-rustlog.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  rustlog:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Run Rust tests and save log
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture 2>&1 | tee /tmp/rust.log || true
+          rm -rf /tmp/logrepo && mkdir -p /tmp/logrepo
+          cp /tmp/rust.log /tmp/logrepo/rust-windows.log
+          cd /tmp/logrepo
+          git init
+          git checkout -b ci-log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust-windows.log
+          git commit -m "Windows Rust test log"
+          git push --force https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/Nom-nom-hub/fullscreen-clock.git ci-log
+          git fetch https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/Nom-nom-hub/fullscreen-clock.git main
+          git checkout -B main FETCH_HEAD
+          git rm .github/workflows/tmp-139-rustlog.yml
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git commit -m "Remove temporary Windows Rust log workflow"
+          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/Nom-nom-hub/fullscreen-clock.git main
