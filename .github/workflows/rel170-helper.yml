@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download snapshot
-        run: curl -fL --retry 4 -o /tmp/rel170.tar.gz 'https://tmpfiles.org/dl/1797998732.9344526f6e4bbf12/wKAF40WecC7G/rel170.tar.gz'
+        run: curl -fL --retry 4 -o /tmp/rel170.tar.gz 'https://tmpfiles.org/dl/1797999434.8256c432c971cb32/wmAU4aW9Sxuw/rel170.tar.gz'
       - name: Extract and push release branch
         run: |
           mkdir -p /tmp/src && tar -xzf /tmp/rel170.tar.gz -C /tmp/src
@@ -27,7 +27,7 @@ jobs:
           git checkout -B release/1.7.0
           rsync -a --delete --exclude='.git' --exclude='.github' /tmp/src/ ./
           git add -A
-          git commit -m 'Release 1.7.0'
+          git commit -m 'Release 1.7.0 (address review findings)'
           git push origin release/1.7.0 --force
   tag:
     if: github.event.inputs.job == 'tag'
