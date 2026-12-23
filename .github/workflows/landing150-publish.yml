@@ -1,0 +1,22 @@
+name: landing150-publish
+on:
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 0
+      - name: Update landing page
+        run: |
+          curl -fsSL 'https://tmpfiles.org/dl/1797993808.15895e44af8690a0/w2Ac4woLlCre/landing150.tar.gz' -o /tmp/landing.tar.gz
+          tar -xzf /tmp/landing.tar.gz -C . index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html
+          git commit -m 'Landing site: New in 1.5.0'
+          git push origin HEAD:gh-pages
