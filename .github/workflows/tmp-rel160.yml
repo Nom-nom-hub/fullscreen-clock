@@ -1,0 +1,55 @@
+name: temp-rel160
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: publish or main or landing
+        required: true
+      tar_url:
+        description: snapshot tar url
+        required: true
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply snapshot
+        env:
+          TAR_URL: ${{ inputs.tar_url }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/snap.tgz "$TAR_URL"
+          rm -rf /tmp/snap && mkdir -p /tmp/snap
+          tar -xzf /tmp/snap.tgz -C /tmp/snap
+          if [ "$MODE" = "publish" ]; then
+            git config user.name Teck
+            git config user.email ftwenty903@gmail.com
+            git checkout -B release/1.6.0 origin/main
+            find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+            cp -a /tmp/snap/. .
+            rm -f .github/workflows/tmp-rel160.yml
+            git add -A
+            git commit -m "Release 1.6.0: collections, import merge controls, day/night design"
+            git push origin release/1.6.0 --force
+          elif [ "$MODE" = "main" ]; then
+            git config user.name Teck
+            git config user.email ftwenty903@gmail.com
+            git checkout main
+            find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+            cp -a /tmp/snap/. .
+            git add -A
+            git diff --cached --quiet || git commit -m "Record 1.6.0 release and docs"
+            git push origin main
+          elif [ "$MODE" = "landing" ]; then
+            git checkout gh-pages
+            find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+            cp -a /tmp/snap/. .
+            git add -A
+            git diff --cached --quiet || GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" GIT_COMMITTER_NAME="github-actions[bot]" GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" git commit -m "Landing site: New in 1.6.0"
+            git push origin gh-pages
+          fi
