@@ -4,6 +4,22 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.8.0 — 2026-12-23
+
+### Added
+
+- **Design playlists on a monitor.** A playlist has a name, an ordered list of design ids and a shape: rotate every 1, 5, 10, 15, 30 or 60 minutes, or follow the day with a local time window for each design. Playlists live in app state with `schemaVersion: 2`, a `playlists-v1` migration and SQLite `state_extra` storage, so they survive a restart and an update.
+- **Display assignment.** Settings → Display has one picker per monitor for a design or a playlist. It now shows for a single display too. Clock Mode and the screensaver follow the playlist; a playlist takes the place of the design and day/night schedule on that display.
+- **Library → Playlists panel.** Create, rename, reorder, add or remove designs, delete, and preview the next design. Uses the existing look and tokens.
+- **Safe playlist behaviour.** Deleted designs are skipped, a restart resumes the saved slot, a one-design playlist behaves like a fixed design, and the rotation timer stops when the clock window closes. Playlist changes cross-fade with the previous design kept underneath and the live clock time.
+
+### Tests
+
+- **New `tests/rel180-playlists.test.ts` (12 tests):** rotation timing under a fixed clock, day-window boundaries including midnight and wrapped windows, deleted design skip, playlist priority for effective design/screensaver, sanitizing, store persistence round-trip, migration from a 1.7.2 save and the timer-stop close guard. Rust `db.rs` adds a playlists/schema-version reopen test.
+- **Full suite:** 48 files / 487 tests. `npx tsc --noEmit`, `npm run build`, marketplace validator (53 valid), validator selftest and host-name scan pass.
+- **Look checks:** Library playlist panel and Settings → Display screenshots at 1440×900 and 1280×800 in dark and light; real browser run rotated a 1-minute playlist twice on a display (Minimal → Midnight → Studio), with two-stage cross-fade and correct clock time, then resumed at Studio after reload. Screenshots in `docs/screenshots/rel180-*.png`.
+- **Left for a real Windows PC:** a native SQLite upgrade over 1.7.2, playlist rotation inside real Tauri clock windows and the Windows screensaver, and the installed 1.8.0 updater flow.
+
 ## 1.7.2 — 2026-12-23
 
 ### Fixed

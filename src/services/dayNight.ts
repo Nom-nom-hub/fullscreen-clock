@@ -1,6 +1,7 @@
 /** Automatic day/night design selection. Pure functions so boundary rules can be tested without timers. */
-import type { DayNightSchedule, Settings } from '../schema/types';
+import type { DayNightSchedule, DesignPlaylist, Settings } from '../schema/types';
 import { designForMonitor, monitorKey, type MonitorLike } from './monitors';
+import { playlistForMonitor, selectPlaylistDesign } from './playlist';
 
 export const DEFAULT_DAY_START = '07:00';
 export const DEFAULT_NIGHT_START = '19:00';
@@ -103,6 +104,10 @@ export interface EffectiveDesignArgs {
   requestedDesignId?: string | null;
   now: Date | number;
   designExists?: (id: string) => boolean;
+  /** Playlist assignments per display; a playlist takes the place of the design. */
+  playlists?: Record<string, string>;
+  /** Playlist definitions used to resolve the current playlist design. */
+  playlistList?: DesignPlaylist[];
 }
 
 /**
@@ -111,8 +116,17 @@ export interface EffectiveDesignArgs {
  * one design set still works), then the normal assignment/default fallback.
  */
 export function effectiveDesignForMonitor(args: EffectiveDesignArgs): string | null {
-  const { monitor, totalMonitors, schedules, assignments, defaultDesignId, requestedDesignId, now, designExists } = args;
+  const { monitor, totalMonitors, schedules, assignments, defaultDesignId, requestedDesignId, now, designExists, playlists, playlistList } = args;
   const base = requestedDesignId ?? designForMonitor(monitor.id, assignments, defaultDesignId, monitor.key) ?? defaultDesignId ?? null;
+  // A playlist on the display takes over: Clock Mode and the screensaver follow its current design.
+  const playlistId = playlistForMonitor(playlists, monitor);
+  if (playlistId && playlistList) {
+    const playlist = playlistList.find((p) => p.id === playlistId);
+    if (playlist) {
+      const selection = selectPlaylistDesign(playlist, typeof now === 'number' ? now : now.getTime(), designExists);
+      if (selection) return selection.designId;
+    }
+  }
   const schedule = scheduleForMonitor(schedules, monitor, totalMonitors);
   if (!schedule || !schedule.enabled) return base;
   const exists = (id: string | null | undefined): id is string => !!id && (!designExists || designExists(id));
@@ -160,6 +174,7 @@ export function planClockWindowScheduleUpdates(
   settings: Settings,
   now: Date | number,
   designExists?: (id: string) => boolean,
+  playlistList: DesignPlaylist[] = [],
 ): ClockWindowScheduleUpdate[] {
   if (!monitors.length) return [];
   const out: ClockWindowScheduleUpdate[] = [];
@@ -168,8 +183,10 @@ export function planClockWindowScheduleUpdates(
       ?? monitors.find((m) => m.isPrimary)
       ?? monitors[0];
     if (!monitor) continue;
+    const playlistId = playlistForMonitor(settings.monitors.playlists, monitor);
+    const hasPlaylist = !!playlistId && playlistList.some((p) => p.id === playlistId);
     const schedule = scheduleForMonitor(settings.monitors.dayNight, monitor, monitors.length);
-    if (!schedule || !schedule.enabled) continue;
+    if (!hasPlaylist && (!schedule || !schedule.enabled)) continue;
     const target = effectiveDesignForMonitor({
       monitor,
       totalMonitors: monitors.length,
@@ -179,6 +196,8 @@ export function planClockWindowScheduleUpdates(
       requestedDesignId: w.designId,
       now,
       designExists,
+      playlists: settings.monitors.playlists,
+      playlistList,
     });
     if (!target || target === w.designId) continue;
     const ov = settings.monitors.overrides?.[monitorKey(monitor)] ?? settings.monitors.overrides?.[String(monitor.id)];

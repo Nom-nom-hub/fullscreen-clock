@@ -3,10 +3,13 @@ import type { Design, Settings } from '../schema/types';
 import { StageSurface } from '../clock/Stage';
 import { resolveClockTheme } from '../clock/palette';
 import { bindScreensaverExit, bouncePosition, screensaverPresentation } from '../services/screensaver';
+import { usePlaylistDesign } from '../clock/usePlaylistDesign';
 
 interface Props {
   settings: Settings;
   design?: Design;
+  /** Playlist assigned to the primary display; the overlay follows it while visible. */
+  playlistId?: string | null;
   /** Force the full-screen clock presentation (used by a clock window launched as the screensaver). */
   fullscreen?: boolean;
   /** Called when the screensaver must close. Any key or mouse movement always closes it. */
@@ -18,8 +21,10 @@ interface Props {
  * a full-screen clock, a slowly drifting clock or a blank black screen. The cursor is hidden.
  * Any key, mouse movement, click, touch or wheel scroll closes it. There is no input lock trap.
  */
-export function ScreensaverOverlay({ settings, design, fullscreen = false, onExit }: Props) {
+export function ScreensaverOverlay({ settings, design: designProp, playlistId, fullscreen = false, onExit }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const playlistState = usePlaylistDesign(playlistId, designProp as Design, !!playlistId && !!designProp);
+  const design = playlistId ? playlistState.design : designProp;
   const cfg = settings.screensaver;
   const mode = fullscreen ? 'fullscreen' : cfg.mode;
   const presentation = screensaverPresentation(mode, !!design);

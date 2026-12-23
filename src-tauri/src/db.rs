@@ -507,6 +507,52 @@ mod tests {
     }
 
     #[test]
+    fn playlists_and_schema_version_survive_restart_and_database_reopen() {
+        let (mut conn, path) = temp_db("playlists");
+        let input = json!({
+            "version": 1,
+            "schemaVersion": 2,
+            "designs": [],
+            "settings": {
+                "monitors": {
+                    "assignments": {},
+                    "playlists": { "display-a": "pl-1" }
+                }
+            },
+            "alarms": [],
+            "collections": [],
+            "favorites": [],
+            "playlists": [{
+                "schemaVersion": 1,
+                "id": "pl-1",
+                "name": "Morning",
+                "shape": "rotate",
+                "designIds": ["preset-a", "preset-b"],
+                "rotateMinutes": 5,
+                "dayWindows": [],
+                "resumeDesignId": "preset-b",
+                "resumeAt": 1700000000000i64
+            }]
+        });
+        save_state_impl(&mut conn, &input.to_string()).expect("save playlists");
+        drop(conn);
+        // Reopen the same database file: this is what a restart or an app update does.
+        let conn = open(&path).expect("reopen db");
+        let raw = load_state_impl(&conn).expect("load").expect("state");
+        let out: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(out["schemaVersion"], 2);
+        assert_eq!(out["playlists"][0]["id"], "pl-1");
+        assert_eq!(out["playlists"][0]["name"], "Morning");
+        assert_eq!(out["playlists"][0]["rotateMinutes"], 5);
+        assert_eq!(out["playlists"][0]["designIds"][1], "preset-b");
+        assert_eq!(out["playlists"][0]["resumeDesignId"], "preset-b");
+        assert_eq!(out["playlists"][0]["resumeAt"], 1700000000000i64);
+        assert_eq!(out["settings"]["monitors"]["playlists"]["display-a"], "pl-1");
+        drop(conn);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn migration_adds_state_extra_to_an_existing_v1_database() {
         let path = std::env::temp_dir().join(format!("fsc-test-mig-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);

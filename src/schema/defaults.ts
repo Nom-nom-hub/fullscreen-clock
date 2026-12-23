@@ -316,7 +316,7 @@ export function defaultSettings(): Settings {
     accessibility: { highContrast: false, largeText: false, underlineLinks: false, keyboardHints: true },
     performance: { showOverlay: false, showOnClocks: false },
     windows: { saved: [], restoreOnLaunch: true },
-    monitors: { assignments: {}, perMonitor: false, overrides: {}, reconcileOnChange: true, dayNight: {} },
+    monitors: { assignments: {}, perMonitor: false, overrides: {}, reconcileOnChange: true, dayNight: {}, playlists: {} },
     shortcuts: DEFAULT_SHORTCUTS.map((s) => ({ ...s })),
     weather: { enabled: false, city: 'Local', latitude: 0, longitude: 0, units: 'metric' },
   };

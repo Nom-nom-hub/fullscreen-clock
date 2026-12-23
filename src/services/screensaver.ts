@@ -2,7 +2,7 @@
  * Screensaver helpers: when it is due, what it shows, and where the drifting clock box is.
  * Pure functions so the timing, mode and bounce rules can be unit-tested.
  */
-import type { Settings } from '../schema/types';
+import type { DesignPlaylist, Settings } from '../schema/types';
 import type { MonitorLike } from './monitors';
 import { designForMonitor } from './monitors';
 import { effectiveDesignForMonitor } from './dayNight';
@@ -60,6 +60,7 @@ export function applyScheduleToScreensaverTargets(
   settings: Settings,
   now: Date | number,
   designExists?: (id: string) => boolean,
+  playlists: DesignPlaylist[] = [],
 ): { monitorId: number; designId: string }[] {
   if (!monitors.length) return targets;
   return targets.map((t) => {
@@ -74,6 +75,8 @@ export function applyScheduleToScreensaverTargets(
       requestedDesignId: t.designId,
       now,
       designExists,
+      playlists: settings.monitors.playlists,
+      playlistList: playlists,
     });
     return designId ? { ...t, designId } : t;
   });
@@ -85,6 +88,7 @@ export function scheduledDesignForScreensaver(
   settings: Settings,
   now: Date | number,
   designExists?: (id: string) => boolean,
+  playlists: DesignPlaylist[] = [],
 ): string | null {
   const monitor = monitors.find((m) => m.isPrimary) ?? monitors[0];
   if (!monitor) return settings.defaultDesignId;
@@ -97,6 +101,8 @@ export function scheduledDesignForScreensaver(
     // No explicit request: when no schedule is active, the primary display's assignment wins.
     now,
     designExists,
+    playlists: settings.monitors.playlists,
+    playlistList: playlists,
   });
 }
 
