@@ -30,7 +30,7 @@ export interface Placement {
 /** Display choices for a saved clock window. One display shows its own name once, not a duplicate primary entry. */
 export function savedWindowDisplayOptions(monitors: MonitorLike[]): { value: string; label: string }[] {
   if (monitors.length <= 1) return [{ value: '', label: monitors[0]?.name || 'This display' }];
-  return [{ value: '', label: 'Primary display' }, ...monitors.map((m) => ({ value: String(m.id), label: m.name }))];
+  return [{ value: '', label: 'Primary display' }, ...monitors.map((m) => ({ value: monitorKey(m), label: m.name }))];
 }
 
 /** Show the per-monitor manager and Library display pickers only when more than one display is present. */
@@ -42,6 +42,40 @@ export function showPerMonitorUI(monitors: MonitorLike[]): boolean {
 export function monitorKey(monitor: MonitorLike): string {
   const key = monitor.key?.trim();
   return key ? key : String(monitor.id);
+}
+
+/**
+ * Resolve the display saved for a clock window. New saves use the stable display key;
+ * legacy saves used the enumeration slot id, which still resolves while that slot exists.
+ */
+export function resolveSavedWindowMonitor(monitors: MonitorLike[], savedKey: string | null | undefined): MonitorLike | null {
+  if (!monitors.length) return null;
+  const key = typeof savedKey === 'string' ? savedKey.trim() : '';
+  if (key) {
+    const byKey = monitors.find((m) => monitorKey(m) === key);
+    if (byKey) return byKey;
+    const legacyId = Number(key);
+    if (Number.isFinite(legacyId)) {
+      const byIndex = monitors.find((m) => m.id === legacyId);
+      if (byIndex) return byIndex;
+    }
+  }
+  return monitors.find((m) => m.isPrimary) ?? monitors[0];
+}
+
+/** Picker value for a saved clock window: stable display key, or its legacy slot id mapped to that key. */
+export function savedWindowDisplayValue(monitors: MonitorLike[], savedKey: string | null | undefined): string {
+  if (monitors.length <= 1) return '';
+  const key = typeof savedKey === 'string' ? savedKey.trim() : '';
+  if (!key) return '';
+  const byKey = monitors.find((m) => monitorKey(m) === key);
+  if (byKey) return monitorKey(byKey);
+  const legacyId = Number(key);
+  if (Number.isFinite(legacyId)) {
+    const byIndex = monitors.find((m) => m.id === legacyId);
+    if (byIndex) return monitorKey(byIndex);
+  }
+  return key;
 }
 
 /** Saved assignment for a display, including legacy index-keyed assignments until they are migrated. */

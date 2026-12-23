@@ -28,8 +28,12 @@ export const BackgroundView = memo(function BackgroundView({ background: bg, wid
   const videoKind = videoState?.kind;
   useEffect(() => {
     setVideoReady(false);
-    if (videoSrc) clearVideoAssetError(videoSrc);
   }, [videoSrc, videoKind]);
+  // Clear a reported error only when the source changes (or on mount to retry),
+  // so the unreadable message stays visible instead of retrying in a loop.
+  useEffect(() => {
+    if (videoSrc) clearVideoAssetError(videoSrc);
+  }, [videoSrc]);
   const layer = (style: React.CSSProperties) => <div className="fsc-bg-layer" style={{ width, height, ...style }} />;
 
   let base: React.ReactNode = null;

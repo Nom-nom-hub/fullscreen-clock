@@ -52,12 +52,14 @@ describe('1.5.0 quiet polish', () => {
 
   it('saved windows on one display show the sole option even when an old numeric key is stored', () => {
     const src = read('src/settings/Settings.tsx');
-    expect(src).toContain("value={singleDisplay ? '' : w.monitorKey ?? ''}");
+    expect(src).toContain("value={singleDisplay ? '' : savedWindowDisplayValue(monitors, w.monitorKey)}");
   });
 
   it('video cleanup keeps files used only by saved variants', () => {
     const inspector = read('src/editor/Inspector.tsx');
-    expect(inspector).toContain('d.variants?.forEach((v) => collectBg(v.background))');
+    expect(inspector).toContain('collectVideoAssetIds([');
+    const service = read('src/services/videoBackground.ts');
+    expect(service).toContain('for (const v of d.variants ?? []) addBackground(v.background)');
   });
 
   it('backup and window failures are real errors, not hidden empty lists or duplicate toasts', () => {
