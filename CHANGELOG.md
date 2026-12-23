@@ -4,6 +4,29 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.7.1 — 2026-12-23
+
+### Fixed
+
+- **Saved clock windows stay on the right monitor when Windows reorders displays.** Saved-window lookup and restore now resolve the live monitor id and display key, and saved keys are migrated when the monitor list refreshes or the app resumes. Library saves and display pickers use the same resolved target.
+- **Imported designs keep local videos used only in a saved variant.** Video cleanup now collects asset ids from the whole design, including variants, through a shared helper used by the Inspector and cleanup path.
+- **A video removed during an import is not deleted while the import runs.** Per-asset pending guards and per-import active markers are written before the desktop save and re-checked right before deletion; cleanup skips any guarded asset.
+- **A failed video no longer retries in a loop.** The unreadable error is cleared only when the video source changes, not when the kind becomes unreadable, so the message stays visible.
+- **Review fixes.** `sanitizeBackground` trims video URLs after the safe-URL check; saved-window display values, restore targets and key migration share helpers so Library, Settings and App agree. Tests cover the guards, race cleanup, variant asset collection, saved-window reorder migration and the visible error state.
+
+### Shipped
+
+- **PR #20 merged** to `main` at `5aa40b700c4badc7c8bc07188fa21855e884701c`; `v1.7.1` tagged at `5d46b9dca7f2c664f8914041730a1005b0e517f8` (includes the Windows CRLF test-read fix). Release run `51264615198` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`.
+- **Assets:** `Fullscreen.Clock_1.7.1_x64-setup.exe` 2,817,371 bytes + `.sig` 448 bytes; `Fullscreen.Clock_1.7.1_x64_en-US.msi` 3,674,112 bytes + `.sig` 448 bytes; `latest.json` 751 bytes version 1.7.1. Installer range request HTTP 206, installer/MSI/sig full requests HTTP 200, release page HTTP 200; `releases/latest` is `v1.7.1`, not draft or pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commit `a4e46734` “Landing site: New in 1.7.1” authored `github-actions[bot]`; live page shows New in 1.7.1 ×2, Version 1.7.1 ×1 and 1.7.1 ×6, with no 1.7.0 text. Temporary helper workflow removed from `main`.
+- **Review:** Sourcery posted 11 inline findings on PR #20. 10 were valid and fixed in commit `c00d6869adefff5cf7635303698ab112a07f40df`; #4 (monitor hardware identity) was skipped because the Tauri monitor API exposes no hardware display id, so keys stay name + resolution, shared with assignments and Rust. Sourcery acknowledged with no new findings. CodeRabbit posted 3 minor comments, two overlapping fixed #5/#6.
+
+### Notes
+
+- Version 1.7.1 in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. New and updated tests: `tests/pr1617-catchup.test.ts` (12), `tests/pr1617-import-guard.test.ts` (3), `tests/rel150-polish.test.ts` (9) and `tests/rel150-portable.test.ts` (20); suite: 47 files, 471 tests. `npx tsc --noEmit`, `npm run build`, marketplace validator (53 submissions valid), validator self-test and repository host-name scan pass. No look or design-token changes.
+- **Unsigned installer unchanged.** No code-signing changes. Windows SmartScreen still warns on first run.
+- **Left for a real Windows PC:** installing 1.7.1 over 1.7.0 and checking saved clock windows after Windows reorders displays, importing a design with a variant-only local video, removing a video mid-import, and watching a failed video stay on its error without retrying. The in-app updater flow itself is also still untested on a real Windows 10 or 11 PC.
+
 ## 1.7.0 — 2026-12-23
 
 ### Added

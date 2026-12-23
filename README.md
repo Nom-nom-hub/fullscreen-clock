@@ -31,12 +31,12 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 - Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
 
-## What is new in 1.7.0
+## What is new in 1.7.1
 
-- **Collections finished.** Drag collection handles to reorder collections, drag designs onto other designs to reorder them inside a collection, or drag a design onto a collection section to add or move it there. Every move also has keyboard and screen-reader controls (Move up, Move down, Add to collection / Move here), and each move is announced. Tick designs to bulk add them to a collection, move them into a collection, or export only the selected set.
-- **Desktop day/night switching lands together.** Open clock windows now update their design and tone in place from one shell command, with no reopen, no focus jump and no flash of the old design. Switches align to the minute boundary, rapid changes debounce, and a window opened during a switch gets the scheduled design.
-- **Upgrades checked.** Installing over 1.5.0 or 1.6.0 keeps the library, collections, saved clock windows, per-display assignments and day/night settings. The release body has a short upgrade note, and docs list the check steps.
-- **Defect fixes.** Backup bundles restore their settings again (with design references remapped); malformed saved collections no longer crash the Library; repeated names in one import file no longer overwrite each other; mixed-skip bundles do not leave empty collections; and the fallback screensaver follows the primary display assignment. The installer is still unsigned, so Windows SmartScreen may show a prompt.
+- **Saved clock windows stay on the right monitor** when Windows reorders displays.
+- **Imported designs keep videos used only in a variant.** Video cleanup now checks variants too.
+- **No video deletion mid-import.** A video removed while an import is running is not deleted until the import finishes.
+- **A failed video no longer retries in a loop.** Its error message stays visible instead of clearing and retrying. The installer is still unsigned, so Windows SmartScreen may show a prompt.
 
 ## Screenshots
 
