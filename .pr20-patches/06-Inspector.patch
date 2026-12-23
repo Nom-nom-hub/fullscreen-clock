@@ -1,0 +1,37 @@
+--- a/src/editor/Inspector.tsx
++++ b/src/editor/Inspector.tsx
+@@ -27,7 +27,7 @@
+ import { importFontFile, importImageFile, listStoredFonts } from '../storage/state';
+ import { toast } from '../services/notify';
+ import { normalizeHex } from '../components/color';
+-import { assetIdFromSrc, cleanupUnusedVideoAssets, importVideoFile, useVideoAsset, videoDisplayState } from '../services/videoBackground';
++import { cleanupUnusedVideoAssets, collectDesignVideoAssetIds, importVideoFile, useVideoAsset, videoDisplayState } from '../services/videoBackground';
+ import { appStore } from '../store/appStore';
+ import { hourCycleConfigKey, hourCycleLabel, ownHourCycle } from '../clock/hourCycle';
+ 
+@@ -534,21 +534,10 @@
+   /** Remove saved videos that no current design, draft or history version references. */
+   const cleanupVideos = () => {
+     const refs = new Set<string>();
+-    const collectBg = (b: Design['canvas']['background'] | undefined) => {
+-      if (b?.type === 'video' && b.video.source === 'file') {
+-        const id = assetIdFromSrc(b.video.src);
+-        if (id) refs.add(id);
+-      }
+-    };
+-    const collect = (d: Design | null | undefined) => {
+-      if (!d) return;
+-      collectBg(d.canvas.background);
+-      // Saved variants can carry their own video background; never delete those files.
+-      d.variants?.forEach((v) => collectBg(v.background));
+-    };
+-    collect(editorStore.state.design);
+-    appStore.state.designs.forEach(collect);
+-    appStore.state.history.forEach((h) => collect(h.design));
++    // The helper includes saved variant backgrounds; never delete files those variants use.
++    collectDesignVideoAssetIds(editorStore.state.design, refs);
++    appStore.state.designs.forEach((d) => collectDesignVideoAssetIds(d, refs));
++    appStore.state.history.forEach((h) => collectDesignVideoAssetIds(h.design, refs));
+     void cleanupUnusedVideoAssets(refs);
+   };
+ 
