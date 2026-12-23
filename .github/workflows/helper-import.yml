@@ -1,0 +1,48 @@
+name: Helper import
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        required: true
+      url:
+        required: true
+      message:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Import files and push branch
+        env:
+          URL: ${{ inputs.url }}
+          BRANCH: ${{ inputs.branch }}
+          MSG: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          git config user.name "Teck"
+          git config user.email "teck@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$BRANCH"
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+          else
+            git checkout -b "$BRANCH" origin/main
+          fi
+          curl -fsSL "$URL" -o /tmp/payload.tar.gz
+          tar -xzf /tmp/payload.tar.gz -C .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "$MSG"
+            git push origin "HEAD:$BRANCH"
+          fi
