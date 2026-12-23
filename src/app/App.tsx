@@ -23,8 +23,9 @@ import { startResumeWatcher } from '../services/resume';
 import { isScreensaverDue } from '../services/screensaver';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
-import { isSettingsNavigate, rememberSettingsSection, settingsSectionFromDetail } from '../services/navigate';
-import { planOpenDesign } from '../services/openDesign';
+import { createAppSettingsNavigationListener, rememberSettingsSection } from '../services/navigate';
+import { guardOpenDesign } from '../services/openDesign';
+import { PendingOpenQueue, startPendingOpenHandshake, takeReadyOpenDesign } from '../services/pendingOpen';
 
 type Env = 'library' | 'studio' | 'utilities' | 'marketplace' | 'settings';
 
@@ -63,7 +64,7 @@ export function App() {
   const lastInputRef = useRef(Date.now());
   const restoredWindows = useRef(false);
   const openDesignRef = useRef<(id: string) => void>(() => undefined);
-  const pendingOpenRef = useRef<string | null>(null);
+  const pendingQueueRef = useRef<PendingOpenQueue>(new PendingOpenQueue());
   const openRefArmed = useRef(false);
   const tryOpenPendingRef = useRef<() => void>(() => undefined);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -342,18 +343,37 @@ export function App() {
       if (target === 'utilities') requestEnv('utilities');
       if (target === 'marketplace') requestEnv('marketplace');
     }).then((un) => cleanups.push(un));
-    void onDesktopEvent<string>('open-design', (id) => {
-      if (cancelled || !id) return;
-      pendingOpenRef.current = id;
-      void clearPendingOpenDesign();
-      tryOpenPendingRef.current();
-    }).then((un) => cleanups.push(un));
-    // Handshake: a clock window may have asked before this listener existed.
-    void takePendingOpenDesign().then((id) => {
-      if (cancelled || !id) return;
-      pendingOpenRef.current = id;
-      tryOpenPendingRef.current();
-    });
+    // Edit in Studio handshake: register the live listener first, then read the
+    // shell's pending slot. A request stored during boot is received live or
+    // taken after the listener exists; focus, visibility and a timer retry it.
+    if (isDesktop()) {
+      void startPendingOpenHandshake({
+        listen: (handler) => onDesktopEvent<unknown>('open-design', (payload) => {
+          if (!cancelled) handler(payload);
+        }),
+        take: () => takePendingOpenDesign(),
+        clear: (seq) => clearPendingOpenDesign(seq),
+        onQueueChanged: () => tryOpenPendingRef.current(),
+        setInterval: (fn, ms) => {
+          const id = window.setInterval(fn, ms);
+          return () => window.clearInterval(id);
+        },
+        addWakeListener: (fn) => {
+          window.addEventListener('focus', fn);
+          document.addEventListener('visibilitychange', fn);
+          return () => {
+            window.removeEventListener('focus', fn);
+            document.removeEventListener('visibilitychange', fn);
+          };
+        },
+        isCancelled: () => cancelled,
+      })
+        .then((handshake) => {
+          if (cancelled) handshake.stop();
+          else cleanups.push(handshake.stop);
+        })
+        .catch(() => undefined);
+    }
     void onDesktopEvent<{ id: string }>('shortcut', (payload) => {
       if (cancelled || !payload) return;
       if (payload.id === 'open-clock') openDefaultClock();
@@ -380,9 +400,13 @@ export function App() {
     return !!(st.design && st.dirty && env === 'studio');
   };
 
-  const requestEnv = (next: Env) => {
-    if (next === env && !clock) return;
+  const requestEnv = (next: Env, onAccepted?: () => void) => {
+    if (next === env && !clock) {
+      onAccepted?.();
+      return;
+    }
     const run = () => {
+      onAccepted?.();
       if (next === 'studio' && !editorStore.state.design) {
         const d = appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
         if (d) editorStore.open(d);
@@ -397,13 +421,11 @@ export function App() {
 
   /* ---------------- Cross-page navigation requests ---------------- */
   useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-      if (!isSettingsNavigate(detail)) return;
-      const requested = settingsSectionFromDetail(detail);
-      if (requested) rememberSettingsSection(requested);
-      requestEnv('settings');
-    };
+    const handler = createAppSettingsNavigationListener((requested) => {
+      // Remember the section only when the navigation is accepted; cancelling
+      // the dirty-draft prompt must not leave a stale section for later.
+      requestEnv('settings', () => rememberSettingsSection(requested));
+    });
     document.addEventListener('fsc:navigate', handler);
     return () => document.removeEventListener('fsc:navigate', handler);
   });
@@ -466,34 +488,31 @@ export function App() {
     if (!id) return false;
     const d = appStore.getDesign(id);
     if (!d) return false;
-    const plan = planOpenDesign(editorStore.state, d.id);
-    if (plan === 'confirm') {
-      setPending({
-        label: `Open “${d.name}”`,
-        run: () => {
-          editorStore.open(d);
-          setClock(null);
-          leaveBrowserFullscreen();
-          setEnv('studio');
-        },
-      });
-      return false;
-    }
-    // keep-draft: the unsaved draft of this design is already the target; do not replace it.
-    if (plan === 'open') editorStore.open(d);
-    setClock(null);
-    leaveBrowserFullscreen();
-    setEnv('studio');
-    return true;
+    const showStudio = () => {
+      setClock(null);
+      leaveBrowserFullscreen();
+      setEnv('studio');
+    };
+    const outcome = guardOpenDesign(editorStore.state, d.id, d, {
+      open: (design) => {
+        editorStore.open(design);
+        showStudio();
+      },
+      // keep-draft: the unsaved draft of this design is already the target; do not replace it.
+      keepDraft: showStudio,
+      confirm: (design, openAfterConfirm) => {
+        setPending({ label: `Open “${design.name}”`, run: openAfterConfirm });
+      },
+    });
+    return outcome !== 'confirm';
   };
   openDesignRef.current = openDesignGuarded;
   openRefArmed.current = true;
   tryOpenPendingRef.current = () => {
-    const id = pendingOpenRef.current;
-    if (!id || !openRefArmed.current) return;
-    if (!appStore.getDesign(id)) return;
-    pendingOpenRef.current = null;
-    openDesignGuarded(id);
+    if (!openRefArmed.current) return;
+    const request = takeReadyOpenDesign(pendingQueueRef.current, (designId) => !!appStore.getDesign(designId));
+    if (!request) return;
+    openDesignGuarded(request.designId);
   };
 
   /* ---------------- Render ---------------- */
@@ -527,9 +546,13 @@ export function App() {
           clock.desktopWindow
             ? async (id) => {
                 const label = await import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().label).catch(() => null);
-                // Ask the main window to open this design in Studio, then close this clock window.
+                // Ask the main window to open this design in Studio. Close this
+                // clock window only after the request was accepted.
                 const asked = await openInStudio(id);
-                if (!asked) await showMainWindow();
+                if (!asked) {
+                  await showMainWindow();
+                  return;
+                }
                 if (label) await closeClockWindow(label);
               }
             : undefined
@@ -624,13 +647,7 @@ export function App() {
           desktopWindow={clock.desktopWindow}
           monitorName={clock.monitorId !== null ? monitors.find((m) => m.id === clock.monitorId)?.name : undefined}
           onExit={exitClock}
-          onOpenEditor={(id) => {
-            const target = appStore.getDesign(id);
-            if (!target) return false;
-            const plan = planOpenDesign(editorStore.state, target.id);
-            openDesignGuarded(id);
-            return plan !== 'confirm';
-          }}
+          onOpenEditor={(id) => openDesignGuarded(id)}
         />
       ) : null}
 

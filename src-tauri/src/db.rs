@@ -108,12 +108,21 @@ fn migrate(conn: &Connection) -> Result<(), String> {
 /// Persist the complete frontend state in one transaction. `json` must be an object.
 /// Returns `(saved, revision)`: a snapshot older than the stored revision is ignored.
 pub fn save_state_impl(conn: &mut Connection, json: &str) -> Result<(bool, i64), String> {
+    save_state_impl_with_force(conn, json, false)
+}
+
+/// Like `save_state_impl`, with `force` bypassing the revision check (used only
+/// when replacing unreadable data with a recovered backup).
+pub fn save_state_impl_with_force(conn: &mut Connection, json: &str, force: bool) -> Result<(bool, i64), String> {
     let value: Value = serde_json::from_str(json).map_err(|e| format!("Invalid state JSON: {e}"))?;
     let obj = value.as_object().ok_or_else(|| "State must be a JSON object.".to_string())?;
     let tx = conn.transaction().map_err(db_err)?;
     let current_revision = stored_revision(&tx)?;
     let incoming_revision = obj.get("revision").and_then(|v| v.as_i64());
-    if let Some(base) = incoming_revision {
+    if !force {
+        // A snapshot with no revision comes from an older app build and counts as
+        // revision 0; once the database has advanced it must not overwrite newer data.
+        let base = incoming_revision.unwrap_or(0);
         if base < current_revision {
             // Another window saved a newer snapshot. Never let an older one overwrite it.
             return Ok((false, current_revision));
@@ -645,6 +654,68 @@ mod tests {
         let out2: Value = serde_json::from_str(&raw2).unwrap();
         assert_eq!(out2["marketplace"]["installed"].as_array().unwrap().len(), 0);
         assert_eq!(out2["revision"], 2);
+        drop(conn);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn snapshot_without_revision_is_rejected_after_first_save() {
+        let (mut conn, path) = temp_db("legacy-stale");
+        let newer = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "marketplace": {"installed": [{"installId": "mkt-new", "catalogId": "aurora-grid"}]}
+        });
+        let (saved, rev1) = save_state_impl(&mut conn, &newer.to_string()).expect("save newer");
+        assert!(saved);
+        assert_eq!(rev1, 1);
+
+        // An older app build writes no revision field at all.
+        let legacy = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "marketplace": {"installed": []}
+        });
+        let (saved, rev2) = save_state_impl(&mut conn, &legacy.to_string()).expect("legacy save");
+        assert!(!saved, "a snapshot with no revision must not overwrite revision 1");
+        assert_eq!(rev2, 1);
+        let raw = load_state_impl(&conn).expect("load").expect("state");
+        let out: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(out["marketplace"]["installed"][0]["installId"], "mkt-new");
+        drop(conn);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn force_save_replaces_a_newer_snapshot_for_backup_recovery() {
+        let (mut conn, path) = temp_db("force");
+        let newer = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "marketplace": {"installed": [{"installId": "mkt-new", "catalogId": "aurora-grid"}]}
+        });
+        let (saved, rev1) = save_state_impl(&mut conn, &newer.to_string()).expect("save newer");
+        assert!(saved);
+        assert_eq!(rev1, 1);
+
+        // A recovered backup predates the current revision and is written on purpose.
+        let recovered = json!({
+            "version": 1,
+            "designs": [],
+            "settings": {},
+            "revision": 0,
+            "marketplace": {"installed": []}
+        });
+        let (saved, rev2) = save_state_impl_with_force(&mut conn, &recovered.to_string(), true).expect("force save");
+        assert!(saved);
+        assert_eq!(rev2, 2);
+        let raw = load_state_impl(&conn).expect("load").expect("state");
+        let out: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(out["marketplace"]["installed"].as_array().unwrap().len(), 0);
+        assert_eq!(out["revision"], 2);
         drop(conn);
         let _ = std::fs::remove_file(path);
     }

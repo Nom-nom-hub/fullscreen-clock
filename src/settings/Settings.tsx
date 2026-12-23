@@ -5,7 +5,7 @@ import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
 import { appStore, useApp } from '../store/appStore';
 import { downloadText, exportBundle, importDesignText, safeFileName } from '../schema/io';
 import { toast } from '../services/notify';
-import { settingsSectionFromDetail, takeSettingsSection } from '../services/navigate';
+import { createSettingsSectionListener, takeSettingsSection } from '../services/navigate';
 import {
   closeClockWindow,
   focusClockWindow,
@@ -52,15 +52,9 @@ export function Settings({ onTestClock }: Props) {
   const s = app.settings;
 
   useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-      const requested = settingsSectionFromDetail(detail) ?? (detail === 'settings' ? takeSettingsSection() : null);
-      if (requested) {
-        // Consume any handoff so a later visit does not open a stale section.
-        takeSettingsSection();
-        if (SECTIONS.some((x) => x.id === requested)) setSection(requested as SectionId);
-      }
-    };
+    const handler = createSettingsSectionListener((requested) => {
+      if (SECTIONS.some((x) => x.id === requested)) setSection(requested as SectionId);
+    });
     document.addEventListener('fsc:navigate', handler);
     return () => document.removeEventListener('fsc:navigate', handler);
   }, []);

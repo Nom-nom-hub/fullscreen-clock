@@ -18,6 +18,7 @@ import { SCHEMA_VERSION } from '../schema/types';
 import { createAlarm, createDesign, defaultSettings, newId } from '../schema/defaults';
 import { sanitizeComponent, validateDesign } from '../schema/validate';
 import { activeAdapter, type PersistedState } from '../storage/state';
+import { threeWayMerge } from '../services/stateMerge';
 import { BUILTIN_PRESETS } from '../presets';
 import { applyDesignRemap, baseNameKey, dedupeDesigns, designFingerprint } from '../services/dedupe';
 import { clearPreviews } from '../marketplace/previews';
@@ -232,7 +233,10 @@ export class AppStore {
 
   /** Same shape that is written to storage (also used for backups). */
   private buildPersisted(): PersistedState {
-    const s = this.state;
+    return this.buildPersistedFrom(this.state);
+  }
+
+  private buildPersistedFrom(s: AppState): PersistedState {
     return {
       version: 1,
       designs: s.designs.filter((d) => d.origin !== 'builtin'),
@@ -249,26 +253,55 @@ export class AppStore {
     };
   }
 
-  async persistNow() {
+  /**
+   * Persist the current state. Returns true when the write was accepted (or was
+   * a browser save with no revision result). On a stale revision conflict the
+   * newer snapshot is loaded and merged with any local edits made after the
+   * payload was captured, then saved on top of the newer revision.
+   */
+  async persistNow(opts: { force?: boolean; mergeOnConflict?: boolean; retried?: boolean } = {}): Promise<boolean> {
     const payload = this.buildPersisted();
     try {
-      const result = await activeAdapter().save(payload);
-      if (!result || typeof result !== 'object') return;
+      const result = await activeAdapter().save(payload, { force: opts.force });
+      if (!result || typeof result !== 'object') return true;
       if (result.saved) {
         this.state = { ...this.state, revision: result.revision };
-        return;
+        return true;
       }
       // Another window saved a newer snapshot. Reload it instead of overwriting it.
       const loaded = await activeAdapter().load();
-      if (loaded && isPersistedStateShaped(loaded)) {
-        const refreshed = this.stateFromPersisted(loaded, cloneBuiltins());
-        this.state = { ...this.state, ...refreshed, revision: typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : result.revision };
+      if (!loaded || !isPersistedStateShaped(loaded)) return false;
+      const refreshed = this.stateFromPersisted(loaded, cloneBuiltins());
+      const remoteRevision = typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : result.revision;
+      if (opts.mergeOnConflict === false) {
+        // Caller asked for an all-or-nothing write (backup restore): report failure.
+        this.state = { ...this.state, ...refreshed, revision: remoteRevision };
         this.listeners.forEach((cb) => cb());
         this.syncRuntimeRegistries();
-        toast({ title: 'Reloaded newer saved data', body: 'Another window saved changes. This window now shows the newest data.', tone: 'warn' });
+        return false;
       }
+      const latest = this.buildPersisted();
+      const localChanged = JSON.stringify(latest) !== JSON.stringify(payload);
+      const remotePersisted = this.buildPersistedFrom({ ...this.state, ...refreshed, revision: remoteRevision });
+      const merged = threeWayMerge(payload, latest, remotePersisted) as PersistedState;
+      const mergedState = this.stateFromPersisted(merged, cloneBuiltins());
+      this.state = { ...this.state, ...mergedState, revision: remoteRevision };
+      this.listeners.forEach((cb) => cb());
+      this.syncRuntimeRegistries();
+      if (!localChanged) {
+        toast({ title: 'Reloaded newer saved data', body: 'Another window saved changes. This window now shows the newest data.', tone: 'warn' });
+        return true;
+      }
+      if (opts.retried) {
+        toast({ title: 'Could not save all changes', body: 'Another window kept saving. Your local edits are shown but not saved yet.', tone: 'error' });
+        return false;
+      }
+      const savedAgain = await this.persistNow({ retried: true });
+      if (savedAgain) toast({ title: 'Merged local changes', body: 'Your edits made during the save were kept with the newer saved data.', tone: 'warn' });
+      return savedAgain;
     } catch {
       toast({ title: 'Could not save changes', body: 'Local storage is full or unavailable. Export a backup first.', tone: 'error' });
+      return false;
     }
   }
 
@@ -430,7 +463,8 @@ export class AppStore {
       toast({ title: 'Recovered from backup', body: 'The saved state was unreadable. The newest backup was restored.', tone: 'warn' });
     }
     this.listeners.forEach((cb) => cb());
-    if (recovered || migratedNow) void this.persistNow();
+    if (recovered) await this.persistNow({ force: true });
+    else if (migratedNow) await this.persistNow();
   }
 
   /* ----- Backups and recovery ----- */
@@ -494,7 +528,11 @@ export class AppStore {
       this.dirtySinceBackup = false;
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
-      await this.persistNow();
+      const saved = await this.persistNow({ mergeOnConflict: false });
+      if (!saved) {
+        toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
+        return false;
+      }
       toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
       return true;
     } catch (e) {

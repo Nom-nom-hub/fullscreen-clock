@@ -15,20 +15,54 @@ export function isSettingsNavigate(detail: unknown): boolean {
   return detail === 'settings' || settingsSectionFromDetail(detail) !== null;
 }
 
+/**
+ * Asks the shell to open Settings. The section is carried on the event; the
+ * shell remembers it only when the navigation is accepted, so cancelling a
+ * dirty-draft prompt never leaves a stale section for a later visit.
+ */
 export function goToSettings(section?: string): void {
-  pendingSettingsSection = section ?? null;
+  if (!section) pendingSettingsSection = null;
   const detail = section ? `${SETTINGS_NAVIGATE_PREFIX}${section}` : 'settings';
   document.dispatchEvent(new CustomEvent('fsc:navigate', { detail }));
 }
 
-/** Remembers a section requested by a direct `fsc:navigate` event. */
+/** Remembers a section accepted by the shell; pass null to clear it. */
 export function rememberSettingsSection(section: string | null): void {
   pendingSettingsSection = section;
 }
 
-/** Reads and clears the section a previous goToSettings call asked for. */
+/** Reads and clears the section an accepted navigation asked for. */
 export function takeSettingsSection(): string | null {
   const section = pendingSettingsSection;
   pendingSettingsSection = null;
   return section;
+}
+
+/** Listener used by the shell: reports the requested section (null for bare `settings`). */
+export function createAppSettingsNavigationListener(
+  onSettings: (section: string | null) => void
+): (event: Event) => void {
+  return (event) => {
+    const detail = (event as CustomEvent<string>).detail;
+    if (!isSettingsNavigate(detail)) return;
+    onSettings(settingsSectionFromDetail(detail));
+  };
+}
+
+/** Listener used by Settings while it is already open. */
+export function createSettingsSectionListener(onSection: (section: string) => void): (event: Event) => void {
+  return (event) => {
+    const detail = (event as CustomEvent<string>).detail;
+    const requested = settingsSectionFromDetail(detail);
+    if (requested) {
+      // A handoff remembered by the shell is consumed with the direct event.
+      takeSettingsSection();
+      onSection(requested);
+      return;
+    }
+    if (detail === 'settings') {
+      const pending = takeSettingsSection();
+      onSection(pending ?? 'general');
+    }
+  };
 }

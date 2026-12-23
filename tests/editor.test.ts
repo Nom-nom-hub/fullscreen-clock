@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { editorStore } from '../src/store/editorStore';
 import { BUILTIN_PRESETS } from '../src/presets';
 import { createDesign } from '../src/schema/defaults';
-import { planOpenDesign } from '../src/services/openDesign';
+import { guardOpenDesign, planOpenDesign } from '../src/services/openDesign';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const d = () => editorStore.state.design!;
@@ -303,18 +303,65 @@ describe('preview and saving', () => {
 });
 
 describe('opening the clock design in Studio never discards a dirty draft (PR #6)', () => {
-  it('opens clean editors and keeps an unsaved draft of the same design', () => {
+  it('runs the plan through the same guard App uses, keeping same-design drafts and confirming different ones', () => {
     editorStore.open(createDesign('Draft'));
-    const id = editorStore.state.design!.id;
+    const draft = editorStore.state.design!;
+    const id = draft.id;
     expect(planOpenDesign(editorStore.state, id)).toBe('open');
     editorStore.addElement('text');
+    const dirtyDraft = editorStore.state.design;
     expect(editorStore.state.dirty).toBe(true);
+
+    const opened: unknown[] = [];
+    let kept = 0;
+    let confirmRun: (() => void) | null = null;
     // Same source id: keep the draft instead of replacing it with the saved copy.
     expect(planOpenDesign(editorStore.state, id)).toBe('keep-draft');
-    // Different design: ask the user first.
+    const same = guardOpenDesign(editorStore.state, id, draft, {
+      open: (design) => opened.push(design),
+      keepDraft: () => {
+        kept += 1;
+      },
+      confirm: () => {
+        throw new Error('same-design draft must not ask to replace itself');
+      },
+    });
+    expect(same).toBe('kept-draft');
+    expect(kept).toBe(1);
+    expect(opened).toHaveLength(0);
+    expect(editorStore.state.design).toBe(dirtyDraft);
+    expect(editorStore.state.design!.elements.length).toBe(draft.elements.length + 1);
+
+    // Different design: ask first and do not open until the user confirms.
     expect(planOpenDesign(editorStore.state, 'other-design')).toBe('confirm');
-    editorStore.markSaved({ ...editorStore.state.design!, updatedAt: '2026-12-22T00:00:00Z' });
+    const other = { ...createDesign('Other'), id: 'other-design' };
+    const different = guardOpenDesign(editorStore.state, other.id, other, {
+      open: (design) => opened.push(design),
+      confirm: (_design, openAfterConfirm) => {
+        confirmRun = openAfterConfirm;
+      },
+    });
+    expect(different).toBe('confirm');
+    expect(opened).toHaveLength(0);
+    expect(editorStore.state.design).toBe(dirtyDraft);
+    expect(confirmRun).not.toBeNull();
+    // Cancel leaves the dirty draft untouched; confirming opens the other design.
+    expect(editorStore.state.design).toBe(dirtyDraft);
+    confirmRun!();
+    expect(opened).toHaveLength(1);
+    expect((opened[0] as { id: string }).id).toBe('other-design');
+
+    editorStore.open(draft);
+    editorStore.markSaved({ ...draft, updatedAt: '2026-12-22T00:00:00Z' });
     expect(editorStore.state.dirty).toBe(false);
     expect(planOpenDesign(editorStore.state, id)).toBe('open');
+    const clean = guardOpenDesign(editorStore.state, id, draft, {
+      open: (design) => opened.push(design),
+      confirm: () => {
+        throw new Error('clean editor must open directly');
+      },
+    });
+    expect(clean).toBe('opened');
+    expect(opened).toHaveLength(2);
   });
 });

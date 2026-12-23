@@ -20,9 +20,9 @@ pub struct SaveStateResult {
 }
 
 #[tauri::command]
-pub fn save_state(state: State<'_, AppState>, json: String) -> Result<SaveStateResult, String> {
+pub fn save_state(state: State<'_, AppState>, json: String, force: Option<bool>) -> Result<SaveStateResult, String> {
     let mut conn = state.conn.lock().map_err(|_| lock_err())?;
-    let (saved, revision) = db::save_state_impl(&mut conn, &json)?;
+    let (saved, revision) = db::save_state_impl_with_force(&mut conn, &json, force.unwrap_or(false))?;
     Ok(SaveStateResult { saved, revision })
 }
 
