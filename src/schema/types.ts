@@ -422,6 +422,13 @@ export interface DesignVersion {
 
 export type BackupReason = 'auto' | 'manual' | 'pre-restore' | 'pre-import';
 
+/** Stopwatch, countdown and pomodoro state carried by a full backup and saved state. */
+export interface TimerSnapshot {
+  stopwatch: { elapsed: number; laps: { index: number; total: number; split: number }[] };
+  countdown: { durationMs: number };
+  pomodoro: { workMin: number; shortMin: number; longMin: number; intervals: number; completed: number };
+}
+
 /** Metadata of one automatic or manual state backup. */
 export interface BackupMeta {
   id: string;
@@ -583,6 +590,8 @@ export interface Settings {
     auto: boolean;
     intervalMinutes: number; // 1..1440
     keep: number; // newest N backups are kept (1..50)
+    /** Total size cap in MB for automatic and manual local copies (1..500). */
+    maxTotalMB: number;
   };
   /** Design version history. */
   history: {

@@ -15,7 +15,8 @@ import { sanitizeMarketplaceData } from '../services/marketplace';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
 import { sanitizeDayNightMap } from '../services/dayNight';
 import { sanitizeAlwaysOnCare } from '../services/alwaysOnCare';
-import { DISPLAYS_MIGRATION, PLAYLISTS_MIGRATION, STATE_SCHEMA_VERSION, sanitizePlaylist, sanitizePlaylists } from '../services/playlist';
+import { BACKUPS_MIGRATION, DISPLAYS_MIGRATION, PLAYLISTS_MIGRATION, STATE_SCHEMA_VERSION, sanitizePlaylist, sanitizePlaylists } from '../services/playlist';
+import { sanitizeTimerSnapshot } from '../services/backups';
 import { sanitizeKnownDisplays, sanitizeParked } from '../services/displays';
 import { sanitizeCollections } from './collectionHelpers';
 import type { AppState } from './appStore';
@@ -232,6 +233,18 @@ export function buildSettings(raw: unknown): Settings {
       (settings as unknown as Record<string, unknown>)[key] = { ...defaults[key], ...(settings[key] as object) };
     }
   }
+  // 1.13.0 (state schema v4): local safety copies are capped by count and total size.
+  const rawBackups = settings.backups as Partial<Settings['backups']>;
+  const clamp = (value: unknown, min: number, max: number, fallback: number): number => {
+    const n = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+  settings.backups = {
+    auto: rawBackups.auto !== false,
+    intervalMinutes: clamp(rawBackups.intervalMinutes, 1, 1440, defaults.backups.intervalMinutes),
+    keep: clamp(rawBackups.keep, 1, 50, defaults.backups.keep),
+    maxTotalMB: clamp(rawBackups.maxTotalMB, 1, 500, defaults.backups.maxTotalMB),
+  };
   if (!settings.windows || typeof settings.windows !== 'object' || !Array.isArray(settings.windows.saved)) {
     settings.windows = { ...defaults.windows, ...(settings.windows && typeof settings.windows === 'object' ? settings.windows : {}), saved: [] };
   }
@@ -279,6 +292,9 @@ export function stateFromPersisted(loaded: PersistedState, builtins: Design[]): 
   // 1.12.0 v2 -> v3: the schema version becomes 3 and a save gets the display migration marker.
   // Old slot-keyed assignments stay in place; display reconciliation maps them to identities when displays are known.
   if (!migrations.includes(DISPLAYS_MIGRATION)) migrations.push(DISPLAYS_MIGRATION);
+  // 1.13.0 v3 -> v4: full backup format, safety copy size cap and saved timers.
+  // Older saves load as schema version 4 and get the backup migration marker.
+  if (!migrations.includes(BACKUPS_MIGRATION)) migrations.push(BACKUPS_MIGRATION);
   const hourCycleDone = migrations.includes(HOUR_CYCLE_MIGRATION);
   const migrated = migrateInstalledHourCycles(userDesigns, marketplace.installed, hourCycleDone);
   if (!hourCycleDone) {
@@ -309,5 +325,6 @@ export function stateFromPersisted(loaded: PersistedState, builtins: Design[]): 
     marketplace,
     revision: typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : 0,
     migrations,
+    timers: sanitizeTimerSnapshot(loaded.timers),
   };
 }

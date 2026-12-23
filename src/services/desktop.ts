@@ -238,10 +238,10 @@ export interface DesktopBackupMeta {
   size: number;
 }
 
-export async function createDesktopBackup(json: string, reason: string, keep: number): Promise<DesktopBackupMeta | null> {
+export async function createDesktopBackup(json: string, reason: string, keep: number, maxTotalBytes = 50 * 1024 * 1024): Promise<DesktopBackupMeta | null> {
   if (!isDesktop()) return null;
   try {
-    return await invoke<DesktopBackupMeta>('create_backup', { json, reason, keep });
+    return await invoke<DesktopBackupMeta>('create_backup', { json, reason, keep, maxTotalBytes });
   } catch (e) {
     console.warn('create_backup failed', e);
     return null;

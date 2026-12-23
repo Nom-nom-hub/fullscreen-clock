@@ -575,7 +575,9 @@ describe('1.5.0 portable design export and import', () => {
     expect(library).toContain('Export set…');
     expect(library).toContain('200 custom designs');
     const settings = readFileSync('src/settings/Settings.tsx', 'utf8');
-    expect(settings).toContain('exportPortableBundle');
+    // 1.13.0 full backup replaced the portable bundle export in Settings; design files still use the portable import pipeline.
+    expect(settings).toContain('buildFullBackup');
+    expect(settings).toContain('previewFullBackup');
     expect(settings).toContain('importPortableText');
   });
 });

@@ -65,28 +65,45 @@ fn design_count(value: &serde_json::Value) -> usize {
         .unwrap_or(0)
 }
 
-/// Keep only the newest `keep` backup files in the folder. Prune errors are ignored.
-fn prune(dir: &PathBuf, keep: usize) {
-    let mut ids: Vec<String> = fs::read_dir(dir)
+/// Keep only the newest backups within both the count limit and the total size limit.
+/// The newest file is always kept. Prune errors are ignored.
+fn prune(dir: &PathBuf, keep: usize, max_total_bytes: u64) {
+    let mut entries: Vec<(String, u64)> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().to_string();
-            name.strip_suffix(".json").filter(|id| valid_id(id)).map(|id| id.to_string())
+            let id = name.strip_suffix(".json").filter(|id| valid_id(id))?.to_string();
+            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            Some((id, size))
         })
         .collect();
-    ids.sort();
-    if ids.len() > keep {
-        let remove = ids.len() - keep;
-        for id in ids.into_iter().take(remove) {
+    // Ids start with backup-<unix millis>- so a descending sort is newest first.
+    entries.sort_by(|a, b| b.0.cmp(&a.0));
+    let keep = keep.max(1);
+    let mut kept = 0usize;
+    let mut total = 0u64;
+    for (id, size) in entries {
+        let over_count = kept >= keep;
+        let over_size = max_total_bytes > 0 && kept > 0 && total.saturating_add(size) > max_total_bytes;
+        if over_count || over_size {
             let _ = fs::remove_file(dir.join(format!("{id}.json")));
+        } else {
+            kept += 1;
+            total = total.saturating_add(size);
         }
     }
 }
 
 #[tauri::command]
-pub fn create_backup(app: AppHandle, json: String, reason: String, keep: usize) -> Result<BackupMeta, String> {
+pub fn create_backup(
+    app: AppHandle,
+    json: String,
+    reason: String,
+    keep: usize,
+    max_total_bytes: u64,
+) -> Result<BackupMeta, String> {
     let parsed: serde_json::Value =
         serde_json::from_str(&json).map_err(|e| format!("Backup data is not valid JSON: {e}"))?;
     let dir = backups_dir(&app)?;
@@ -98,7 +115,7 @@ pub fn create_backup(app: AppHandle, json: String, reason: String, keep: usize) 
     let tmp = dir.join(format!("{id}.json.tmp"));
     fs::write(&tmp, json.as_bytes()).map_err(|e| format!("Could not write the backup: {e}"))?;
     fs::rename(&tmp, &target).map_err(|e| format!("Could not save the backup: {e}"))?;
-    prune(&dir, keep.max(1));
+    prune(&dir, keep.max(1), max_total_bytes);
     Ok(BackupMeta {
         id,
         created_at: rfc3339(now),

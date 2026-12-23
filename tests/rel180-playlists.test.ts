@@ -257,7 +257,7 @@ describe('1.8.0 playlists: persistence, migration and close guard', () => {
     expect(s.state.settings.monitors.assignments).toEqual({ main: BUILTIN_PRESETS[0].id });
     await s.persistNow();
     const written = JSON.parse(mem.get('fsc.state.v1')!);
-    expect(written.schemaVersion).toBe(3);
+    expect(written.schemaVersion).toBe(4);
     expect(written.playlists).toEqual([]);
     expect(written.migrations).toContain(PLAYLISTS_MIGRATION);
   });

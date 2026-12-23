@@ -99,7 +99,7 @@ describe('1.11.0 .fsc envelope and checksum', () => {
     expect(env.format).toBe('fsc');
     expect(env.formatVersion).toBe(SHARE_FORMAT_VERSION);
     expect(env.appVersion).toBe(APP_VERSION);
-    expect(APP_VERSION).toBe('1.12.0');
+    expect(APP_VERSION).toBe('1.13.0');
     expect(env.schemaVersion).toBe(SCHEMA_VERSION);
     expect(env.kind).toBe('design');
     expect(env.name).toBe(d.name);
@@ -109,7 +109,7 @@ describe('1.11.0 .fsc envelope and checksum', () => {
     expect(check.ok).toBe(true);
     if (check.ok) {
       expect(check.info?.kind).toBe('design');
-      expect(check.info?.appVersion).toBe('1.12.0');
+      expect(check.info?.appVersion).toBe('1.13.0');
       expect(check.info?.schemaVersion).toBe(2);
     }
   });

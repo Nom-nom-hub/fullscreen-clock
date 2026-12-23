@@ -4,6 +4,31 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.13.0 — 2026-12-23
+
+**Backup and restore.** One file carries the whole setup, a preview shows what it holds before anything changes, a small capped set of automatic safety copies keeps you covered, and every restore repairs itself.
+
+### Added
+
+- **Full backup in one file.** Settings → Storage exports one `.fscbackup` file with designs, collections, playlists, per-display setup and display identities, settings, alarms and timers. The file uses the same envelope rules as `.fsc`: clear name (`Fullscreen Clock backup YYYY-MM-DD`), app version, schema version (4) and a canonical SHA-256 checksum. The panel shows a plain summary of what is inside and the file size before export. Desktop writes to `Documents\FullscreenClock\Exports\`; the browser downloads it. Built-in presets are left out. One file can be up to 72 MB.
+- **Preview, then restore.** Drop a backup on Settings → Storage or press **Choose file…**. The restore preview shows the backup name, when it was made, app version, schema version, file size, what it holds, how many designs are new to the library, and whether the checksum is valid (`Checksum verified`, `Checksum mismatch` or `Checksum missing`). A newer-schema backup, a newer format, a damaged file or a file that is not a backup gets a plain warning and cannot be restored. Choose **Replace everything** or **Merge** (adds missing designs by id or name, keeps current settings, alarms, collections, playlists, displays and timers). Nothing changes until you confirm. Design files and older backup bundles still open the existing import preview.
+- **Restores repair themselves.** Missing design and playlist links are dropped from collections, favourites, version history, the default design, per-display assignments, playlists, day/night schedules, parked displays and saved windows; empty playlists are dropped. A one-line note above the backup list reports what was removed, for example “Removed 2 missing design links and 1 empty playlist.” Displays follow the 1.12.0 rule: missing displays stay parked and the primary display gets the safe default with the one-line fallback notice and **Keep this**. A **Before restore** safety copy is taken before every replace, merge or safety-copy restore.
+- **Automatic safety copies with a hard cap.** Copies run on a timer while the app is open; Settings shows date and time, reason, design count and size, with one-click **Restore** and delete on each row. Count (`Copies to keep`, 1–50, default 10) and total size (`Total size cap`, 1–500 MB, default 50 MB, saved as `settings.backups.maxTotalMB`) cap the set. The oldest copy is removed first and the newest is always kept. The browser stores copies in this browser’s own local storage and Settings says so plainly; the Windows app stores them in the `backups` folder under app data and `create_backup` prunes the folder by count and total size. If the saved state cannot be read at start, the newest readable copy is restored automatically.
+- **State schema v4.** `STATE_SCHEMA_VERSION` is 4 with the `backups-v4` migration marker, `settings.backups.maxTotalMB` and a saved timer snapshot (stopwatch, countdown, pomodoro) that now travels in the state, safety copies and full backups. v3 saves load through the migration, keep their settings and write schema 4 on the next save; old backups without timers get the default timer snapshot.
+- **`docs/BACKUPS.md`** with the file format, preview, replace vs merge, repair rules, safety copy caps, schema v4 and the Windows-only checks. `docs/UPDATES.md` has a “What is new in 1.13.0” section; `docs/WINDOWS.md` has a 1.13.0 checklist. The landing page has a “New in 1.13.0” section.
+
+### Tests
+
+- **New `tests/rel113-backup.test.ts` (15 tests):** backup contents, envelope and checksum, preview counts and new-vs-existing designs without changing state, checksum mismatch and missing checksum, newer-schema refusal, corrupt and foreign files, damaged designs list, replace round-trip with safety copy and timers, merge keeping current setup, repair of missing designs/playlists/displays with the 1.12 fallback and one-line note, parked/override cleanup, pruning by count and total size (helpers and browser adapter), v3 → v4 migration and cap clamping, timer sanitising and restore from a safety copy, and source/docs/Rust wiring.
+- **Full suite:** 54 files / 583 tests pass. `npx tsc --noEmit` passes. `npm run build` passes. Host-name scan is clean.
+- **Look checks in the browser build:** backup panel, restore preview and confirmation at 1440×900 and 1280×800, dark and light; safety copies list and corrupt-file warning. No horizontal overflow; no cramped panels; export, choose file, drop, back up now, one-click restore, replace confirm and corrupt warning all worked. One spacing tweak to the restore modal so the confirmation fits at 1280×800 without an 8 px inner scroll.
+- **Screenshots:** `docs/screenshots/rel113-*.png` (backup panel, restore preview, confirmation in dark and light at 1440×900 and 1280×800; safety copies and corrupt warning).
+
+### Notes
+
+- **Unsigned installer unchanged.** No code signing. The 1.13.0 setup and MSI are unsigned; SmartScreen shows the usual warning.
+- **Still needs a real Windows PC:** native file picker and drag-and-drop in WebView2, export via `write_export`, the on-disk `backups` folder pruning by count and total size, a real 1.12.0 → 1.13.0 install with schema v4 save, and the updater over 1.12.0. See the 1.13.0 section of `docs/WINDOWS.md`.
+
 ## 1.12.0 — 2026-12-23
 
 ### Added

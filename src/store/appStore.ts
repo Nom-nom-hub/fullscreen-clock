@@ -15,6 +15,7 @@ import type {
   ReusableComponent,
   Settings,
   ShortcutMap,
+  TimerSnapshot,
 } from '../schema/types';
 import { SCHEMA_VERSION } from '../schema/types';
 import { createAlarm, createDesign, defaultSettings, newId } from '../schema/defaults';
@@ -26,7 +27,11 @@ import { BUILTIN_PRESETS } from '../presets';
 import { applyDesignRemap, baseNameKey, dedupeDesigns, designFingerprint } from '../services/dedupe';
 import { clearPreviews } from '../marketplace/previews';
 import { toast } from '../services/notify';
-import { isPersistedStateShaped, shouldAutoBackup } from '../services/backups';
+import { defaultTimerSnapshot, isPersistedStateShaped, maxBackupTotalBytes, shouldAutoBackup } from '../services/backups';
+import { utilities } from '../services/timers';
+import { mergeRestoredDesigns, repairRestoredState } from '../services/backupRepair';
+import { inspectFullBackup } from '../schema/backup';
+import type { MonitorLike } from '../services/monitors';
 import {
   emptyMarketplaceData,
   fetchCatalog,
@@ -42,6 +47,7 @@ import { registerPluginShaders } from '../clock/shaderRegistry';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
 import { removeDesignFromSchedules, sanitizeDayNightMap } from '../services/dayNight';
 import {
+  BACKUPS_MIGRATION,
   DEFAULT_ROTATE_MINUTES,
   PLAYLIST_SCHEMA_VERSION,
   PLAYLISTS_MIGRATION,
@@ -105,6 +111,22 @@ export interface AppState {
   revision: number;
   /** One-time state migrations that have already run. */
   migrations: string[];
+  /** Stopwatch, countdown and pomodoro snapshot saved with the state and carried by backups. */
+  timers: TimerSnapshot;
+}
+
+export type FullRestoreMode = 'replace' | 'merge';
+
+export interface FullRestoreOutcome {
+  ok: boolean;
+  mode: FullRestoreMode;
+  addedDesigns: number;
+  skippedByCapacity: number;
+  /** Plain line describing what the restore did. */
+  note: string;
+  /** One plain line when missing pieces were removed, else null. */
+  repairNote: string | null;
+  error?: string;
 }
 
 function cloneBuiltins(): Design[] {
@@ -152,7 +174,9 @@ export class AppStore {
     marketplace: emptyMarketplaceData(),
     revision: 0,
     migrations: [],
+    timers: defaultTimerSnapshot(),
   };
+  private restoreNote: string | null = null;
   private listeners = new Set<() => void>();
   private saveTimer: number | null = null;
   private dirtySinceBackup = false;
@@ -219,7 +243,15 @@ export class AppStore {
 
   /** Same shape that is written to storage (also used for backups). */
   private buildPersisted(): PersistedState {
-    return this.buildPersistedFrom(this.state);
+    // Timers live in their own store; capture the live snapshot so saved state and backups include it.
+    return { ...this.buildPersistedFrom(this.state), timers: utilities.snapshot() };
+  }
+
+  /** One-line note from the last automatic-copy restore, cleared when read. */
+  takeRestoreNote(): string | null {
+    const note = this.restoreNote;
+    this.restoreNote = null;
+    return note;
   }
 
   private buildPersistedFrom(s: AppState): PersistedState {
@@ -238,6 +270,7 @@ export class AppStore {
       marketplace: s.marketplace,
       revision: s.revision,
       migrations: s.migrations,
+      timers: s.timers,
     };
   }
 
@@ -367,7 +400,8 @@ export class AppStore {
         marketplace: emptyMarketplaceData(),
         revision: 0,
         // A fresh 1.5.0 install has no legacy designs to migrate; explicit formats chosen now stay.
-        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION, PLAYLISTS_MIGRATION, DISPLAYS_MIGRATION],
+        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION, PLAYLISTS_MIGRATION, DISPLAYS_MIGRATION, BACKUPS_MIGRATION],
+        timers: defaultTimerSnapshot(),
       };
       this.savedBase = this.buildPersisted();
       this.listeners.forEach((cb) => cb());
@@ -380,7 +414,8 @@ export class AppStore {
       !loaded.migrations.includes(HOUR_CYCLE_MIGRATION) ||
       !loaded.migrations.includes(HOUR_CYCLE_ALL_MIGRATION) ||
       !loaded.migrations.includes(PLAYLISTS_MIGRATION) ||
-      !loaded.migrations.includes(DISPLAYS_MIGRATION);
+      !loaded.migrations.includes(DISPLAYS_MIGRATION) ||
+      !loaded.migrations.includes(BACKUPS_MIGRATION);
     if (recovered && fromLoaded.lastBackupAt === null) fromLoaded.lastBackupAt = Date.now();
     this.state = {
       ready: true,
@@ -391,6 +426,7 @@ export class AppStore {
     this.savedBase = this.buildPersisted();
     this.dirtySinceBackup = false;
     this.syncRuntimeRegistries();
+    utilities.restoreSnapshot(fromLoaded.timers);
     if (recovered) {
       toast({ title: 'Recovered from backup', body: 'The saved state was unreadable. The newest backup was restored.', tone: 'warn' });
     }
@@ -404,10 +440,12 @@ export class AppStore {
   /** Write a backup of the current state. Manual backups show a toast; automatic ones are silent. */
   async createBackup(reason: BackupReason = 'manual', opts: { silent?: boolean } = {}): Promise<BackupMeta | null> {
     const adapter = activeAdapter();
-    const keep = this.state.settings.backups?.keep ?? 10;
+    const cfg = this.state.settings.backups;
+    const keep = cfg?.keep ?? 10;
+    const maxTotalBytes = maxBackupTotalBytes(cfg?.maxTotalMB);
     let meta: BackupMeta | null = null;
     try {
-      meta = await adapter.createBackup(this.buildPersisted(), reason, keep);
+      meta = await adapter.createBackup(this.buildPersisted(), reason, keep, maxTotalBytes);
     } catch (e) {
       console.warn('createBackup failed', e);
     }
@@ -437,8 +475,8 @@ export class AppStore {
     await this.createBackup('auto', { silent: true });
   }
 
-  /** Restore a backup. A safety backup of the current state is taken first. */
-  async restoreBackup(id: string, opts: { silent?: boolean } = {}): Promise<boolean> {
+  /** Restore a local safety copy. A safety backup of the current state is taken first. */
+  async restoreBackup(id: string, opts: { silent?: boolean; monitors?: MonitorLike[] } = {}): Promise<boolean> {
     const adapter = activeAdapter();
     const previous = this.state;
     try {
@@ -449,12 +487,17 @@ export class AppStore {
         return false;
       }
       const builtins = cloneBuiltins();
-      const restored = stateFromPersisted(payload, builtins);
+      const parsed = stateFromPersisted(payload, builtins);
+      // Self-repair: drop links to missing designs, playlists and displays; 1.12 fallback applies.
+      const repaired = repairRestoredState(parsed, opts.monitors ?? null);
+      const restored = repaired.state;
       const revisionBeforeRestore = this.state.revision;
       // A restored backup replaces the database on purpose: base it on the current revision.
       restored.revision = revisionBeforeRestore;
       if (restored.lastBackupAt === null) restored.lastBackupAt = Date.now();
       this.state = { ...this.state, ...restored, recoveredFromBackup: false };
+      utilities.restoreSnapshot(restored.timers);
+      this.restoreNote = repaired.note;
       this.dirtySinceBackup = false;
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
@@ -466,13 +509,123 @@ export class AppStore {
         if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
         return false;
       }
-      if (!opts.silent) toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
+      if (!opts.silent) toast({ title: 'Backup restored', body: repaired.note ? `${restored.designs.length - builtins.length} of your designs restored. ${repaired.note}` : `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
       return true;
     } catch (e) {
       console.warn('restoreBackup failed', e);
       this.restoreSnapshot(previous);
       if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Try again or export the state first.', tone: 'error' });
       return false;
+    }
+  }
+
+  /**
+   * Restore or merge a full backup file after the user confirmed the preview.
+   * Replace swaps the whole setup; merge adds missing designs and keeps current settings.
+   * Both modes repair missing links, apply the 1.12 display fallback and keep a safety copy.
+   */
+  async restoreFullBackup(
+    text: string,
+    mode: FullRestoreMode,
+    opts: { silent?: boolean; monitors?: MonitorLike[] } = {},
+  ): Promise<FullRestoreOutcome> {
+    const fail = (error: string): FullRestoreOutcome => ({
+      ok: false,
+      mode,
+      addedDesigns: 0,
+      skippedByCapacity: 0,
+      note: '',
+      repairNote: null,
+      error,
+    });
+    const inspected = inspectFullBackup(text);
+    if (!inspected.ok) return fail(inspected.error);
+    if (!inspected.canRestore || !inspected.payload) return fail(inspected.warnings[0] || 'This backup cannot be restored.');
+    const payload = inspected.payload;
+    const previous = this.state;
+    const builtins = cloneBuiltins();
+    try {
+      await this.createBackup('pre-restore', { silent: true });
+      const asPersisted: PersistedState = {
+        version: 1,
+        schemaVersion: inspected.schemaVersion,
+        designs: Array.isArray(payload.designs) ? payload.designs : [],
+        playlists: Array.isArray(payload.playlists) ? payload.playlists : [],
+        settings: payload.settings,
+        alarms: Array.isArray(payload.alarms) ? payload.alarms : [],
+        collections: Array.isArray(payload.collections) ? payload.collections : [],
+        favorites: Array.isArray(payload.favorites) ? payload.favorites : [],
+        history: Array.isArray(payload.history) ? payload.history : [],
+        components: Array.isArray(payload.components) ? payload.components : [],
+        marketplace: payload.marketplace,
+        timers: payload.timers,
+        migrations: [],
+      };
+      const incoming = stateFromPersisted(asPersisted, builtins);
+      let addedDesigns = 0;
+      let skippedByCapacity = 0;
+      let repairedState: AppState;
+      let repairLine: string | null = null;
+      let timersForRestore: TimerSnapshot;
+      if (mode === 'replace') {
+        const repaired = repairRestoredState(incoming, opts.monitors ?? null);
+        repairedState = { ...this.state, ...repaired.state };
+        repairLine = repaired.note;
+        timersForRestore = repaired.state.timers;
+      } else {
+        const mergedDesigns = mergeRestoredDesigns(this.state.designs, incoming.designs);
+        addedDesigns = mergedDesigns.added.length;
+        skippedByCapacity = mergedDesigns.skippedByCapacity;
+        const mergedState = { ...this.state, designs: mergedDesigns.designs };
+        const repaired = repairRestoredState(mergedState, opts.monitors ?? null);
+        repairedState = repaired.state;
+        repairLine = repaired.note;
+        // Merge keeps current settings, including the timer setup.
+        timersForRestore = this.state.timers;
+      }
+      const revisionBeforeRestore = this.state.revision;
+      const next = { ...repairedState, revision: revisionBeforeRestore };
+      if (next.lastBackupAt === null || next.lastBackupAt === undefined) next.lastBackupAt = Date.now();
+      this.state = { ...this.state, ...next, recoveredFromBackup: false };
+      utilities.restoreSnapshot(timersForRestore);
+      this.restoreNote = repairLine;
+      this.dirtySinceBackup = false;
+      this.listeners.forEach((cb) => cb());
+      this.syncRuntimeRegistries();
+      const saved = await this.persistNow({ mergeOnConflict: false });
+      if (!saved) {
+        if (this.state.revision === revisionBeforeRestore) this.restoreSnapshot(previous);
+        return fail('Another window saved newer data. The backup was not written; try again.');
+      }
+      const custom = repairedState.designs.filter((d) => d.origin !== 'builtin').length;
+      const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+      const restoredParts = [
+        custom > 0 ? plural(custom, 'design', 'designs') : null,
+        repairedState.playlists.length > 0 ? plural(repairedState.playlists.length, 'playlist', 'playlists') : null,
+        repairedState.collections.length > 0 ? plural(repairedState.collections.length, 'collection', 'collections') : null,
+        repairedState.alarms.length > 0 ? plural(repairedState.alarms.length, 'alarm', 'alarms') : null,
+      ].filter((part): part is string => part !== null);
+      const restoredList = restoredParts.length > 1 ? `${restoredParts.slice(0, -1).join(', ')} and ${restoredParts[restoredParts.length - 1]}` : restoredParts[0] ?? '';
+      const note = mode === 'replace'
+        ? restoredParts.length > 0
+          ? `Restored ${restoredList}.`
+          : 'Restored your settings. This backup had no custom designs, playlists, collections or alarms.'
+        : addedDesigns > 0
+          ? `Added ${plural(addedDesigns, 'missing design', 'missing designs')}. Your current settings stayed as they were.${skippedByCapacity ? ` ${plural(skippedByCapacity, 'more design', 'more designs')} did not fit in the library limit.` : ''}`
+          : 'No missing designs were found. Your current setup stayed as it was.';
+      if (!opts.silent) {
+        toast({
+          title: mode === 'replace' ? 'Backup restored' : 'Backup merged',
+          body: repairLine ? `${note} ${repairLine}` : note,
+          tone: 'success',
+        });
+      }
+      return { ok: true, mode, addedDesigns, skippedByCapacity, note, repairNote: repairLine };
+    } catch (e) {
+      console.warn('restoreFullBackup failed', e);
+      this.restoreSnapshot(previous);
+      if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Your current setup was kept. Try again or export a backup first.', tone: 'error' });
+      return fail('The backup could not be restored. Your current setup was kept.');
     }
   }
 

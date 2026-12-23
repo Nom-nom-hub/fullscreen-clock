@@ -1,5 +1,5 @@
-import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignPlaylist, DesignVersion, MarketplaceData, ReusableComponent, Settings } from '../schema/types';
-import { backupId, pruneBackups } from '../services/backups';
+import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignPlaylist, DesignVersion, MarketplaceData, ReusableComponent, Settings, TimerSnapshot } from '../schema/types';
+import { DEFAULT_MAX_BACKUP_TOTAL_BYTES, backupId, pruneBackups } from '../services/backups';
 
 export interface PersistedState {
   version: 1;
@@ -24,6 +24,8 @@ export interface PersistedState {
   migrations?: string[];
   /** Design playlists (optional so saves from 1.7.2 and older still load). */
   playlists?: DesignPlaylist[];
+  /** Stopwatch, countdown and pomodoro snapshot (optional so older saves still load). */
+  timers?: TimerSnapshot;
 }
 
 export interface SaveResult {
@@ -48,7 +50,7 @@ export interface StorageAdapter {
   save(state: PersistedState, opts?: SaveOptions): Promise<SaveResult | void>;
   name: string;
   listBackups(): Promise<BackupMeta[]>;
-  createBackup(state: PersistedState, reason: BackupReason, keep: number): Promise<BackupMeta | null>;
+  createBackup(state: PersistedState, reason: BackupReason, keep: number, maxTotalBytes?: number): Promise<BackupMeta | null>;
   readBackup(id: string): Promise<PersistedState | null>;
   deleteBackup(id: string): Promise<void>;
 }
@@ -101,7 +103,7 @@ export const webAdapter: StorageAdapter = {
   async listBackups() {
     return readBackupFile().items.map((it) => it.meta);
   },
-  async createBackup(state, reason, keep) {
+  async createBackup(state, reason, keep, maxTotalBytes) {
     const json = JSON.stringify(state);
     let size = json.length;
     try {
@@ -124,7 +126,7 @@ export const webAdapter: StorageAdapter = {
       designs: Array.isArray(state.designs) ? state.designs.length : 0,
       size,
     };
-    let items = pruneBackups([{ meta, state }, ...file.items], keep);
+    let items = pruneBackups([{ meta, state }, ...file.items], keep, maxTotalBytes ?? DEFAULT_MAX_BACKUP_TOTAL_BYTES);
     // On a full storage quota, drop the oldest backups until the write fits.
     for (let attempt = 0; attempt < 6; attempt++) {
       try {
@@ -173,9 +175,9 @@ export const desktopAdapter: StorageAdapter = {
       size: m.size,
     }));
   },
-  async createBackup(state, reason, keep) {
+  async createBackup(state, reason, keep, maxTotalBytes) {
     const d = await import('../services/desktop');
-    const meta = await d.createDesktopBackup(JSON.stringify(state), reason, keep);
+    const meta = await d.createDesktopBackup(JSON.stringify(state), reason, keep, maxTotalBytes ?? DEFAULT_MAX_BACKUP_TOTAL_BYTES);
     if (!meta) return null;
     return { id: meta.id, createdAt: meta.createdAt, reason, designs: meta.designs, size: meta.size };
   },
