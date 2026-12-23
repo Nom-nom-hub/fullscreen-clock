@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StageSurface } from '../clock/Stage';
 import { Button, Icon, IconButton, Modal, Segmented, Select, TextInput, Toggle } from '../components/ui';
 import type { Design } from '../schema/types';
-import { downloadText, exportBundle, exportDesign, importDesignText, safeFileName } from '../schema/io';
+import { downloadText, MAX_PORTABLE_FILE_BYTES, safeFileName } from '../schema/io';
+import { exportPortableBundle, exportPortableDesign, exportPortableDesigns, importPortableText } from '../services/portable';
 import { appStore, useApp } from '../store/appStore';
 import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
 import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
 import { assignmentForMonitor, monitorKey, showPerMonitorUI } from '../services/monitors';
+import { designOwnHourCycles, hourCycleLabel } from '../clock/hourCycle';
 
 interface Props {
   onOpenStudio: (id: string) => void;
@@ -19,6 +21,7 @@ interface Props {
 /** Pauses a card's clock preview while it is offscreen or while the grid is being scrolled. */
 function CardPreview({ design, scrolling, children }: { design: Design; scrolling: boolean; children: ReactNode }) {
   const app = useApp();
+  const ownBadge = designOwnHourCycles(design).formats.map(hourCycleLabel).join('/');
   const holderRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -37,7 +40,10 @@ function CardPreview({ design, scrolling, children }: { design: Design; scrollin
   return (
     <div ref={holderRef} className="design-card-preview">
       <StageSurface design={design} settings={app.settings} playing={visible && !scrolling} />
-      <span className="design-card-badge">{design.origin === 'builtin' ? 'Preset' : design.origin === 'imported' ? 'Imported' : 'My design'}</span>
+      <span className="design-card-badge">
+        {design.origin === 'builtin' ? 'Preset' : design.origin === 'imported' ? 'Imported' : 'My design'}
+        {ownBadge ? ` · Own ${ownBadge} format` : ''}
+      </span>
       {children}
     </div>
   );
@@ -75,6 +81,10 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
   const [displayTop, setDisplayTop] = useState(false);
   const [displaySave, setDisplaySave] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportSelected, setExportSelected] = useState<string[]>([]);
+  const [importBusy, setImportBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
 
   useEffect(() => {
     if (monitorsProp) return;
@@ -175,59 +185,86 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
     onPresent(d, monitorId);
   };
 
-  const exportOne = async (d: Design) => {
-    const text = exportDesign(d);
-    const name = safeFileName(d.name, 'json');
+  const saveExport = async (name: string, text: string, okTitle: string, okBody: string) => {
     if (isDesktop()) {
       const path = await writeExport(name, text);
       if (path) {
-        toast({ title: 'Design exported', body: path, tone: 'success' });
+        toast({ title: okTitle, body: path, tone: 'success' });
         return;
       }
     }
     downloadText(name, text);
-    toast({ title: 'Design exported', body: `${name} downloaded`, tone: 'success' });
+    toast({ title: okTitle, body: okBody, tone: 'success' });
+  };
+
+  const exportOne = async (d: Design) => {
+    try {
+      const { text, assetCount } = await exportPortableDesign(d);
+      const name = safeFileName(d.name, 'json');
+      await saveExport(name, text, 'Design exported', `${name} downloaded${assetCount ? ` · ${assetCount} video ${assetCount === 1 ? 'file' : 'files'} included` : ''}`);
+    } catch (e) {
+      toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
+    }
   };
 
   const exportAll = async () => {
-    const text = exportBundle({
-      designs: app.designs.filter((d) => d.origin !== 'builtin'),
-      alarms: app.alarms,
-      collections: app.collections,
-      settings: { ...app.settings, shortcuts: app.settings.shortcuts },
-    });
-    const name = safeFileName('fullscreen-clock-backup', 'json');
-    if (isDesktop()) {
-      const path = await writeExport(name, text);
-      if (path) {
-        toast({ title: 'Backup exported', body: path, tone: 'success' });
-        return;
-      }
+    try {
+      const { text, assetCount } = await exportPortableBundle(app.designs.filter((d) => d.origin !== 'builtin'), {
+        alarms: app.alarms,
+        collections: app.collections,
+        settings: { ...app.settings, shortcuts: app.settings.shortcuts },
+      });
+      const name = safeFileName('fullscreen-clock-backup', 'json');
+      await saveExport(name, text, 'Backup exported', `Your designs, alarms and settings are in one file${assetCount ? `, with ${assetCount} video ${assetCount === 1 ? 'file' : 'files'}` : ''}.`);
+    } catch (e) {
+      toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
     }
-    downloadText(name, text);
-    toast({ title: 'Backup exported', body: 'Your designs, alarms and settings are in one file.', tone: 'success' });
+  };
+
+  const openExportSet = () => {
+    // Preselect custom/imported designs; presets can still be ticked.
+    setExportSelected(app.designs.filter((d) => d.origin !== 'builtin').map((d) => d.id));
+    setExportOpen(true);
+  };
+
+  const exportSet = async () => {
+    const chosen = app.designs.filter((d) => exportSelected.includes(d.id));
+    if (chosen.length === 0) {
+      toast({ title: 'Choose at least one design', body: 'Tick the designs you want to put in the portable file.', tone: 'warn' });
+      return;
+    }
+    setExportBusy(true);
+    try {
+      const { text, assetCount } = await exportPortableDesigns(chosen);
+      const name = safeFileName(chosen.length === 1 ? chosen[0].name : `fullscreen-clock-designs-${chosen.length}`, 'json');
+      await saveExport(name, text, 'Designs exported', `${chosen.length} ${chosen.length === 1 ? 'design' : 'designs'} in one file${assetCount ? `, with ${assetCount} video ${assetCount === 1 ? 'file' : 'files'}` : ''}.`);
+      setExportOpen(false);
+    } catch (e) {
+      toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
+    } finally {
+      setExportBusy(false);
+    }
   };
 
   const onImportFile = async (file: File | null) => {
     if (!file) return;
+    setImportBusy(true);
     try {
-      if (file.size > 8_000_000) throw new Error('File is too large (max 8 MB).');
+      if (file.size > MAX_PORTABLE_FILE_BYTES) throw new Error('File is too large (max 72 MB).');
       const text = await file.text();
-      const res = importDesignText(text);
-      if (!res.ok) {
-        toast({ title: 'Import failed', body: res.error, tone: 'error' });
-        return;
-      }
-      const added = appStore.importDesigns(res.designs, res.kind === 'bundle');
+      const outcome = await importPortableText(text);
+      const names = outcome.added.map((d) => d.name).join(', ');
       toast({
-        title: `Imported ${added.length} ${added.length === 1 ? 'design' : 'designs'}`,
-        body: res.warnings.length ? `${added.map((d) => d.name).join(', ')} · ${res.warnings[0]}` : added.map((d) => d.name).join(', '),
+        title: `Imported ${outcome.added.length} ${outcome.added.length === 1 ? 'design' : 'designs'}`,
+        body: outcome.warnings.length ? `${names} · ${outcome.warnings[0]}` : names,
         tone: 'success',
       });
       setFilter('all');
       setCollectionId(null);
     } catch (e) {
       toast({ title: 'Import failed', body: (e as Error).message, tone: 'error' });
+    } finally {
+      setImportBusy(false);
     }
   };
 
@@ -240,7 +277,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
           <p className="page-sub">Twelve art-directed presets, ready to use or remix. Open one in Design Studio, present it fullscreen, or build your own from a blank canvas. Everything stays on this device.</p>
         </div>
         <div className="page-actions">
-          <Button icon="upload" onClick={() => importRef.current?.click()}>Import</Button>
+          <Button icon="upload" disabled={importBusy} onClick={() => importRef.current?.click()} title="Import one design, a set of designs or a backup file. Up to 200 designs at a time; video files travel inside the file.">{importBusy ? 'Importing…' : 'Import'}</Button>
+          <Button icon="download" onClick={openExportSet} title="Export a chosen set of designs as one portable file">Export set…</Button>
           <Button icon="download" onClick={() => void exportAll()}>Export backup</Button>
           <Button variant="primary" icon="plus" onClick={() => {
             const d = appStore.createBlankDesign('Untitled Design');
@@ -294,16 +332,9 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
             <div
               key={d.id}
               className="design-card"
-              role="button"
-              tabIndex={0}
+              role="group"
               aria-label={`${d.name} design`}
               onClick={() => onOpenStudio(d.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpenStudio(d.id);
-                }
-              }}
             >
               <CardPreview design={d} scrolling={scrolling}>
                 <button
@@ -358,8 +389,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         {visible.length === 0 ? (
           <div className="empty-state">
             <Icon name="search" size={26} />
-            <h4>No designs here yet</h4>
-            <p>{collectionId ? 'Add designs to this collection with the icon in each card footer.' : 'Try a different search or filter. You can also create a blank design or import one.'}</p>
+            <h4>{query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'No designs yet'}</h4>
+            <p>{collectionId ? 'Add designs to this collection with the icon in each card footer.' : query.trim() || filter !== 'all' ? 'Try a different search or filter. You can also create a blank design or import one.' : 'Create a blank design or import one to get started.'}</p>
             <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); onOpenStudio(d.id); }}>New design</Button>
           </div>
         ) : null}
@@ -531,6 +562,47 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
               : 'In the browser the clock opens in this window. Virtual displays show a preview label. Real windows open in the Windows app.'}
           </p>
         </div>
+      </Modal>
+
+      {/* Export set modal */}
+      <Modal
+        open={exportOpen}
+        title="Export designs"
+        onClose={() => setExportOpen(false)}
+        footer={
+          <>
+            <Button onClick={() => setExportOpen(false)}>Cancel</Button>
+            <Button variant="primary" icon="download" disabled={exportBusy || exportSelected.length === 0} onClick={() => void exportSet()}>
+              {exportBusy ? 'Preparing…' : `Export ${exportSelected.length} ${exportSelected.length === 1 ? 'design' : 'designs'}`}
+            </Button>
+          </>
+        }
+      >
+        <p style={{ marginTop: 0 }}>
+          One portable JSON file with the chosen designs and the video files they use. Import it from the Library on another machine. Built-in presets travel as copies.
+        </p>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+          <Button size="sm" variant="ghost" onClick={() => setExportSelected(app.designs.map((d) => d.id))}>Select all</Button>
+          <Button size="sm" variant="ghost" onClick={() => setExportSelected(app.designs.filter((d) => d.origin !== 'builtin').map((d) => d.id))}>Only my designs</Button>
+          <Button size="sm" variant="ghost" onClick={() => setExportSelected([])}>Clear</Button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxHeight: '18rem', overflowY: 'auto' }}>
+          {app.designs.map((d) => {
+            const on = exportSelected.includes(d.id);
+            return (
+              <div key={d.id} className="setting-row" style={{ padding: '0.35rem 0' }}>
+                <div className="setting-row-text">
+                  <div className="setting-row-label">{d.name}</div>
+                  <div className="setting-row-desc">{d.origin === 'builtin' ? 'Built-in preset' : d.origin === 'imported' ? 'Imported design' : 'Custom design'} · {d.elements.length} {d.elements.length === 1 ? 'element' : 'elements'}</div>
+                </div>
+                <Toggle checked={on} onChange={(v) => setExportSelected((cur) => (v ? [...cur, d.id] : cur.filter((id) => id !== d.id)))} label={`Include ${d.name}`} />
+              </div>
+            );
+          })}
+        </div>
+        <p className="od-note" style={{ marginBottom: 0 }}>
+          Your library holds {app.designs.filter((d) => d.origin !== 'builtin').length} of 200 custom designs. Imports that would pass 200 are refused with a clear message; nothing is dropped silently.
+        </p>
       </Modal>
 
       {/* New collection modal */}

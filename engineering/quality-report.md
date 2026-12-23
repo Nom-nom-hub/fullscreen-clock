@@ -1,6 +1,33 @@
 # Quality report
 
-# Quality report
+## Cycle 1.5.0 — 12-hour fix, portable design files, single-display cards review, quiet polish (2026-12-23 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.5.0`, release v1.5.0, GitHub Pages landing site, local dev server in Chromium.
+
+### What ran and what did not
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | pass |
+| `npx vitest run` | 38 files, 391 tests pass (new: rel150-hour-cycle 5, rel150-portable 11, rel150-polish 6) |
+| `npm run build` | pass (Vite build, 123 modules) |
+| `node marketplace/scripts/validate.mjs --all` | OK: 53 submissions valid |
+| `node marketplace/scripts/selftest.mjs` | PASS |
+| Repository internal host-name scan | no matches |
+| Browser (Chromium, local dev server) | hour-cycle override reproduced + fix/own-format banner/action; portable export with MP4 → clear data → import with fresh asset id; broken import plain error and unchanged library; single-display Settings cards at 1600×900, 1366×700, 390×844 dark and light |
+| Rust tests / Windows installer build | not run locally (no Rust toolchain); only in Release CI |
+| Real Windows PC | not checked: desktop portable export/import, `write_export` 72 MB, asset reads, file dialogs, installed migration, multiple clock windows, real second monitor |
+
+### PR review triage
+
+Pending at hand-off: Sourcery and CodeRabbit comments on the 1.5.0 PR are fetched after it opens; each finding is added to the table below before merge.
+
+### Known gaps and limits
+
+- The 72 MB file cap allows one 48 MB video (about 64 MB as base64) plus design JSON; exports with several large videos are refused with a plain message rather than split.
+- Portable export/import tests use a tiny valid MP4 header, not a full-length video; the 48 MB / 72 MB boundaries and real `<video>` playback of a remapped asset were not exercised end to end.
+- Older custom designs are auto-migrated once; a user who wants an explicit 12h/24h choice after 1.5.0 can set it again in Studio and it stays, marked as own format.
+- Release, tag and landing facts are added after publish.
 
 ## Cycle 1.4.0 — local video backgrounds, fullscreen screensaver, per-monitor UI, PR #16 review and release (2026-12-23 UTC)
 

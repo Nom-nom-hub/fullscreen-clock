@@ -1004,6 +1004,30 @@ button.hud-pill:hover {
   min-height: 0;
 }
 
+.studio-format-note {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.8rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-softer);
+  color: var(--text-2);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.studio-format-note .icon {
+  color: var(--accent);
+  flex: none;
+}
+.studio-format-note strong {
+  color: var(--text);
+}
+.studio-format-note .link-btn {
+  margin-left: auto;
+}
+
 .timeline-panel {
   flex: 0 0 auto;
   display: flex;

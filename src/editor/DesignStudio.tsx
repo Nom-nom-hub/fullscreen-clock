@@ -8,6 +8,7 @@ import { Canvas } from './CanvasBridge';
 import { Inspector } from './Inspector';
 import { LeftPanel } from './LeftPanel';
 import { TimelinePanel } from './TimelinePanel';
+import { designOwnHourCycles, hourCycleLabel } from '../clock/hourCycle';
 
 export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design) => void; onExit: () => void }) {
   const state = useEditor();
@@ -174,6 +175,8 @@ export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design
 
   const statusText = state.isBuiltin ? 'Built-in preset · saving makes your own copy' : state.dirty ? 'Unsaved changes' : 'All changes saved';
   const statusClass = state.isBuiltin ? 'is-builtin' : state.dirty ? 'is-dirty' : '';
+  const ownCycle = designOwnHourCycles(design);
+  const ownFormats = ownCycle.formats.map(hourCycleLabel).join(' and ');
 
   return (
     <div className="studio">
@@ -238,6 +241,17 @@ export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design
           <LeftPanel />
         </div>
         <div className="studio-center">
+          {ownCycle.count > 0 ? (
+            <div className="studio-format-note" role="note">
+              <Icon name="clock" size={14} />
+              <span>
+                <strong>Own time format: {ownFormats}.</strong> {ownCycle.count} clock {ownCycle.count === 1 ? 'element uses its own format' : 'elements use their own format'} and {ownCycle.count === 1 ? 'ignores' : 'ignore'} Settings → Time → Hour cycle.
+              </span>
+              <button type="button" className="link-btn" onClick={() => editorStore.useAppHourCycle()}>
+                Use app setting
+              </button>
+            </div>
+          ) : null}
           <Canvas onPresent={present} />
           <TimelinePanel />
         </div>

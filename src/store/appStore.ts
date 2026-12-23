@@ -18,6 +18,7 @@ import type {
 import { SCHEMA_VERSION } from '../schema/types';
 import { createAlarm, createDesign, defaultSettings, newId } from '../schema/defaults';
 import { sanitizeComponent, validateDesign } from '../schema/validate';
+import { MAX_LIBRARY_DESIGNS, libraryCapacityError } from '../schema/portable';
 import { activeAdapter, type PersistedState } from '../storage/state';
 import { threeWayMerge } from '../services/stateMerge';
 import { BUILTIN_PRESETS } from '../presets';
@@ -37,6 +38,7 @@ import {
 import { OFFICIAL_CATALOG_URL } from '../services/marketplace';
 import { setRuntimeComponents } from '../clock/componentRegistry';
 import { registerPluginShaders } from '../clock/shaderRegistry';
+import { inheritDesignHourCycles } from '../clock/hourCycle';
 
 export interface AppState {
   ready: boolean;
@@ -63,6 +65,8 @@ export interface AppState {
 }
 
 export const HOUR_CYCLE_MIGRATION = 'hour-cycle-inherit-installs';
+/** 1.5.0: older custom designs keep a fixed 24h/12h choice that silently blocked the app setting. */
+export const HOUR_CYCLE_ALL_MIGRATION = 'hour-cycle-inherit-all-designs';
 const HOUR_CYCLE_ELEMENT_TYPES = new Set(['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock']);
 
 /**
@@ -102,6 +106,30 @@ export function migrateInstalledHourCycles(
     if (!base.changed && !variantsChanged) return design;
     changed = true;
     return { ...design, elements: base.elements, ...(variants ? { variants } : {}) };
+  });
+  return { designs: changed ? out : designs, changed };
+}
+
+/**
+ * One-time 1.5.0 switch of every stored non-built-in design (base + variants) from a fixed
+ * hour cycle to "inherit". After this migration every clock follows Settings → Time unless
+ * the user chooses an explicit format in Studio, which Studio then marks as an own format.
+ */
+export function migrateAllHourCycles(
+  designs: Design[],
+  installed: InstalledMarketplaceItem[],
+  alreadyDone: boolean
+): { designs: Design[]; changed: boolean } {
+  if (alreadyDone) return { designs, changed: false };
+  // Marketplace installs had their own migration in 1.3.9, so an explicit choice made after
+  // that migration (for example 12h on an installed clock) must stay untouched.
+  const installedIds = new Set(installed.flatMap((it) => it.designIds ?? []));
+  let changed = false;
+  const out = designs.map((design) => {
+    if (design.origin === 'builtin' || installedIds.has(design.id)) return design;
+    const next = inheritDesignHourCycles(design);
+    if (next !== design) changed = true;
+    return next;
   });
   return { designs: changed ? out : designs, changed };
 }
@@ -410,6 +438,12 @@ export class AppStore {
       userDesigns = migrated.designs;
       migrations.push(HOUR_CYCLE_MIGRATION);
     }
+    const allCycleDone = migrations.includes(HOUR_CYCLE_ALL_MIGRATION);
+    const migratedAll = migrateAllHourCycles(userDesigns, marketplace.installed, allCycleDone);
+    if (!allCycleDone) {
+      userDesigns = migratedAll.designs;
+      migrations.push(HOUR_CYCLE_ALL_MIGRATION);
+    }
     const ids = new Set([...builtins, ...userDesigns].map((d) => d.id));
     favorites = favorites.filter((id) => ids.has(id));
     const alarms = (Array.isArray(loaded.alarms) ? loaded.alarms : []).filter((a) => a && typeof a.id === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time));
@@ -491,7 +525,10 @@ export class AppStore {
       return;
     }
     const fromLoaded = this.stateFromPersisted(loaded, builtins);
-    const migratedNow = !Array.isArray(loaded.migrations) || !loaded.migrations.includes(HOUR_CYCLE_MIGRATION);
+    const migratedNow =
+      !Array.isArray(loaded.migrations) ||
+      !loaded.migrations.includes(HOUR_CYCLE_MIGRATION) ||
+      !loaded.migrations.includes(HOUR_CYCLE_ALL_MIGRATION);
     if (recovered && fromLoaded.lastBackupAt === null) fromLoaded.lastBackupAt = Date.now();
     this.state = {
       ready: true,
@@ -1126,6 +1163,9 @@ export class AppStore {
     if (designIds.length + componentIds.length + shaderIds.length === 0) {
       return fail('This package has no installable content.');
     }
+    const customCount = designs.filter((d) => d.origin !== 'builtin').length;
+    const capacity = libraryCapacityError(customCount, newDesigns.length);
+    if (capacity) return fail(capacity);
 
     const record: InstalledMarketplaceItem = {
       installId: newId('mkt'),

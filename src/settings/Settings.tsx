@@ -3,7 +3,8 @@ import { Button, Field, Icon, IconButton, Modal, NumberInput, Select, Segmented,
 import type { BackupMeta, ClockWindowConfig, Design, MonitorOverride, Settings as AppSettings, ShortcutMap } from '../schema/types';
 import { DEFAULT_SHORTCUTS, newId } from '../schema/defaults';
 import { appStore, useApp } from '../store/appStore';
-import { downloadText, exportBundle, importDesignText, safeFileName } from '../schema/io';
+import { downloadText, MAX_PORTABLE_FILE_BYTES, safeFileName } from '../schema/io';
+import { exportPortableBundle, importPortableText } from '../services/portable';
 import { toast } from '../services/notify';
 import { createSettingsSectionListener, takeSettingsSection } from '../services/navigate';
 import {
@@ -22,7 +23,8 @@ import {
   type MonitorInfo,
 } from '../services/desktop';
 import { checkForUpdate, installUpdate, restartApp, useUpdateState } from '../services/updater';
-import { assignmentForMonitor, monitorKey, showPerMonitorUI } from '../services/monitors';
+import { assignmentForMonitor, monitorKey, savedWindowDisplayOptions, showPerMonitorUI } from '../services/monitors';
+import { designOwnHourCycles } from '../clock/hourCycle';
 
 type SectionId = 'general' | 'display' | 'time' | 'appearance' | 'screensaver' | 'performance' | 'accessibility' | 'storage' | 'shortcuts' | 'weather' | 'about';
 
@@ -83,6 +85,7 @@ export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
 
   const defaultDesign = app.designs.find((d) => d.id === s.defaultDesignId) ?? app.designs[0];
   const designOptions = app.designs.map((d) => ({ value: d.id, label: `${d.name}${d.origin === 'builtin' ? ' · preset' : ''}` }));
+  const ownFormatDesigns = app.designs.filter((d) => designOwnHourCycles(d).count > 0);
 
   return (
     <div className="page">
@@ -228,16 +231,24 @@ export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
           {section === 'time' ? (
             <div className="card">
               <h3 className="card-title">Time</h3>
-              <p className="card-desc">Clocks set to “App” follow these defaults. Individual elements can override the hour cycle and timezone.</p>
+              <p className="card-desc">Clocks set to “App” follow these defaults. An element with its own hour cycle keeps it and is marked “Own format” in the Library and Studio.</p>
               <div className="setting-row">
                 <div className="setting-row-text">
                   <div className="setting-row-label">Hour cycle</div>
-                  <div className="setting-row-desc">12-hour clocks show AM / PM when enabled on the element.</div>
+                  <div className="setting-row-desc">12-hour clocks show AM / PM. This applies to every clock that follows the app setting.</div>
                 </div>
                 <div className="setting-row-ctl">
                   <Segmented value={s.time.hourCycle} onChange={(v) => appStore.updateSettings({ time: { ...s.time, hourCycle: v as '12h' | '24h' } })} options={[{ value: '24h', label: '24-hour' }, { value: '12h', label: '12-hour' }]} ariaLabel="Hour cycle" />
                 </div>
               </div>
+              {ownFormatDesigns.length > 0 ? (
+                <div className="hint-box" style={{ marginTop: '0.6rem' }} role="note">
+                  <Icon name="clock" size={15} />
+                  <div>
+                    {ownFormatDesigns.length} {ownFormatDesigns.length === 1 ? 'design uses its own time format' : 'designs use their own time format'} and {ownFormatDesigns.length === 1 ? 'ignores' : 'ignore'} this setting: {ownFormatDesigns.map((d) => d.name).join(', ')}. Open {ownFormatDesigns.length === 1 ? 'it' : 'them'} in Studio and choose “Use app setting” to switch {ownFormatDesigns.length === 1 ? 'it' : 'them'} back.
+                  </div>
+                </div>
+              ) : null}
               <div className="setting-row">
                 <div className="setting-row-text">
                   <div className="setting-row-label">Default timezone</div>
@@ -596,65 +607,49 @@ function MonitorSummary({ monitors }: { monitors: MonitorInfo[] }) {
 function StorageSection() {
   const app = useApp();
   const importRef = useRef<HTMLInputElement>(null);
-  const [restoreTarget, setRestoreTarget] = useState<null | { designs: ReturnType<typeof importDesignText> }>(null);
-  void restoreTarget;
-  void setRestoreTarget;
+  const [busy, setBusy] = useState(false);
 
   const exportAll = async () => {
-    const text = exportBundle({
-      designs: app.designs.filter((d) => d.origin !== 'builtin'),
-      alarms: app.alarms,
-      collections: app.collections,
-      settings: { ...app.settings, shortcuts: app.settings.shortcuts },
-    });
-    const name = safeFileName('fullscreen-clock-backup', 'json');
-    if (isDesktop()) {
-      const path = await writeExport(name, text);
-      if (path) {
-        toast({ title: 'Backup exported', body: path, tone: 'success' });
-        return;
+    setBusy(true);
+    try {
+      const { text } = await exportPortableBundle(app.designs.filter((d) => d.origin !== 'builtin'), {
+        alarms: app.alarms,
+        collections: app.collections,
+        settings: { ...app.settings, shortcuts: app.settings.shortcuts },
+      });
+      const name = safeFileName('fullscreen-clock-backup', 'json');
+      if (isDesktop()) {
+        const path = await writeExport(name, text);
+        if (path) {
+          toast({ title: 'Backup exported', body: path, tone: 'success' });
+          return;
+        }
       }
+      downloadText(name, text);
+      toast({ title: 'Backup exported', body: name, tone: 'success' });
+    } catch (e) {
+      toast({ title: 'Export failed', body: (e as Error).message, tone: 'error' });
+    } finally {
+      setBusy(false);
     }
-    downloadText(name, text);
-    toast({ title: 'Backup exported', body: name, tone: 'success' });
   };
 
   const importFile = async (file: File | null) => {
     if (!file) return;
+    setBusy(true);
     try {
-      const res = importDesignText(await file.text());
-      if (!res.ok) {
-        toast({ title: 'Restore failed', body: res.error, tone: 'error' });
-        return;
-      }
-      const added = appStore.importDesigns(res.designs, res.kind === 'bundle');
-      if (res.kind === 'bundle') {
-        const b = res.bundle;
-        let extras = 0;
-        if (Array.isArray(b.collections)) {
-          for (const c of b.collections as { name?: string; designIds?: string[] }[]) {
-            if (c && typeof c.name === 'string') {
-              const col = appStore.createCollection(c.name);
-              extras++;
-              const ids = added.map((d) => d.id);
-              ids.forEach((id) => appStore.toggleInCollection(col.id, id));
-            }
-          }
-        }
-        if (Array.isArray(b.alarms)) {
-          for (const a of b.alarms as { time?: string; label?: string; days?: number[]; sound?: string }[]) {
-            if (a && typeof a.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) {
-              appStore.addAlarm({ time: a.time, label: a.label || 'Alarm', days: Array.isArray(a.days) ? a.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [], sound: a.sound === 'beep' || a.sound === 'none' ? a.sound : 'chime' });
-              extras++;
-            }
-          }
-        }
-        toast({ title: 'Backup restored', body: `${added.length} designs${extras ? ` and ${extras} extra items` : ''} added. Existing designs were kept.`, tone: 'success' });
+      if (file.size > MAX_PORTABLE_FILE_BYTES) throw new Error('File is too large (max 72 MB).');
+      const outcome = await importPortableText(await file.text());
+      const names = outcome.added.map((d) => d.name).join(', ');
+      if (outcome.kind === 'bundle') {
+        toast({ title: 'Backup restored', body: `${outcome.added.length} designs${outcome.extras ? ` and ${outcome.extras} extra items` : ''} added. Existing designs were kept.`, tone: 'success' });
       } else {
-        toast({ title: 'Design imported', body: added.map((d) => d.name).join(', '), tone: 'success' });
+        toast({ title: outcome.added.length === 1 ? 'Design imported' : 'Designs imported', body: names, tone: 'success' });
       }
     } catch (e) {
       toast({ title: 'Restore failed', body: (e as Error).message, tone: 'error' });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -688,14 +683,14 @@ function StorageSection() {
       </div>
       <div className="card">
         <h3 className="card-title">Backup & restore</h3>
-        <p className="card-desc">A backup is one JSON file with your designs, alarms, collections and settings. Built-in presets are not included; they always ship with the app.</p>
+        <p className="card-desc">A backup is one JSON file with your designs, alarms, collections and settings, including any local video files your designs use. Built-in presets are not included; they always ship with the app.</p>
         <div className="setting-row">
           <div className="setting-row-text"><div className="setting-row-label">Export backup</div><div className="setting-row-desc">{app.designs.filter((d) => d.origin !== 'builtin').length} custom and imported designs</div></div>
-          <div className="setting-row-ctl"><Button icon="download" onClick={() => void exportAll()}>Export</Button></div>
+          <div className="setting-row-ctl"><Button icon="download" disabled={busy} onClick={() => void exportAll()}>{busy ? 'Working…' : 'Export'}</Button></div>
         </div>
         <div className="setting-row">
-          <div className="setting-row-text"><div className="setting-row-label">Restore from backup or import a design</div><div className="setting-row-desc">Accept a backup file or a single exported design. Imported items are added; nothing you already have is overwritten.</div></div>
-          <div className="setting-row-ctl"><Button icon="upload" onClick={() => importRef.current?.click()}>Choose file…</Button></div>
+          <div className="setting-row-text"><div className="setting-row-label">Restore from backup or import designs</div><div className="setting-row-desc">Accept a backup file, a single exported design or a design set. Imported items are added; nothing you already have is overwritten. Broken files are refused before anything changes.</div></div>
+          <div className="setting-row-ctl"><Button icon="upload" disabled={busy} onClick={() => importRef.current?.click()}>Choose file…</Button></div>
         </div>
         <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void importFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
         <div className="setting-row">
@@ -816,12 +811,15 @@ function BackupsCard() {
   const [items, setItems] = useState<BackupMeta[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       setItems(await appStore.listBackups());
-    } catch {
+      setLoadError(null);
+    } catch (e) {
       setItems([]);
+      setLoadError((e as Error).message || 'The backup list could not be read.');
     }
   }, []);
 
@@ -831,23 +829,40 @@ function BackupsCard() {
 
   const backupNow = async () => {
     setBusy(true);
-    await appStore.createBackup('manual');
-    setBusy(false);
+    try {
+      const made = await appStore.createBackup('manual');
+      if (!made) toast({ title: 'Backup failed', body: 'The backup could not be saved on this device. Free some space and try again.', tone: 'error' });
+    } catch (e) {
+      toast({ title: 'Backup failed', body: (e as Error).message || 'The backup could not be saved on this device.', tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
     await refresh();
   };
 
   const restore = async (id: string) => {
     setConfirmId(null);
     setBusy(true);
-    await appStore.restoreBackup(id);
-    setBusy(false);
+    try {
+      const ok = await appStore.restoreBackup(id);
+      if (!ok) toast({ title: 'Restore failed', body: 'The backup could not be restored. Your current designs were kept.', tone: 'error' });
+    } catch (e) {
+      toast({ title: 'Restore failed', body: (e as Error).message || 'The backup could not be restored. Your current designs were kept.', tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
     await refresh();
   };
 
   const remove = async (id: string) => {
     setBusy(true);
-    await appStore.deleteBackup(id);
-    setBusy(false);
+    try {
+      await appStore.deleteBackup(id);
+    } catch (e) {
+      toast({ title: 'Backup not deleted', body: (e as Error).message || 'The backup is still on this device. Try again.', tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
     await refresh();
   };
 
@@ -892,7 +907,12 @@ function BackupsCard() {
         </div>
       </div>
       <div className="backup-list" role="list" aria-label="Saved backups">
-        {items.length === 0 ? (
+        {loadError ? (
+          <div className="hint-box" style={{ marginTop: '0.6rem' }} role="status">
+            <Icon name="warning" size={15} />
+            <div>Could not read your backups: {loadError}</div>
+          </div>
+        ) : items.length === 0 ? (
           <div className="hint-box" style={{ marginTop: '0.6rem' }}>
             <Icon name="clock" size={15} />
             <div>No backups yet. Press “Back up now” or wait for the next automatic backup.</div>
@@ -944,6 +964,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
   const [localMonitors, setLocalMonitors] = useState<MonitorInfo[]>([]);
   const monitors = monitorsProp ?? localMonitors;
   const [windows, setWindows] = useState<ClockWindowInfo[]>([]);
+  const [windowError, setWindowError] = useState(false);
   const [busy, setBusy] = useState(false);
   const overrides = s.monitors.overrides ?? {};
   const saved = Array.isArray(s.windows?.saved) ? s.windows.saved : [];
@@ -960,8 +981,10 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
   const refreshWindows = useCallback(async () => {
     try {
       setWindows(await listClockWindows());
+      setWindowError(false);
     } catch {
       setWindows([]);
+      setWindowError(true);
     }
   }, []);
 
@@ -1029,7 +1052,8 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
     appStore.updateSettings({ windows: { ...s.windows, saved: saved.filter((w) => w.id !== id) } });
   };
 
-  const displayOptions = [{ value: '', label: 'Primary display' }, ...monitors.map((m) => ({ value: String(m.id), label: m.name }))];
+  const displayOptions = savedWindowDisplayOptions(monitors);
+  const singleDisplay = monitors.length <= 1;
 
   return (
     <>
@@ -1087,7 +1111,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
 
       <div className="card">
         <h3 className="card-title">Saved clock windows</h3>
-        <p className="card-desc">Saved windows reopen with the app in the Windows app. Each one has its own design, display, tone and always-on-top setting.</p>
+        <p className="card-desc">{singleDisplay ? 'Saved windows reopen with the app in the Windows app. Each one has its own design, clock tone and always-on-top setting.' : 'Saved windows reopen with the app in the Windows app. Each one has its own design, display, tone and always-on-top setting.'}</p>
         <div className="setting-row">
           <div className="setting-row-text">
             <div className="setting-row-label">Restore saved windows on launch</div>
@@ -1109,11 +1133,11 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
               <div className="setting-row display-manager-row" key={w.id}>
                 <div className="setting-row-text">
                   <div className="setting-row-label">Saved window {i + 1} <span className="badge" style={{ marginLeft: 6 }}>{design ? design.name : 'Missing design'}</span></div>
-                  <div className="setting-row-desc">Design, display, clock tone and always-on-top.</div>
+                  <div className="setting-row-desc">{singleDisplay ? 'Design, clock tone and always-on-top.' : 'Design, display, clock tone and always-on-top.'}</div>
                 </div>
                 <div className="setting-row-ctl display-manager-ctl">
                   <Select value={w.designId} onChange={(v) => updateSaved(w.id, { designId: v })} options={designOptions} ariaLabel={`Design for saved window ${i + 1}`} />
-                  <Select value={w.monitorKey ?? ''} onChange={(v) => updateSaved(w.id, { monitorKey: v === '' ? null : v })} options={displayOptions} ariaLabel={`Display for saved window ${i + 1}`} />
+                  <Select value={w.monitorKey ?? ''} onChange={(v) => updateSaved(w.id, { monitorKey: v === '' ? null : v })} options={displayOptions} disabled={singleDisplay} ariaLabel={`Display for saved window ${i + 1}`} />
                   <Select value={w.clockTheme} onChange={(v) => updateSaved(w.id, { clockTheme: v as ClockWindowConfig['clockTheme'] })} options={TONE_OPTIONS} ariaLabel={`Clock tone for saved window ${i + 1}`} />
                   <Toggle checked={w.alwaysOnTop} onChange={(v) => updateSaved(w.id, { alwaysOnTop: v })} label={`Always on top for saved window ${i + 1}`} />
                   <IconButton label={`Remove saved window ${i + 1}`} icon="trash" size="sm" onClick={() => removeSaved(w.id)} />
@@ -1130,7 +1154,13 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
       <div className="card">
         <h3 className="card-title">Open clock windows</h3>
         <p className="card-desc">{desktop ? 'Clock windows that are open right now, including ones opened from the Library or the tray.' : 'Clock windows are a Windows app feature. The browser has no separate windows; use Present in the Library.'}</p>
-        {windows.length === 0 ? (
+        {windowError ? (
+          <div className="hint-box" style={{ marginTop: '0.6rem' }} role="status">
+            <Icon name="warning" size={15} />
+            <div style={{ flex: 1 }}>Open clock windows could not be checked. Try again.</div>
+            <Button size="sm" variant="ghost" icon="reset" onClick={() => { void refreshWindows(); }}>Refresh</Button>
+          </div>
+        ) : windows.length === 0 ? (
           <div className="hint-box" style={{ marginTop: '0.6rem' }}>
             <Icon name="clock" size={15} />
             <div>No clock windows are open.</div>

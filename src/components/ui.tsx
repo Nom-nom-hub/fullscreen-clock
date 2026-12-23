@@ -248,10 +248,10 @@ export interface Option {
   label: string;
 }
 
-export function Select({ value, onChange, options, ariaLabel, className }: { value: string; onChange: (v: string) => void; options: Option[]; ariaLabel?: string; className?: string }) {
+export function Select({ value, onChange, options, ariaLabel, className, disabled }: { value: string; onChange: (v: string) => void; options: Option[]; ariaLabel?: string; className?: string; disabled?: boolean }) {
   return (
-    <div className={`select ${className ?? ''}`}>
-      <select value={value} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)}>
+    <div className={`select ${disabled ? 'is-disabled' : ''} ${className ?? ''}`}>
+      <select value={value} aria-label={ariaLabel} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}

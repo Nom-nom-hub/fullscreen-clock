@@ -224,20 +224,32 @@ describe('import and export', () => {
     expect(res.ok).toBe(true);
   });
 
-  it('imports bundles and skips invalid entries with warnings', () => {
+  it('rejects a bundle when any entry is broken, importing nothing', () => {
     const text = exportBundle({ designs: [design, { ...design, name: 'Broken', elements: 'nope' } as never, null as never] });
     const res = importDesignText(text);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toMatch(/broken|not a valid design/i);
+    const partial = importDesignText(JSON.stringify({ kind: 'bundle', designs: [design, 42, { version: 9 }] }));
+    expect(partial.ok).toBe(false);
+    if (!partial.ok) expect(partial.error).toMatch(/not a valid design/i);
+  });
+
+  it('imports a valid multi-design set and rejects unsupported or future files', () => {
+    const res = importDesignText(JSON.stringify({ app: 'fullscreen-clock', kind: 'designs', schemaVersion: 1, designs: [design, { ...design, id: 'other', name: 'Second' }] }));
     expect(res.ok).toBe(true);
     if (res.ok) {
-      expect(res.kind).toBe('bundle');
-      expect(res.designs).toHaveLength(2); // both clones are structurally valid designs
+      expect(res.kind).toBe('designs');
+      expect(res.designs).toHaveLength(2);
     }
-    const partial = importDesignText(JSON.stringify({ kind: 'bundle', designs: [design, 42, { version: 9 }] }));
-    expect(partial.ok).toBe(true);
-    if (partial.ok) {
-      expect(partial.designs).toHaveLength(1);
-      expect(partial.warnings.length).toBeGreaterThanOrEqual(2);
-    }
+    const plugin = importDesignText(JSON.stringify({ app: 'fullscreen-clock', kind: 'plugin', id: 'x', designs: [] }));
+    expect(plugin.ok).toBe(false);
+    if (!plugin.ok) expect(plugin.error).toMatch(/plugin package/i);
+    const future = importDesignText(JSON.stringify({ app: 'fullscreen-clock', kind: 'designs', schemaVersion: 99, designs: [design] }));
+    expect(future.ok).toBe(false);
+    if (!future.ok) expect(future.error).toMatch(/schema version 99/i);
+    const otherApp = importDesignText(JSON.stringify({ app: 'something-else', kind: 'design', design }));
+    expect(otherApp.ok).toBe(false);
+    if (!otherApp.ok) expect(otherApp.error).toMatch(/not a Fullscreen Clock export/i);
   });
 
   it('never executes code and reports bad input cleanly', () => {
@@ -246,7 +258,7 @@ describe('import and export', () => {
     expect(importDesignText('[]').ok).toBe(false);
     expect(importDesignText('null').ok).toBe(false);
     expect(importDesignText(JSON.stringify({ version: 1, name: 'Empty bundle', designs: [] })).ok).toBe(false);
-    const huge = importDesignText(' '.repeat(8_000_001));
+    const huge = importDesignText(' '.repeat(72_000_001));
     expect(huge.ok).toBe(false);
     expect(parseJson('{').ok).toBe(false);
     // a string that looks like an expression stays a string

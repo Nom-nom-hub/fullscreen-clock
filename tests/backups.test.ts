@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AppStore, HOUR_CYCLE_MIGRATION } from '../src/store/appStore';
+import { AppStore, HOUR_CYCLE_ALL_MIGRATION, HOUR_CYCLE_MIGRATION } from '../src/store/appStore';
 import { webAdapter, desktopAdapter, type PersistedState, type SaveOptions } from '../src/storage/state';
 import { backupId, isPersistedStateShaped, pickRecoverableBackup, pruneBackups, shouldAutoBackup } from '../src/services/backups';
 import type { BackupMeta } from '../src/schema/types';
@@ -203,7 +203,7 @@ describe('stale desktop saves keep local edits, fail restores and force backup r
     collections: [],
     favorites: [],
     revision,
-    migrations: [HOUR_CYCLE_MIGRATION],
+    migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION],
   });
 
   beforeEach(() => {

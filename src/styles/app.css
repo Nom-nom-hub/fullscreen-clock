@@ -566,6 +566,13 @@ button {
   padding-right: 1.9rem;
   cursor: pointer;
 }
+.select.is-disabled select {
+  opacity: 0.65;
+  cursor: default;
+}
+.select.is-disabled .select-caret {
+  opacity: 0.55;
+}
 .select-caret {
   position: absolute;
   right: 0.55rem;
@@ -1649,6 +1656,32 @@ button {
 .hint-box .icon {
   color: var(--accent);
   margin-top: 0.1rem;
+}
+.link-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link-btn:hover {
+  color: var(--accent-strong);
+}
+.own-format-note {
+  margin: 0.65rem 0.85rem 0;
+}
+.own-format-note strong {
+  color: var(--text);
+}
+.design-card-badge {
+  max-width: calc(100% - 1.2rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ============ Utilities ============ */

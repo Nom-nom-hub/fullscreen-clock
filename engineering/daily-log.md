@@ -1,5 +1,16 @@
 # Daily log
 
+## 2026-12-23 — cycle 1.5.0 (12-hour fix, portable design files, single-display cards review, quiet polish)
+
+All times UTC.
+
+- **1. Hour-cycle bug.** Reproduced first: seeded old custom design stored `hourCycle: "24h"` with global 12-hour; Library preview showed `21:07` beside presets at `09:xx PM`. Root cause: pre-1.5.0 explicit stored format silently overrides global. Added one-time `hour-cycle-inherit-all-designs` migration for non-built-in, non-marketplace-installed designs (base + variants); kept deliberate post-migration formats. Added `src/clock/hourCycle.ts`; Library badge, Settings → Time note, Studio banner + Inspector notice with **Use app setting**. `tests/rel150-hour-cycle.test.tsx` 5 tests. Browser: badge `My design · Own 24-hour format`, Studio banner `Own time format: 24-hour. 1 clock element…` + **Use app setting** cleared banner and switched draft preview to 12h.
+- **2. Portable export/import.** New `src/schema/portable.ts`, `src/services/portable.ts`; rewrote `src/schema/io.ts` envelopes/validation; extended `videoBackground.ts` with portable read/store/rollback helpers; new Library **Export set…** modal and Settings backup pipeline. Limits: 200 custom designs, 48 MB per video, 72 MB per file; Rust `write_export` limit raised to 72 MB (CI-only compile/test). Strict all-or-nothing validation errors (`Import failed · …`), fresh local asset ids + remapping, rollback on later video save failure, marketplace install cap. `tests/rel150-portable.test.ts` 11 tests; updated `tests/schema.test.ts` and `tests/backups.test.ts`. Browser: exported seeded 24-byte MP4 design (17,241-byte `kind: "designs"` file), cleared localStorage + IndexedDB, imported (fresh `asset-mxzhwvaz-vwc0ay`, 24-byte MP4 stored), broken import left 13 cards and asset unchanged with plain error.
+- **3. Single-display cards.** Browser-reviewed Saved/Open clock windows cards at 1600×900, 1366×700, 390×844 dark and light. Found duplicate display choice: `Primary display` + `This display` on one screen. Fixed with `savedWindowDisplayOptions`, disabled Select, conditional card copy. Re-viewed screenshots; no overflow.
+- **4. Quiet polish.** Backup list/actions show plain errors; Open clock windows retry notice; Library empty-state wording; Library cards use `role="group"` with real focusable buttons. `tests/rel150-polish.test.ts` 6 tests.
+- **Local gates:** `npx tsc --noEmit` pass; `npx vitest run` 38 files / 391 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host-name scan clean. No local Rust toolchain.
+- **Pending at hand-off:** PR review (Sourcery + CodeRabbit), merge, tag `v1.5.0`, Release run/assets check, landing page “New in 1.5.0”, final docs facts. Not checked on a real Windows PC.
+
 ## 2026-12-23 — cycle 1.4.0 (local video backgrounds, fullscreen screensaver, per-monitor UI, PR #16 review, release)
 
 All times UTC.

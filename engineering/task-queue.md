@@ -1,6 +1,25 @@
 # Task queue
 
-Updated: 2026-12-23 (UTC), cycle 1.4.0
+Updated: 2026-12-23 (UTC), cycle 1.5.0
+
+## Done in this cycle (1.5.0)
+
+| # | Task | Type | Verification |
+| --- | --- | --- | --- |
+| 1 | Fix 12-hour format override and show own format | fix | `hour-cycle-inherit-all-designs` migration, `src/clock/hourCycle.ts`, Library badge, Settings note, Studio banner + Inspector notice + **Use app setting**; `tests/rel150-hour-cycle.test.tsx` (5) + browser reproduction/fix check |
+| 2 | Portable design export/import with assets and honest limit | feature | `src/schema/portable.ts`, `src/schema/io.ts`, `src/services/portable.ts`, Library **Export set…**, Settings backup; strict all-or-nothing validation, base64/magic/size/extension, video remap + rollback, 200 limit incl. marketplace installs, 72 MB file cap and Rust `write_export` limit; `tests/rel150-portable.test.ts` (11) + browser export/clear/import/broken-file check |
+| 3 | Review single-display Saved/Open clock windows cards | fix | `savedWindowDisplayOptions`, disabled `This display` picker, conditional copy; browser viewed 1600×900, 1366×700, 390×844 dark and light with 0 horizontal overflow; `tests/rel150-polish.test.ts` |
+| 4 | Quiet polish pass | polish | plain backup errors, Open clock windows retry notice, Library empty-state wording, Library card role group with real focusable buttons; `tests/rel150-polish.test.ts` |
+| 5 | Local gates | checks | `tsc` pass; vitest 38 files / 391 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host scan clean |
+| 6 | Review, release, landing and docs | release/docs | pending at hand-off; updated after PR review, merge, tag, Release run and `gh-pages` landing update |
+
+## Next (ordered by value, 1.5.0)
+
+| # | Task | Why | First step |
+| --- | --- | --- | --- |
+| 1 | Windows PC smoke test of the 1.5.0 installer | Portable file dialogs/export, desktop asset reads, migration of real user data, 72 MB `write_export` and real clock windows are covered by tests/CI/browser only. | Run checklist items 25–28 in `docs/WINDOWS.md`, then the earlier checklist. |
+| 2 | Code-sign the Windows app and installers | Installers are unsigned; SmartScreen warns until signed. | Load a certificate, add signing to Release, rerun smoke test. |
+| 3 | Check a full 48 MB video portable round trip on Windows and in a browser | Tests use a small MP4 header; large-file memory, base64 size and 72 MB boundary were not exercised end to end. | Export a design with a near-48 MB video, import on another machine, play it back. |
 
 ## Done in this cycle (1.4.0)
 
