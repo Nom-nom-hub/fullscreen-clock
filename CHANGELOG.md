@@ -29,7 +29,10 @@ the newest published release.
 
 ### Shipped
 
-- Pending release.
+- **PR #28 merged** to `main` at `0bb8b4af4893a32804daa163620a9fd4835de1d3`; Windows PR checks run `51343873826` (`windows`) succeeded through `Run Rust tests`, `Run frontend tests`, `Typecheck` and `Build app and installers` (including the Tauri bundle) before merge. Temporary PR checks, import and landing helper workflows are removed from `main`; the `release/1.12.0` branch is deleted. Release run `51345858789` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`. Tag `v1.12.0` is at `f6414a54d02256f74de991e4fd191285ab467c92`.
+- **Assets:** `Fullscreen.Clock_1.12.0_x64-setup.exe` 2,875,624 bytes + `.sig` 452 bytes; `Fullscreen.Clock_1.12.0_x64_en-US.msi` 3,739,648 bytes + `.sig` 452 bytes; `latest.json` 759 bytes, version `1.12.0`, `pub_date` 2026-12-23T13:43:03.078Z. All asset URLs returned HTTP 200. `releases/latest` is `v1.12.0`, published 2026-12-23T13:43:08Z, not a draft and not a pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commit `8fc42af3109f4da2e2221f663ee225c333d9721c` “Landing site: New in 1.12.0”, authored `Teck`. The live page at 1600×900 and 1280×800 shows the hero `Version 1.12.0`, the nav link “New in 1.12.0”, the four “New in 1.12.0” cards (display identity, live one-clock placement, Displays section, safe fallback) and no horizontal overflow. Screenshots: `docs/screenshots/rel112-landing-1600.png`, `rel112-landing-1600-new112.png` and `rel112-landing-1280-new112.png`.
+- **Tests in CI:** Rust tests passed (16 test functions); frontend suite 53 files / 568 tests; Windows build and installer bundle passed. Local checks were the same frontend suite, `npx tsc --noEmit`, `npm run build`, marketplace validator (53 valid), validator selftest and host-name scan.
 
 ## 1.11.0 — 2026-12-23
 
