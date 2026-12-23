@@ -31,11 +31,12 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 - Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
 
-## What is new in 1.6.0
+## What is new in 1.7.0
 
-- **Collections with chosen order.** Group designs into named collections, reorder collections and the designs inside them, and move a design between collections. The Library shows collections as sections in your chosen order, plus an **Other designs** section for anything not grouped yet. Export set…, single-design export and backups carry collections on the same portable format; importing merges same-name collections while keeping existing members, and older files without collections still import cleanly.
-- **Clearer import merge controls.** Importing a design with the same name now opens a preview with counts for **new**, **replace**, **keep both** and **skip**. You choose per design: Replace keeps its id, collections, displays and saved windows; Keep both adds a renamed copy; Skip leaves the library unchanged. Built-in presets are never replaced. The whole set is validated and saved together, and skipping every design (including a backup bundle) changes nothing.
-- **Automatic day and night design.** Settings → Display has a Day and night design card for each display: pick a day design, a night design and the two switch hours. The display changes over on its own, including Present, Test, Open clock, restored windows and the fullscreen screensaver. Every open clock window is replaced at the switch while keeping its display, tone and always-on-top setting. Schedules survive a restart, a display with only one design set shows that design all day, and equal switch times keep the day design on. A single-display schedule keeps working when a second display is connected.
+- **Collections finished.** Drag collection handles to reorder collections, drag designs onto other designs to reorder them inside a collection, or drag a design onto a collection section to add or move it there. Every move also has keyboard and screen-reader controls (Move up, Move down, Add to collection / Move here), and each move is announced. Tick designs to bulk add them to a collection, move them into a collection, or export only the selected set.
+- **Desktop day/night switching lands together.** Open clock windows now update their design and tone in place from one shell command, with no reopen, no focus jump and no flash of the old design. Switches align to the minute boundary, rapid changes debounce, and a window opened during a switch gets the scheduled design.
+- **Upgrades checked.** Installing over 1.5.0 or 1.6.0 keeps the library, collections, saved clock windows, per-display assignments and day/night settings. The release body has a short upgrade note, and docs list the check steps.
+- **Defect fixes.** Backup bundles restore their settings again (with design references remapped); malformed saved collections no longer crash the Library; repeated names in one import file no longer overwrite each other; mixed-skip bundles do not leave empty collections; and the fallback screensaver follows the primary display assignment. The installer is still unsigned, so Windows SmartScreen may show a prompt.
 
 ## Screenshots
 
@@ -114,7 +115,7 @@ Styling uses CSS variables with dark-first tokens and a light theme; every contr
 
 - `npm run dev`: Vite dev server.
 - `npm run build`: typecheck and production build into `dist/`.
-- `npm test`: Vitest suite (405 tests, plus the marketplace validator self-test through `node marketplace/scripts/selftest.mjs`).
+- `npm test`: Vitest suite (456 tests, plus the marketplace validator self-test through `node marketplace/scripts/selftest.mjs`).
 - `npm run tauri build`: Windows installer (MSI + NSIS) from `src-tauri/` on a Windows machine with Rust and the Tauri CLI. The Release workflow runs the same build on every new version.
 
 See `docs/WINDOWS.md` for the Windows shell, installer configuration and native behaviours. See `docs/UPDATES.md` for releases and in-app updates. See [CHANGELOG.md](CHANGELOG.md) for release notes.
@@ -123,6 +124,7 @@ See `docs/WINDOWS.md` for the Windows shell, installer configuration and native 
 
 Verified on this Linux cloud machine, in a real browser (Chromium), on a local production build (`npm run build`, then serve `dist`) at the viewports named below. Earlier rounds also used the dev server. No hosted web copy is used:
 
+- Release 1.7.0, viewed in Chromium on the local dev build at 1600×900 and 1366×700 in dark and light, with no horizontal overflow: Library bulk selection bar, selected card states, Move 2 selected to a collection dialog, collection reorder by the Move up button and by dragging a collection handle, and the per-design move buttons. Screenshots: `docs/screenshots/rel170-library-bulk-*.png`, `rel170-bulk-move-dark-1600x900.png`. The real desktop update-event path and upgrade installs are left for a Windows PC.
 - Release 1.6.0, viewed in Chromium on the local dev build at 1600×900 and 1366×700 in dark and light, with no horizontal overflow: Library collection sections (two populated collections, one empty, Other designs), the Import designs preview dialog with counts and conflict choices, and Settings → Display → Day and night design with day/night selects, switch times, Night now badge and single-design note. Screenshots: `docs/screenshots/rel160-library-sections-*.png`, `rel160-import-dialog-dark-1600x900.png`, `rel160-settings-daynight-*.png`. Automated switching and desktop window replacement are covered by unit tests; a real Windows multi-window check is still left for a Windows PC.
 - Library, Studio, Utilities and Settings render without console or page errors, in dark and light theme.
 - Studio interactions: add element, drag, resize, undo/redo, 12h switch, rename, save, save-as-new, persistence across reload, export download, import of a valid design and of a hostile file (unknown element type, invalid time zone, script strings, `javascript:` image URL). The hostile file is sanitised and never runs code.

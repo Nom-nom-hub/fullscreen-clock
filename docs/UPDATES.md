@@ -12,6 +12,17 @@ Fullscreen Clock updates itself from GitHub Releases. The public repository is <
 
 Updates apply only to the Windows app. The browser build has no installer and always runs the code it was opened with.
 
+## Upgrading from an older version
+
+Version 1.7.0 keeps your data when you install it over 1.5.0 or 1.6.0. The library, collections and their order, saved clock windows, per-display assignments and day/night schedules all stay as they were. A 1.5.0 install has no day/night settings yet; those start empty with the current defaults.
+
+To check an upgrade:
+
+1. Install 1.7.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
+2. Open **Library**. Confirm your custom and imported designs are there, and that each collection still has the same designs in the same order.
+3. Open **Settings > Display**. Confirm **Saved clock windows**, the display assignments and the day/night schedules are intact. On an upgrade from 1.5.0, confirm the day/night fields start empty and the other settings are still set.
+4. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design.
+
 ## Publish a new version
 
 1. Raise the version number in all three files. They must match:

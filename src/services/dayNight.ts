@@ -58,6 +58,13 @@ export function timeOfDayPeriod(nowMinutes: number, dayStart: string, nightStart
   return minute >= day || minute < night ? 'day' : 'night';
 }
 
+/** Milliseconds until the next whole-minute boundary (always between 1 and 60000). */
+export function msUntilMinuteBoundary(now: number = Date.now()): number {
+  const safe = Number.isFinite(now) ? now : 0;
+  const rem = ((safe % 60_000) + 60_000) % 60_000;
+  return rem === 0 ? 60_000 : 60_000 - rem;
+}
+
 /** Local minutes after midnight for a Date or epoch milliseconds. */
 export function localMinutes(now: Date | number): number {
   const d = typeof now === 'number' ? new Date(now) : now;

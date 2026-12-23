@@ -96,7 +96,7 @@ export async function openClockWindow(
 ): Promise<string | null> {
   if (!isDesktop()) return null;
   try {
-    return await invoke<string>('open_clock', {
+    const label = await invoke<string>('open_clock', {
       designId,
       monitorId,
       displayKey: displayKey ?? null,
@@ -104,6 +104,9 @@ export async function openClockWindow(
       alwaysOnTop: alwaysOnTop ?? false,
       screensaver: screensaver ?? false,
     });
+    // Let the main window plan one more schedule pass now that this window exists to list.
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('fsc:clock-window-opened'));
+    return label;
   } catch (e) {
     console.warn('open_clock failed', e);
     return null;
@@ -121,6 +124,50 @@ export async function tryListClockWindows(): Promise<ClockWindowInfo[] | null> {
     return await invoke<ClockWindowInfo[]>('list_clock_windows');
   } catch (e) {
     console.warn('list_clock_windows failed', e);
+    return null;
+  }
+}
+
+export interface ClockWindowUpdate {
+  label: string;
+  designId: string;
+  theme?: 'auto' | 'dark' | 'light' | null;
+  /** Current design snapshot so a clock window with an older store shows the right revision. */
+  design?: unknown;
+}
+
+/** Update open clock windows in place (day/night switch) without reopening or focusing them. */
+export async function applyClockWindowUpdates(updates: ClockWindowUpdate[]): Promise<boolean> {
+  if (!isDesktop() || updates.length === 0) return true;
+  try {
+    await invoke<number>('apply_clock_updates', {
+      updates: updates.map((u) => ({
+        label: u.label,
+        designId: u.designId,
+        theme: u.theme === 'light' || u.theme === 'dark' ? u.theme : null,
+        design: u.design ?? null,
+      })),
+    });
+    return true;
+  } catch (e) {
+    console.warn('apply_clock_updates failed', e);
+    return false;
+  }
+}
+
+export interface ClockWindowUpdateState {
+  designId: string | null;
+  theme: 'auto' | 'dark' | 'light' | null;
+  design?: unknown;
+}
+
+/** Read the in-place update stored for this clock window in case the event arrived before the listener mounted. */
+export async function getClockWindowUpdate(label: string): Promise<ClockWindowUpdateState | null> {
+  if (!isDesktop()) return null;
+  try {
+    return await invoke<ClockWindowUpdateState | null>('get_clock_window_update', { label });
+  } catch (e) {
+    console.warn('get_clock_window_update failed', e);
     return null;
   }
 }

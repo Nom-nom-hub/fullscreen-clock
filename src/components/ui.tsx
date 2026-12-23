@@ -48,6 +48,7 @@ const ICONS: Record<string, string> = {
   timer: 'M12 7v5l3 2M9 2h6M12 2v3M12 21a8 8 0 100-16 8 8 0 000 16z',
   alarm: 'M12 7v5l3 2M12 21a8 8 0 100-16 8 8 0 000 16zM5 3L2 6M19 3l3 3',
   cloud: 'M7 18a4 4 0 01-.5-8 6 6 0 0111.5 1.5A3.5 3.5 0 0118 18z',
+  drag: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
   front: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',

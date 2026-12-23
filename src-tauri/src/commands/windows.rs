@@ -2,8 +2,10 @@
 //! Clock windows use labels `clock-<n>`. The main window is never closed from here.
 
 use crate::state::{lock_err, AppState, PendingOpenDesign};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::atomic::Ordering;
+use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// One open clock window. Built from the window URL (`?design=…&monitor=…&theme=…`).
@@ -16,6 +18,27 @@ pub struct ClockWindowInfo {
     pub theme: Option<String>,
     pub screensaver: bool,
     pub always_on_top: bool,
+}
+
+/// Design/theme last applied to a clock window in place (day/night switch).
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClockUpdateState {
+    pub design_id: Option<String>,
+    pub theme: Option<String>,
+    pub design: Option<serde_json::Value>,
+}
+
+#[derive(Clone)]
+struct ClockOverride {
+    design_id: Option<String>,
+    theme: Option<String>,
+    design: Option<serde_json::Value>,
+}
+
+fn clock_overrides() -> &'static Mutex<HashMap<String, ClockOverride>> {
+    static OVERRIDES: OnceLock<Mutex<HashMap<String, ClockOverride>>> = OnceLock::new();
+    OVERRIDES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>, bool, bool) {
@@ -36,7 +59,27 @@ fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option
             }
         }
     }
+    if let Ok(map) = clock_overrides().lock() {
+        if let Some(o) = map.get(window.label()) {
+            if o.design_id.is_some() {
+                design = o.design_id.clone();
+            }
+            if o.theme.is_some() {
+                theme = o.theme.clone();
+            }
+        }
+    }
     (design, monitor, theme, screensaver, always_on_top)
+}
+
+/// One open clock window to update in place at a day/night switch.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClockUpdate {
+    pub label: String,
+    pub design_id: Option<String>,
+    pub theme: Option<String>,
+    pub design: Option<serde_json::Value>,
 }
 
 fn sanitize_token(s: &str, max: usize) -> String {
@@ -135,6 +178,9 @@ pub fn open_clock_window(
         let _ = window.set_position(PhysicalPosition::new(x, y));
         let _ = window.set_size(PhysicalSize::new(w, h));
     }
+    if let Ok(mut map) = clock_overrides().lock() {
+        map.remove(label.as_str());
+    }
     let _ = window.set_fullscreen(true);
     if always_on_top == Some(true) {
         let _ = window.set_always_on_top(true);
@@ -194,6 +240,67 @@ pub fn list_clock_windows(app: AppHandle) -> Result<Vec<ClockWindowInfo>, String
 }
 
 /// Bring one clock window to the front.
+/// Apply day/night design and tone changes to open clock windows in place.
+/// Emits to every window in one pass without showing, moving or focusing any of them.
+#[tauri::command]
+pub fn apply_clock_updates(app: AppHandle, updates: Vec<ClockUpdate>) -> Result<u32, String> {
+    let mut applied = 0u32;
+    let mut errors: Vec<String> = Vec::new();
+    for update in updates {
+        if !update.label.starts_with("clock-") {
+            errors.push(format!("Not a clock window: {}", update.label));
+            continue;
+        }
+        let Some(window) = app.get_webview_window(&update.label) else {
+            errors.push(format!("Window {} not found.", update.label));
+            continue;
+        };
+        let theme = update.theme.as_deref().filter(|t| *t == "light" || *t == "dark").map(str::to_string);
+        let payload = serde_json::json!({
+            "designId": update.design_id,
+            "theme": theme,
+            "design": update.design.clone(),
+        });
+        // emit_to targets this one window; emit would broadcast the payload to every clock window.
+        match app.emit_to(update.label.as_str(), "clock-update", payload) {
+            Ok(()) => {
+                if let Ok(mut map) = clock_overrides().lock() {
+                    map.insert(
+                        update.label.clone(),
+                        ClockOverride {
+                            design_id: update.design_id,
+                            theme,
+                            design: update.design,
+                        },
+                    );
+                }
+                applied += 1;
+            }
+            Err(e) => errors.push(format!("Could not update {}: {e}", update.label)),
+        }
+    }
+    if errors.is_empty() {
+        Ok(applied)
+    } else {
+        Err(errors.join("; "))
+    }
+}
+
+/// Current in-place design/theme update for one clock window, read after its listener mounts.
+#[tauri::command]
+pub fn get_clock_window_update(app: AppHandle, label: String) -> Result<Option<ClockUpdateState>, String> {
+    if !label.starts_with("clock-") {
+        return Err("Not a clock window.".to_string());
+    }
+    let _ = app;
+    let map = clock_overrides().lock().map_err(|_| "Could not read clock window state.".to_string())?;
+    Ok(map.get(&label).map(|o| ClockUpdateState {
+        design_id: o.design_id.clone(),
+        theme: o.theme.clone(),
+        design: o.design.clone(),
+    }))
+}
+
 #[tauri::command]
 pub fn focus_clock(app: AppHandle, label: String) -> Result<(), String> {
     if !label.starts_with("clock-") {
@@ -257,6 +364,9 @@ pub fn close_clock(app: AppHandle, label: Option<String>) -> Result<(), String> 
             None => true,
         };
         if matches {
+            if let Ok(mut map) = clock_overrides().lock() {
+                map.remove(&win_label);
+            }
             window.close().map_err(|e| format!("Could not close {win_label}: {e}"))?;
         }
     }

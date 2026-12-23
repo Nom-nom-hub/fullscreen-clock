@@ -3064,3 +3064,106 @@ html[data-text-size='large'] {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============ 1.7.0: collection drag-and-drop, bulk select and keyboard paths ============ */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+  min-height: 2rem;
+}
+.bulk-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+  padding: 0 0.25rem;
+}
+.bulk-hint {
+  font-size: 0.74rem;
+  color: var(--text-3);
+  line-height: 1.4;
+}
+.design-card-select {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.55rem;
+  z-index: 5;
+  width: 1.85rem;
+  height: 1.85rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.45rem;
+  background: rgba(8, 9, 12, 0.55);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+.design-card-select input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.design-card .design-card-badge {
+  left: 2.65rem;
+}
+.design-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 10px 28px rgba(0, 0, 0, 0.22);
+}
+.design-card.is-dragging,
+.collection-section.is-dragging {
+  opacity: 0.55;
+}
+.design-card.is-drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+}
+.collection-section.is-drop-target {
+  border-radius: 0.6rem;
+  box-shadow: 0 0 0 1px var(--accent) inset;
+  background: var(--accent-softer);
+}
+.collection-drag-handle {
+  display: inline-grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-right: 0.1rem;
+  border-radius: 0.35rem;
+  color: var(--text-3);
+  cursor: grab;
+  vertical-align: middle;
+}
+.collection-drag-handle:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+.collection-drag-handle:active {
+  cursor: grabbing;
+}
+.collection-section-title {
+  align-items: center;
+}
+.collection-section-title h3 {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .bulk-hint {
+    flex-basis: 100%;
+  }
+}

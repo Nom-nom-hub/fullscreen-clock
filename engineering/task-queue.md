@@ -67,6 +67,16 @@ Updated: 2026-12-23 (UTC), cycle 1.6.0
 | 8 | Cut 1.3.9 and verify URLs | release | first run `51206718815` failed Rust test (revision-less test snapshots); test fixed in `cebb7d5`, tag moved; run `51209231562` success: 7 Rust tests, 32 files / 335 TS tests, installer 2,762,542 bytes HTTP 206, MSI 3,600,384 bytes HTTP 200, `latest.json` 1.3.9 (751 bytes), latest release v1.3.9 |
 | 9 | Landing, CHANGELOG, WINDOWS.md, README, engineering records | docs | `gh-pages` `bfdce5a` “Landing site: New in 1.3.9”, live shows New in 1.3.9 (2) and Version 1.3.9 (3); docs updated with real release facts
 
+## Done in cycle 1.7.0
+
+| # | Task | Type | Status |
+| --- | --- | --- | --- |
+| 1 | Upgrade lock-in tests for 1.5.0/1.6.0 + docs check + release body note | release | done; `tests/rel170-upgrade.test.ts`, `docs/UPDATES.md`, `docs/WINDOWS.md` item 34, `release.yml` |
+| 2 | Collection drag-and-drop ordering + bulk add/move/export + keyboard/screen-reader paths | feature | done; store, Library UI, live region, `tests/rel170-collections.test.ts` |
+| 3 | Atomic in-place desktop day/night switch, minute debounce, window opened during switch | feature | done in source; `apply_clock_updates` in Rust, debounce + follow-up pass; Rust CI only |
+| 4 | Defect pass over 1.6 collections/import/day-night with regression tests | fix | done; backup settings restore, malformed collections, duplicate Replace, mixed-skip empty collections, screensaver assignment |
+| 5 | Full checks, browser review, PR, tag `v1.7.0`, release assets, landing, docs | release | in progress |
+
 ## Next (ordered by value)
 
 | # | Task | Why | First step |

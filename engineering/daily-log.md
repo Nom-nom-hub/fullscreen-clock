@@ -1,5 +1,16 @@
 # Daily log
 
+## 2026-12-23 — cycle 1.7.0 (upgrades, collections drag/bulk, atomic day/night, defect pass, release)
+
+All times UTC.
+
+- **Upgrade lock-in.** Added `tests/rel170-upgrade.test.ts` (2 tests) for 1.5.0/1.6.0 saved state; added the upgrade section to `docs/UPDATES.md`, checklist item 34 to `docs/WINDOWS.md`, and the 1.5.0/1.6.0 upgrade + SmartScreen note to the Release workflow body.
+- **Collections finished.** Added HTML5 drag ordering for collections and designs, drag from Other designs into a collection, bulk select (checkboxes, select shown, add, move, export selected), bulk collection dialog with create-and-apply, keyboard move buttons with live-region announcements, and store methods for absolute collection/design moves and bulk add/move.
+- **Desktop day/night.** Added Rust `apply_clock_updates` and per-window overrides, frontend `applyClockWindowUpdates`, in-place `clock-update` handling in clock windows, 120 ms debounce, whole-minute `msUntilMinuteBoundary` timing, scheduled tone reset, and one follow-up pass when a window opens during a switch.
+- **Defect pass.** Fixed with regression tests: bundle settings restore with id remapping; malformed saved collection sanitisation; duplicate same-name import Replace overwriting one target; mixed-skip bundle creating empty collections; fallback screensaver ignoring primary display assignment.
+- **Checks.** Typecheck, full suite 45 files / 456 tests, build, validator (53 valid), selftest, host-name scan pass. Browser reviewed Library bulk/drag UI at 1600×900 and 1366×700 dark/light with zero horizontal overflow.
+- **Not checked on a real Windows PC:** real upgrade installs over 1.5.0/1.6.0, in-place WebView2 multi-window switching, a window opened at the switch, real Windows screensaver and native dialogs. Rust tests/build run in Release CI only.
+
 ## 2026-12-23 — cycle 1.6.0 (collections, import conflicts, day/night, defect pass, release)
 
 All times UTC.
