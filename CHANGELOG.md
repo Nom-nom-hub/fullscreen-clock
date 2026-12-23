@@ -40,6 +40,13 @@ the newest published release.
 - **Unsigned installer unchanged.** No code signing. Windows SmartScreen still warns on first run.
 - **Left for a real Windows PC:** pixel shift, night dimming and screen off inside native Tauri clock windows and the Windows screensaver; the real Windows sleep/resume event across an overnight schedule boundary; long-run GPU/CPU and memory in the Tauri app; and the installed 1.10.0 update over 1.9.0. Rust tests and the Windows build run in Release CI only.
 
+### Shipped
+
+- **PR #26 merged** to `main` at `c74aea8896a69be48a968475519a9decf1c29cea`; Windows PR checks run `51319305700` (`windows`) succeeded before merge. Temporary PR checks, import and landing helper workflows are removed from `main`; the `release/1.10.0` branch is deleted. Release run `51320967739` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`. Tag `v1.10.0` is at `bbf94868f32cf4a677e572283a1082b93ffe0379`.
+- **Assets:** `Fullscreen.Clock_1.10.0_x64-setup.exe` 2,842,477 bytes + `.sig` 452 bytes; `Fullscreen.Clock_1.10.0_x64_en-US.msi` 3,694,592 bytes + `.sig` 452 bytes; `latest.json` 759 bytes, version `1.10.0`, `pub_date` 2026-12-23T11:33:12.289Z. All asset URLs returned HTTP 200. `releases/latest` is `v1.10.0`, published 2026-12-23T11:33:17Z, not a draft and not a pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commit `d7423d07e4fe83b30fa5bca10e7c8f73448a9f21` “Landing site: New in 1.10.0”, authored `Teck`; Pages build `51320858090` succeeded. The live page at 1600×900 and 1280×800 shows the hero `Version 1.10.0`, the nav link “New in 1.10.0”, the four “New in 1.10.0” cards (pixel shift, night dimming, screen off hours, quieter long runs) and no horizontal overflow. Screenshots: `docs/screenshots/rel110-landing-1600.png`, `rel110-landing-new110.png` and `rel110-landing-1280.png`.
+- **Tests in CI:** Rust tests passed (11 test functions); frontend suite 51 files / 527 tests; Windows build and installer build passed. Local checks were the same frontend suite, `npx tsc --noEmit`, `npm run build`, marketplace validator (53 valid), validator selftest and host-name scan.
+
 ## 1.9.0 — 2026-12-23
 
 ### Added
