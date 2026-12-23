@@ -1,0 +1,45 @@
+name: rel170-helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run
+        required: true
+        default: sync
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.event.inputs.job == 'sync'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download snapshot
+        run: curl -fL --retry 4 -o /tmp/rel170.tar.gz 'https://tmpfiles.org/dl/1797998732.9344526f6e4bbf12/wKAF40WecC7G/rel170.tar.gz'
+      - name: Extract and push release branch
+        run: |
+          mkdir -p /tmp/src && tar -xzf /tmp/rel170.tar.gz -C /tmp/src
+          git config user.name 'Teck'
+          git config user.email 'ftwenty903@gmail.com'
+          git checkout -B release/1.7.0
+          rsync -a --delete --exclude='.git' /tmp/src/ ./
+          git add -A
+          git commit -m 'Release 1.7.0'
+          git push origin release/1.7.0 --force
+  tag:
+    if: github.event.inputs.job == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Tag v1.7.0
+        run: |
+          git config user.name 'Teck'
+          git config user.email 'ftwenty903@gmail.com'
+          git tag -f v1.7.0
+          git push origin refs/tags/v1.7.0 --force
