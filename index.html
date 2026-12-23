@@ -26,7 +26,7 @@
       <span class="brand-text">Fullscreen Clock</span>
     </a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#new160">New in 1.6.0</a>
+      <a href="#new170">New in 1.7.0</a>
       <a href="#features">Features</a>
       <a href="#presets">Presets</a>
       <a href="#download">Download</a>
@@ -49,7 +49,7 @@
         <div class="hero-date" id="hero-date">&nbsp;</div>
       </div>
 
-      <p class="hero-kicker reveal">A premium clock design platform for Windows · Version 1.6.0</p>
+      <p class="hero-kicker reveal">A premium clock design platform for Windows · Version 1.7.0</p>
       <h1 class="hero-tagline reveal">Turn any screen into a clock<br /><span>worth staring at.</span></h1>
       <div class="hero-actions reveal">
         <a class="btn btn-primary" href="#download">
@@ -71,11 +71,11 @@
       <div class="stat"><strong>0</strong><span>accounts required</span></div>
     </section>
 
-    <!-- NEW IN 1.6.0 -->
-    <section class="section" id="new160">
+    <!-- NEW IN 1.7.0 -->
+    <section class="section" id="new170">
       <div class="section-head reveal">
-        <span class="eyebrow">New in 1.6.0</span>
-        <h2>Day and night switch on their own.<br /><span class="dim">Collections that keep your order, and import choices you can see before anything changes.</span></h2>
+        <span class="eyebrow">New in 1.7.0</span>
+        <h2>Collections you can drag, bulk and keep in order.<br /><span class="dim">Day and night now switch every open window in place, together, without a focus jump.</span></h2>
       </div>
 
       <div class="bento">
@@ -83,8 +83,8 @@
           <div class="card-icon">
             <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M18 16l2 2-2 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
-          <h3>Collections in your chosen order</h3>
-          <p>Group designs into named collections, reorder the collections and the designs inside them, and move a design between collections. The Library shows each collection as its own section in your order, plus an <strong>Other designs</strong> section for anything not grouped yet. Export set…, single-design export and backups carry collections on the portable format. Importing merges same-name collections without dropping existing members, and older files without collections still import cleanly.</p>
+          <h3>Collections, finished</h3>
+          <p>Drag collection handles to reorder them, drag designs onto other designs to reorder inside a collection, or drag a design onto a collection section to add or move it there. Every move also has keyboard and screen-reader controls with announcements. Tick designs to bulk add them to a collection, move them into a collection, or export just the selected set.</p>
           <div class="tags"><span>Library</span><span>Order</span><span>Portable files</span></div>
         </article>
 
@@ -101,8 +101,8 @@
           <div class="card-icon">
             <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4l2.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
-          <h3>Automatic day and night design</h3>
-          <p>Pick a day design and a night design for each display and set the switch hours in Settings → Display. The display changes over on its own, including Present, Test, Open clock, restored windows and the fullscreen screensaver, and every open clock window is replaced at the switch while keeping its display, tone and always-on-top setting. Schedules survive a restart, a display with only one design never goes blank, equal switch times keep the day design on, and changes settle at the minute boundary without flip-flopping.</p>
+          <h3>Day and night land together</h3>
+          <p>Every open clock window now updates in place from one shell command at the minute boundary: no window reopens, no focus jump and no flash of the old design. The window keeps its display, tone and always-on-top setting. A clock window opened during a switch still gets the right design, and rapid schedule changes are queued instead of dropped.</p>
           <div class="tags"><span>Day / Night</span><span>Screensaver</span><span>Clock windows</span></div>
         </article>
 
@@ -110,8 +110,8 @@
           <div class="card-icon">
             <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l4 4L19 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
-          <h3>Edge cases fixed before release</h3>
-          <p>Skipping every design in a backup bundle no longer creates empty collections or adds alarms. A replace whose target design vanished is skipped instead of adding a surprise design. A single-display schedule keeps working when you connect a second display. Creating a collection with an existing name adds the design instead of toggling it out, duplicate collection names are refused, and a saved clock window remembers the design you chose rather than the period that happened to be showing.</p>
+          <h3>Upgrades and fixes under the hood</h3>
+          <p>Installing over 1.5.0 or 1.6.0 keeps your library, collections, saved clock windows, display assignments and day/night settings. Backup bundles restore their settings again, malformed saved collections no longer crash, repeated names in one import file cannot overwrite each other, mixed-skip bundles do not leave empty collections, and the fallback screensaver follows the primary display assignment.</p>
           <div class="tags"><span>Defect pass</span><span>Reliability</span><span>Review fixes</span></div>
         </article>
       </div>
@@ -451,7 +451,7 @@
             <svg viewBox="0 0 24 24" fill="none"><path d="M5 19V5m0 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9 15l3-4 2.5 2L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
           <h3>Fast, quiet, yours</h3>
-          <p>One shared time engine ticks on real second boundaries. Stopwatch, countdown and pomodoro use monotonic timers. An optional overlay shows FPS, frame time, memory and DOM nodes if you like numbers. High contrast, larger text, keyboard hints and reduced motion are built in. It updates itself from inside the app when a new signed release is out. Version 1.6.0 adds ordered collections, import merge controls with counts, and automatic day/night designs across displays, the screensaver and open clock windows.</p>
+          <p>One shared time engine ticks on real second boundaries. Stopwatch, countdown and pomodoro use monotonic timers. An optional overlay shows FPS, frame time, memory and DOM nodes if you like numbers. High contrast, larger text, keyboard hints and reduced motion are built in. It updates itself from inside the app when a new signed release is out. Version 1.7.0 adds drag-and-drop collection order, bulk add/move/export, in-place day/night switching for open clock windows, and upgrade-safe data.</p>
         </article>
       </div>
     </section>
@@ -499,7 +499,7 @@
       <div class="download-panel reveal">
         <span class="eyebrow">Windows 10 · Windows 11</span>
         <h2>Put a clock on it.</h2>
-        <p class="download-copy">Download the installer, run it once, and your screen becomes whatever time you want it to be. Version 1.6.0 includes ordered collections, import controls for replace, keep both and skip, automatic day and night designs per display, and a round of edge-case fixes. It checks for updates by itself from then on. The app is free and the source is open.</p>
+        <p class="download-copy">Download the installer, run it once, and your screen becomes whatever time you want it to be. Version 1.7.0 finishes collections with drag ordering and bulk actions, switches open clock windows in place at the minute boundary, and keeps your data when upgrading from 1.5.0 or 1.6.0. It checks for updates by itself from then on. The app is free and the source is open.</p>
         <div class="download-actions">
           <a class="btn btn-primary btn-large" href="https://github.com/Nom-nom-hub/fullscreen-clock/releases/latest" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
