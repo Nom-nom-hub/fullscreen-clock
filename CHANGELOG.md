@@ -4,6 +4,28 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.7.2 — 2026-12-23
+
+### Fixed
+
+- **Light theme contrast.** Light-theme accent, accent-strong, danger, muted text and ok tokens are darker, with softer accent and danger fills to match; the light primary button gradient is darker and dark danger hover text uses the readable ink. Text, labels, badges and helper text in the light theme are easier to read.
+- **Focus rings are visible again.** A global `:focus-visible` rule keeps a clear ring on primary buttons, range sliders, selected cards and other controls that set their own shadow. The Word Clock palette glyph label uses `PAST` so it is not clipped.
+- **Correct version in About.** Settings → About reads the app version from `packageInfo.version` instead of falling back to `1.0.0` in the web build, and shows `1.7.2`.
+- **Marketplace preview badges.** Preview kind badges use a dark backdrop with light text so they stay readable over preview images.
+- **Audit and refactor carried in this release.** Library and store helpers were split into `collectionHelpers` and `importHelpers` with no behavior change; 17 before/after audit screenshots and the numbered 1.7.1 Windows checklist were added in PR #21. No new look or design changes beyond the merged audit fixes.
+
+### Shipped
+
+- **Version bump and tag:** `1.7.2` in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, committed as `1712f894622a0dfb3c8ad31e26532537530ceb31`; `v1.7.2` tagged at the same commit. Release run `51273609195` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`.
+- **Assets:** `Fullscreen.Clock_1.7.2_x64-setup.exe` 2,817,578 bytes + `.sig` 448 bytes; `Fullscreen.Clock_1.7.2_x64_en-US.msi` 3,674,112 bytes + `.sig` 448 bytes; `latest.json` 751 bytes version `1.7.2`. Installer, MSI, both `.sig` files, `latest.json` and the release page all returned HTTP 200; `releases/latest` is `v1.7.2`, not a draft and not a pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commit `2ccb5c56410bc5faa882a5ac2de9979efee620f2` “Landing site: New in 1.7.2” authored `Teck`; live page checked at 1600×900 and 1280×800 shows version `1.7.2`, has no `1.7.1` text, and has no horizontal overflow. Temporary helper workflows removed from `main`.
+
+### Notes
+
+- Version 1.7.2 in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. Suite: 47 files, 471 tests. `npx tsc --noEmit`, `npm run build`, marketplace validator (53 submissions valid), validator self-test and repository host-name scan pass. No unmerged look or token changes.
+- **Unsigned installer unchanged.** No code-signing changes. Windows SmartScreen still warns on first run.
+- **Left for a real Windows PC:** checking the light theme, keyboard focus rings and the About version in the installed 1.7.2 app, and the in-app updater flow to 1.7.2 from an older release.
+
 ## 1.7.1 — 2026-12-23
 
 ### Fixed
@@ -86,7 +108,7 @@ the newest published release.
 
 - **12-hour setting now applies to every clock, design, preview and window.** Older custom and imported designs could store an explicit `hourCycle: "24h"` (or word-clock `mode: "24h"`) and silently override Settings → Time → Hour cycle, so switching to 12-hour left them on 24-hour. A one-time 1.5.0 migration (`hour-cycle-inherit-all-designs`) switches every non-built-in design, including saved variants, to follow the app setting; installed marketplace designs keep the earlier 1.3.9 migration rules, and a format chosen after the migration is kept. The setting reaches Digital, Flip, Binary, Word, World, Ambient and Analog clocks, Library/Studio/marketplace previews, monitor windows and the screensaver. A design that deliberately keeps its own format is marked `Own 12-hour/24-hour format` on its Library card, listed in Settings → Time, and shown in a Studio banner and Inspector notice with a **Use app setting** button.
 - **Settings → Display single-display card review.** On one display the Saved clock windows row showed both **Primary display** and **This display** for the same screen. It now shows the display once as a disabled **This display** picker (or the real display name), and the card text says “Design, clock tone and always-on-top.” The Open clock windows card keeps its empty state on one display.
-- **Quiet polish.** Backup list failures now show “Could not read your backups: …” instead of pretending there are no backups, and backup/restore/delete failures show plain error toasts. The Open clock windows card shows “Open clock windows could not be checked. Try again.” with a Refresh button when the check fails. Library empty states say “No designs match” for a search/filter miss and “No designs yet” for a truly empty library. Library cards are labelled groups with real buttons, so keyboard and screen-reader users no longer tab through a fake button that wraps other buttons.
+- **Quiet polish.** Backup list failures now show “Could not read your backups: …” instead of pretending there are no backups, and backup/restore/delete failures show plain error toasts. The Open clock windows card shows “Open clock windows could not be checked. Try again.” with a Refresh button when the check fails. Library empty states say “No designs match” for a search/filter miss and “No designs yet” only for a truly empty library. Library cards are labelled groups with real buttons, so keyboard and screen-reader users no longer tab through a fake button that wraps other buttons.
 
 ### Added
 

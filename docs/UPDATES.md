@@ -2,7 +2,13 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
-## What is new in 1.7.1
+## What is new in 1.7.2
+
+- The light theme is easier to read. Text, labels, badges and buttons now have stronger contrast.
+- Focus rings are visible again on primary buttons, sliders and selected cards.
+- The About page now shows the correct app version.
+
+## What was new in 1.7.1
 
 - Saved clock windows now stay on the right monitor when Windows reorders displays.
 - Imported designs no longer lose videos that are only used in a variant.
@@ -21,11 +27,11 @@ Updates apply only to the Windows app. The browser build has no installer and al
 
 ## Upgrading from an older version
 
-Version 1.7.1 keeps your data when you install it over 1.5.0, 1.6.0 or 1.7.0. The library, collections and their order, saved clock windows, per-display assignments and day/night schedules all stay as they were. A 1.5.0 install has no day/night settings yet; those start empty with the current defaults.
+Version 1.7.2 keeps your data when you install it over 1.5.0, 1.6.0, 1.7.0 or 1.7.1. The library, collections and their order, saved clock windows, per-display assignments and day/night schedules all stay as they were. A 1.5.0 install has no day/night settings yet; those start empty with the current defaults.
 
 To check an upgrade:
 
-1. Install 1.7.1 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
+1. Install 1.7.2 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
 2. Open **Library**. Confirm your custom and imported designs are there, and that each collection still has the same designs in the same order.
 3. Open **Settings > Display**. Confirm **Saved clock windows**, the display assignments and the day/night schedules are intact. On an upgrade from 1.5.0, confirm the day/night fields start empty and the other settings are still set.
 4. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design.

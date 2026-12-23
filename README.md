@@ -31,12 +31,13 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 - Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
 
-## What is new in 1.7.1
+## What is new in 1.7.2
 
-- **Saved clock windows stay on the right monitor** when Windows reorders displays.
-- **Imported designs keep videos used only in a variant.** Video cleanup now checks variants too.
-- **No video deletion mid-import.** A video removed while an import is running is not deleted until the import finishes.
-- **A failed video no longer retries in a loop.** Its error message stays visible instead of clearing and retrying. The installer is still unsigned, so Windows SmartScreen may show a prompt.
+- **The light theme is easier to read.** Text, labels, badges and buttons now have stronger contrast.
+- **Focus rings are visible again.** Keyboard focus shows clearly on primary buttons, sliders and selected cards.
+- **About shows the correct version.** The web build now shows the real app version instead of `1.0.0`.
+
+The installer is still unsigned, so Windows SmartScreen may show a prompt. The 1.7.1 fixes — saved clock windows on reordered displays, variant-only videos, mid-import video safety and failed-video errors — are included.
 
 ## Screenshots
 
