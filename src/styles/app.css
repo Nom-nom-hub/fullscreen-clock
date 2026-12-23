@@ -3403,3 +3403,34 @@ html[data-text-size='large'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Always-on care settings: one dense section for pixel shift, night dimming and screen off hours. */
+.care-card .card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.daynight-grid.care-time-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 34rem;
+}
+.care-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem 1rem;
+  align-items: end;
+  margin-top: 0.7rem;
+}
+.care-sliders .slider {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .care-sliders {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .daynight-grid.care-time-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -10,6 +10,7 @@ import { newId } from '../schema/defaults';
 import { ASPECT_CLASSES, ASPECT_LABELS, ASPECT_LONG_LABELS, PREVIEW_VIEWPORTS, resolveResponsiveDesign, safeRectFor } from '../layout/responsive';
 import { useTimelinePreview } from './TimelinePanel';
 import { elementsAtPoint, nextStackElement } from './stackPick';
+import { nightDimmingForDisplay, nightDimmingPreview } from '../services/alwaysOnCare';
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -28,6 +29,7 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
   const lastClick = useRef<{ key: string; x: number; y: number; id: string } | null>(null);
 
   const themedDesign = useMemo(() => (design ? adaptDesignToTheme(design, resolveClockTheme(app.settings)) : null), [design, app.settings]);
+  const nightPreview = useMemo(() => nightDimmingPreview(nightDimmingForDisplay(app.settings.care, 'primary')), [app.settings.care]);
   const previewViewport = useMemo(() => {
     const baseW = design?.canvas.width ?? 1920;
     const baseH = design?.canvas.height ?? 1080;
@@ -345,6 +347,11 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
             {ELEMENT_REGISTRY[single.type].label} · {Math.round(single.size.width)} × {Math.round(single.size.height)}
           </span>
         ) : null}
+        {state.nightPreview ? (
+          <span className="hud-pill is-accent hud-info" data-night-preview-pill>
+            <Icon name="moon" size={13} /> Night dimming preview · {nightPreview.percent}% dim · {nightPreview.warmthPercent}% warm
+          </span>
+        ) : null}
       </div>
       {!state.preview ? (
         <div className="canvas-shape-bar" role="group" aria-label="Layout shape preview">
@@ -363,6 +370,16 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
         </div>
       ) : null}
       <div className="canvas-hud-right">
+        <button
+          type="button"
+          aria-label="Preview night dimming"
+          aria-pressed={state.nightPreview}
+          className={`hud-pill hud-tool ${state.nightPreview ? 'is-accent' : ''}`}
+          onClick={() => editorStore.setFlag('nightPreview', !state.nightPreview)}
+          title={`Preview night dimming (${nightPreview.percent}% dim, ${nightPreview.warmthPercent}% warm)`}
+        >
+          <Icon name="moon" size={14} />
+        </button>
         {!state.preview ? (
           <>
             <button type="button" aria-label="Show grid" aria-pressed={state.showGrid} className={`hud-pill hud-tool ${state.showGrid ? 'is-accent' : ''}`} onClick={() => editorStore.setFlag('showGrid', !state.showGrid)} title="Show grid">
@@ -444,6 +461,12 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
                 ))}
               </div>
             </Stage>
+            {state.nightPreview ? (
+              <div className="ed-night-preview" aria-hidden="true" data-ed-night-preview data-dim={nightPreview.dimOpacity} data-warm={nightPreview.warmthOpacity}>
+                <div className="care-warm" style={{ opacity: nightPreview.warmthOpacity }} />
+                <div className="care-dim" style={{ opacity: nightPreview.dimOpacity }} />
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

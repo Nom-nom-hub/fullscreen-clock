@@ -612,7 +612,10 @@
 }
 .fsc-progress-fill {
   height: 100%;
-  transition: width 0.4s linear;
+  transform-origin: left center;
+  /* Animate the compositor-only transform, never width: width transitions forced a layout every frame. */
+  transition: transform 0.4s linear;
+  will-change: transform;
 }
 .fsc-progress-label {
   letter-spacing: 0.18em;
@@ -873,6 +876,74 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+}
+/* Pixel shift wrapper: the stage is overscanned slightly so small offsets never expose an edge. */
+.clock-mode-shift {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  will-change: transform;
+}
+/* Night dimming: black for brightness and a warm multiply layer for colour temperature. */
+.care-layers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.care-warm,
+.care-dim {
+  position: absolute;
+  inset: 0;
+  transition: opacity 1.5s ease;
+}
+.care-warm {
+  background: rgb(255, 156, 74);
+  mix-blend-mode: multiply;
+}
+.care-dim {
+  background: #000;
+}
+.care-off-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 9600;
+  background: #000;
+  pointer-events: none;
+}
+.care-off-note {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4rem;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 11, 15, 0.74);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.clock-mode.is-idle .care-off-note {
+  opacity: 0;
+}
+.ed-night-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-reduced-motion="true"] .care-warm,
+[data-reduced-motion="true"] .care-dim {
+  transition: none !important;
 }
 /* Playlist cross-fade: the previous design stays under the incoming stage. */
 .clock-mode-stage-under {

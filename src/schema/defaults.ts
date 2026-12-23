@@ -1,5 +1,6 @@
 import type {
   Alarm,
+  AlwaysOnCareSettings,
   Background,
   Design,
   DesignElement,
@@ -7,6 +8,9 @@ import type {
   ElementStyle,
   ElementType,
   Gradient,
+  NightDimmingSchedule,
+  PixelShiftSettings,
+  ScreenOffSchedule,
   Settings,
   ShortcutMap,
 } from './types';
@@ -286,6 +290,26 @@ export const DEFAULT_SHORTCUTS: ShortcutMap[] = [
   { id: 'screensaver', label: 'Start screensaver (global)', accel: 'Mod+Alt+L', scope: 'global' },
 ];
 
+export function defaultPixelShiftSettings(): PixelShiftSettings {
+  return { enabled: true, amount: 6 };
+}
+
+export function defaultNightDimmingSchedule(): NightDimmingSchedule {
+  return { enabled: false, start: '22:00', end: '07:00', amount: 0.55, rampMinutes: 10, warmth: 0.6 };
+}
+
+export function defaultScreenOffSchedule(): ScreenOffSchedule {
+  return { enabled: false, start: '23:00', end: '07:00' };
+}
+
+export function defaultAlwaysOnCare(): AlwaysOnCareSettings {
+  return {
+    pixelShift: defaultPixelShiftSettings(),
+    nightDimming: {},
+    screenOff: {},
+  };
+}
+
 export function defaultSettings(): Settings {
   return {
     theme: 'dark',
@@ -313,6 +337,7 @@ export function defaultSettings(): Settings {
     backups: { auto: true, intervalMinutes: 15, keep: 10 },
     history: { enabled: true, maxPerDesign: 20 },
     screensaver: { enabled: false, idleMinutes: 10, mode: 'fullscreen', exitOnInput: true },
+    care: defaultAlwaysOnCare(),
     accessibility: { highContrast: false, largeText: false, underlineLinks: false, keyboardHints: true },
     performance: { showOverlay: false, showOnClocks: false },
     windows: { saved: [], restoreOnLaunch: true },

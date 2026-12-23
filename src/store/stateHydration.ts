@@ -14,6 +14,7 @@ import { applyDesignRemap, dedupeDesigns } from '../services/dedupe';
 import { sanitizeMarketplaceData } from '../services/marketplace';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
 import { sanitizeDayNightMap } from '../services/dayNight';
+import { sanitizeAlwaysOnCare } from '../services/alwaysOnCare';
 import { PLAYLISTS_MIGRATION, STATE_SCHEMA_VERSION, sanitizePlaylist, sanitizePlaylists } from '../services/playlist';
 import { sanitizeCollections } from './collectionHelpers';
 import type { AppState } from './appStore';
@@ -98,7 +99,7 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
     const cur = (base as Record<string, unknown>)[k];
     // Keyed maps (monitor assignments / overrides) must be replaced, not merged, so clearing an entry works.
-    if ((k === 'assignments' || k === 'overrides' || k === 'dayNight') && v && typeof v === 'object' && !Array.isArray(v)) {
+    if ((k === 'assignments' || k === 'overrides' || k === 'dayNight' || k === 'nightDimming' || k === 'screenOff') && v && typeof v === 'object' && !Array.isArray(v)) {
       out[k] = { ...(v as Record<string, unknown>) };
     } else if (cur && typeof cur === 'object' && !Array.isArray(cur) && v && typeof v === 'object' && !Array.isArray(v)) {
       out[k] = deepMerge(cur, v);
@@ -207,6 +208,7 @@ export function buildSettings(raw: unknown): Settings {
   }
   settings.monitors = { ...settings.monitors, playlists: cleanPlaylists };
   if (typeof settings.monitors.reconcileOnChange !== 'boolean') settings.monitors = { ...settings.monitors, reconcileOnChange: defaults.monitors.reconcileOnChange };
+  settings.care = sanitizeAlwaysOnCare(settings.care);
   for (const key of ['backups', 'history', 'screensaver', 'accessibility', 'performance'] as const) {
     if (!settings[key] || typeof settings[key] !== 'object' || Array.isArray(settings[key])) {
       (settings as unknown as Record<string, unknown>)[key] = defaults[key];

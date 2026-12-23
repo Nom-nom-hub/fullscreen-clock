@@ -154,6 +154,7 @@ interface Subscription {
 export class TimeService {
   private subs = new Set<Subscription>();
   private raf: number | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
   private frameLimit = 60;
   private lastFrameAt = 0;
   private boundVisibility: (() => void) | null = null;
@@ -175,11 +176,12 @@ export class TimeService {
   /**
    * Subscribe with a cadence in milliseconds.
    * 16 = every animation frame; 1000 = at each second boundary; 60000 = each minute boundary.
+   * Fast listeners (< 100 ms, such as milliseconds or smooth analog hands) use a frame loop.
+   * Every normal listener uses one shared timer aligned to its next real boundary.
    */
   subscribe(cb: Listener, interval = 1000): () => void {
     const sub: Subscription = { cb, interval, last: -Infinity, active: true };
     this.subs.add(sub);
-    this.ensureLoop();
     // First call is deferred to the next frame for frame listeners; boundary listeners fire now.
     if (interval >= 100) {
       sub.last = Math.floor(this.now() / interval) * interval;
@@ -189,31 +191,80 @@ export class TimeService {
         console.error('time subscriber failed', e);
       }
     }
+    this.ensureLoop();
     return () => {
       sub.active = false;
       this.subs.delete(sub);
       if (this.subs.size === 0) this.stop();
+      else this.ensureLoop();
     };
   }
 
   /** Wake every subscriber immediately (e.g. after tab becomes visible or system resumes). */
   resync() {
     for (const s of this.subs) s.last = -Infinity;
-    this.ensureLoop();
+    this.ensureLoop(true);
   }
 
   private isHidden(): boolean {
     return typeof document !== 'undefined' && document.visibilityState === 'hidden';
   }
 
-  private ensureLoop() {
-    if (typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
-    if (this.raf !== null) return;
-    if (this.isHidden() || this.subs.size === 0) {
+  private hasFastSubscriber(): boolean {
+    for (const s of this.subs) if (s.active && s.interval < 100) return true;
+    return false;
+  }
+
+  private canRaf(): boolean {
+    return typeof requestAnimationFrame === 'function';
+  }
+
+  private cancelTimer() {
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private cancelRaf() {
+    if (this.raf !== null && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.raf);
+    this.raf = null;
+  }
+
+  /** Milliseconds until the next boundary any timer subscriber needs. */
+  private nextTimerDelay(now = Date.now()): number {
+    let delay = 60_000;
+    for (const s of this.subs) {
+      if (!s.active) continue;
+      const interval = Math.max(1, s.interval);
+      if (s.last === -Infinity || now - s.last >= interval - 1) return 0;
+      const next = Math.floor(now / interval) * interval + interval;
+      delay = Math.min(delay, Math.max(1, next - now));
+    }
+    return Math.max(0, delay);
+  }
+
+  private ensureLoop(forceImmediate = false) {
+    if (this.subs.size === 0) {
+      this.stop();
+      return;
+    }
+    if (this.isHidden()) {
+      this.cancelTimer();
+      this.cancelRaf();
       this.attachWakeListeners();
       return;
     }
-    this.raf = requestAnimationFrame(this.frame);
+    const fast = this.hasFastSubscriber() && this.canRaf();
+    if (fast) {
+      this.cancelTimer();
+      if (this.raf === null) this.raf = requestAnimationFrame(this.frame);
+      return;
+    }
+    this.cancelRaf();
+    if (forceImmediate) this.cancelTimer();
+    if (this.timer !== null) return;
+    this.timer = setTimeout(this.onTimer, this.nextTimerDelay());
   }
 
   private attachWakeListeners() {
@@ -223,27 +274,14 @@ export class TimeService {
     };
     document.addEventListener('visibilitychange', this.boundVisibility);
     this.boundFocus = () => this.resync();
-    window.addEventListener('focus', this.boundFocus);
+    if (typeof window !== 'undefined') window.addEventListener('focus', this.boundFocus);
   }
 
-  private frame = (ts: number) => {
-    this.raf = null;
-    if (this.subs.size === 0) return;
-    if (this.isHidden()) {
-      this.attachWakeListeners();
-      return;
-    }
-    const frameGap = 1000 / this.frameLimit;
-    if (this.lastFrameAt && ts - this.lastFrameAt < frameGap - 1.5) {
-      this.raf = requestAnimationFrame(this.frame);
-      return;
-    }
-    this.lastFrameAt = ts;
-    const now = Date.now();
+  private fire(now: number) {
     for (const s of Array.from(this.subs)) {
       if (!s.active) continue;
       if (now - s.last >= s.interval - 1) {
-        // Align to real boundaries so 1s ticks land on the second, not on the rAF frame.
+        // Align to real boundaries so 1s ticks land on the second, not on the timer wake.
         s.last = s.interval >= 100 ? Math.floor(now / s.interval) * s.interval : now;
         try {
           s.cb(now);
@@ -252,16 +290,55 @@ export class TimeService {
         }
       }
     }
-    if (this.subs.size > 0 && !this.isHidden()) {
+  }
+
+  private onTimer = () => {
+    this.timer = null;
+    if (this.subs.size === 0) {
+      this.stop();
+      return;
+    }
+    if (this.isHidden()) {
+      this.ensureLoop();
+      return;
+    }
+    if (this.hasFastSubscriber() && this.canRaf()) {
+      this.ensureLoop();
+      return;
+    }
+    this.fire(Date.now());
+    this.ensureLoop();
+  };
+
+  private frame = (ts: number) => {
+    this.raf = null;
+    if (this.subs.size === 0) return;
+    if (this.isHidden()) {
+      this.ensureLoop();
+      return;
+    }
+    if (!this.hasFastSubscriber()) {
+      // The last frame-rate listener went away: switch to the shared boundary timer.
+      this.ensureLoop();
+      return;
+    }
+    const frameGap = 1000 / this.frameLimit;
+    if (this.lastFrameAt && ts - this.lastFrameAt < frameGap - 1.5) {
+      this.raf = requestAnimationFrame(this.frame);
+      return;
+    }
+    this.lastFrameAt = ts;
+    this.fire(Date.now());
+    if (this.subs.size > 0 && !this.isHidden() && this.hasFastSubscriber()) {
       this.raf = requestAnimationFrame(this.frame);
     } else {
-      this.attachWakeListeners();
+      this.ensureLoop();
     }
   };
 
   private stop() {
-    if (this.raf !== null && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.raf);
-    this.raf = null;
+    this.cancelRaf();
+    this.cancelTimer();
     if (this.boundVisibility && typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.boundVisibility);
       this.boundVisibility = null;
