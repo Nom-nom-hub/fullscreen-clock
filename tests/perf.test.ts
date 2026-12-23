@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { gridColumns, virtualGridWindow, VIRTUAL_OVERSCAN_ROWS } from '../src/library/virtualGrid';
 import { summarizeFrames } from '../src/services/perf';
 
 describe('performance frame summary', () => {
@@ -28,5 +30,48 @@ describe('performance frame summary', () => {
     expect(s.avgFrameMs).toBe(16);
     expect(Number.isInteger(s.fps * 10)).toBe(true);
     expect(Number.isInteger(s.worstFrameMs * 10)).toBe(true);
+  });
+});
+
+describe('virtual Library grid guards', () => {
+  const windowAt = (scrollTop: number, totalHeight = 0) =>
+    virtualGridWindow({
+      count: 211,
+      columns: gridColumns(1282.8, 18.4),
+      rowHeight: 292.5,
+      gap: 18.4,
+      scrollTop,
+      viewportHeight: 900,
+      gridTop: 345.9,
+      overscan: VIRTUAL_OVERSCAN_ROWS,
+    });
+
+  it('renders only the visible rows plus a small buffer for a 211-card library', () => {
+    expect(gridColumns(1282.8, 18.4)).toBe(4);
+    const top = windowAt(0);
+    expect(top.totalRows).toBe(53);
+    expect(top.startRow).toBe(0);
+    const rowsShown = top.endRow - top.startRow + 1;
+    expect(rowsShown).toBeLessThanOrEqual(2 + VIRTUAL_OVERSCAN_ROWS + 1);
+    expect(rowsShown * 4).toBeLessThan(211);
+  });
+
+  it('keeps the last row reachable at the bottom of the scroll range', () => {
+    const top = windowAt(0);
+    const bottom = windowAt(top.totalHeight + 48 - 900);
+    expect(bottom.endRow).toBe(52);
+    expect(bottom.startRow).toBeGreaterThan(40);
+    expect(bottom.totalHeight).toBe(top.totalHeight);
+  });
+
+  it('Library mounts cards through VirtualDesignGrid instead of rendering every card at once', () => {
+    const library = readFileSync('src/library/Library.tsx', 'utf8');
+    expect(library).toContain('<VirtualDesignGrid');
+    expect(library).not.toMatch(/\.map\(\(d\)\s*=>\s*renderDesignCard/);
+    expect(library).not.toContain('visible.map((d) => renderDesignCard');
+    const grid = readFileSync('src/library/VirtualDesignGrid.tsx', 'utf8');
+    expect(grid).toContain('virtualGridWindow');
+    expect(grid).toContain('designs.slice(');
+    expect(grid).not.toContain('designs.map(');
   });
 });

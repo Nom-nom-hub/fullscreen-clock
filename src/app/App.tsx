@@ -21,6 +21,7 @@ import { assignedMonitorFor, reconcileAssignments, monitorKey, migrateSavedWindo
 import { effectiveDesignForMonitor, planClockWindowScheduleUpdates, scheduleForMonitor } from '../services/dayNight';
 import { useMinuteNow } from '../services/useMinuteNow';
 import { hydrateVideoAssets } from '../services/videoBackground';
+import { idleWhenFree } from '../services/idle';
 import { checkForUpdate } from '../services/updater';
 import { applyAccessibility } from '../services/accessibility';
 import { perfResync } from '../services/perf';
@@ -140,6 +141,8 @@ export function App() {
     });
   };
 
+  const marketplaceWarmRef = useRef(false);
+
   /* ---------------- Boot ---------------- */
   useEffect(() => {
     void appStore.init();
@@ -149,6 +152,24 @@ export function App() {
       void hydrateVideoAssets();
     });
   }, []);
+
+  // Once the Library is on screen, warm the Marketplace chunk and the first previews when the machine is free.
+  useEffect(() => {
+    if (!app.ready || env !== 'library' || clock || isClockWindowUrl || marketplaceWarmRef.current) return;
+    let cancelled = false;
+    const cancel = idleWhenFree(() => {
+      if (cancelled || marketplaceWarmRef.current) return;
+      marketplaceWarmRef.current = true;
+      void import('../marketplace/Marketplace')
+        .then(() => import('../marketplace/warm'))
+        .then((m) => m.warmMarketplacePreviews())
+        .catch(() => undefined);
+    });
+    return () => {
+      cancelled = true;
+      cancel();
+    };
+  }, [app.ready, env, clock]);
 
   /* ---------------- Monitor detection: refresh when displays change at runtime ---------------- */
   useEffect(() => {

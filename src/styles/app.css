@@ -1305,6 +1305,10 @@ button {
   grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
   gap: 1.15rem;
 }
+.design-grid-virtual {
+  display: block;
+  position: relative;
+}
 
 .design-card {
   position: relative;

@@ -74,14 +74,53 @@ Install was 260.4 ms before the `MarketplacePreview` memo and 221.8 ms after. Li
 - Library with 200 saved designs still takes about 530–620 ms typical (616.8 ms median, one 1840.6 ms outlier): 212 cards, their DOM, and the visible previews remain the cost.
 - Design Studio on a 160-element design is about 51 ms, essentially unchanged.
 
+## Round 2: virtual Library grid and idle Marketplace warm-up
+
+No new features and no look changes. Same browser, viewport, seeding and in-page timing as above, except where noted.
+
+### Fix 3: virtual Library grid
+
+Changes:
+
+- `VirtualDesignGrid` renders only the rows in view plus 2 buffer rows. At 1440 × 900 with 200 saved designs (211 cards, 3 columns in the expanded-sidebar layout) the top of the page mounts 12 cards instead of 211; while scrolling, the grid mounts about 17 cards. The spacer keeps the full scroll height, so the last row is reachable.
+- Rows keep the existing card DOM, selection, drag handlers and action buttons. Row-boundary Tab and Shift+Tab move to the next/previous card and focus it after its row mounts. The focused row stays mounted during a scroll, so focus is not lost.
+- Pure layout math lives in `src/library/virtualGrid.ts`.
+
+| Scenario | Before (fresh pre-virtual run) | After | Runs after (ms) |
+| --- | ---: | ---: | --- |
+| Library first paint, 200 saved | 804.9 ms | 501.7 ms | 634.8, 465.8, 501.7, 1206.8, 483.4 |
+| Cards mounted at top with 200 saved | 212 | 12 | 12, 12, 12, 12, 12 |
+
+The previous round measured 616.8 ms for the same first paint (runs 531.1, 1054.0, 1840.6, 616.8, 535.3). Runs are noisy; typical runs after the virtual grid are about 466–635 ms, and one run hit 1206.8 ms.
+
+### Fix 4: idle Marketplace chunk and preview warm-up
+
+Changes:
+
+- `idleWhenFree` (`src/services/idle.ts`) waits for `requestIdleCallback` with enough free time, visible page and no data-saver. It tries again later instead of forcing work through a busy main thread.
+- After the Library is ready, `App.tsx` imports the Marketplace chunk and calls `warmMarketplacePreviews()` (`src/marketplace/warm.ts`). That asks `requestPreview` for the first 8 official design cards. Existing cache entries are reused; nothing clears the preview cache.
+
+First Marketplace open (fresh navigation, wait for Library paint, 3 seconds of idle, then click Marketplace; first run and median):
+
+| Scenario | Before (fresh pre-warm run) | After | Runs after (ms) |
+| --- | ---: | ---: | --- |
+| First Marketplace open after Library | 219.9 ms median, first run 616.6 ms | 127.7 ms median, first run 127.7 ms | 127.7, 128.7, 142.8, 109.9, 121.4 |
+
+In the previous round the first open loaded the chunk while the user waited: 232.5 ms first run, 120.6 ms median with the chunk cached. In all 5 warm-up runs, the Marketplace chunk and 8 preview packages were already requested before the click.
+
+### Guards added
+
+- `tests/perf.test.ts`: fails if the Library maps every card directly instead of using `VirtualDesignGrid`, and checks the virtual window keeps the rendered set small and the last row reachable for 211 cards.
+- `tests/marketplace.test.ts`: fails if repeated preview requests during scrolling refetch or replace the cached entry, and if Library scroll, virtual grid, warm-up or App code calls `clearPreviews`.
+
 ## Verification
 
 - `npx tsc --noEmit`: pass.
-- `npx vitest run`: 47 files, 471 tests pass (same count as before).
+- `npx vitest run`: 47 files, 475 tests pass (471 before this round; 4 new guards).
 - `npm run build`: pass.
 - Marketplace validator and self-test: pass.
 - Host-name scan: clean.
-- Browser click pass at 1440 × 900 on the production build: Library full grid (199 saved + 12 built-in = 211 cards, no horizontal overflow), Design Studio open/back, live Marketplace install of Aurora Grid (toast, Uninstall button, card count 211 → 212), Present open and Escape exit. A first attempt with 200 saved designs correctly refused another design install at the 200 custom-design limit; the pass used 199 saved designs to leave room for the install.
+- Browser pass at 1440 × 900 on the production build with 200 saved designs: top of Library mounted 12 cards; wheel scroll to bottom (last card `Perf Design #199` visible, 17 cards mounted); selection survived scrolling; opened the last design in Design Studio and came back; installed the Neon Shaders plugin in Marketplace (toast, Uninstall button) with the 200 designs still intact. Also checked Tab and Shift+Tab across the virtual row boundary, and drag of a card into a new collection. Installing a design package at 200 saved designs is still refused by the 200 custom-design limit.
 - Source-guard tests that read `Library.tsx` and `appStore.ts` now read the new split files too; the same assertions and the same 471 tests remain.
 
 No release was made for this round.

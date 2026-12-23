@@ -3,7 +3,9 @@ import { AppStore } from '../src/store/appStore';
 import { validateDesign } from '../src/schema/validate';
 import { BUILTIN_PRESETS } from '../src/presets';
 import { applyDesignRemap, dedupeDesigns } from '../src/services/dedupe';
+import { readFileSync } from 'node:fs';
 import { PREVIEW_RETRY_MS, clearPreviews, getPreview, requestPreview, sanitizePreviewDesign, sanitizePreviewPackage } from '../src/marketplace/previews';
+import { warmPreviewCache } from '../src/marketplace/warm';
 import type { MarketplaceCatalogItem, MarketplaceSource } from '../src/schema/types';
 import {
   OFFICIAL_CATALOG_URL,
@@ -529,6 +531,32 @@ describe('marketplace preview safety and retries', () => {
       expect(cleaned.designs).toHaveLength(1);
       expect(cleaned.designs![0].canvas.background.type).toBe('image');
     }
+  });
+
+  it('keeps the preview cache when a card is requested again during scrolling', async () => {
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      const pkg = PACKAGES[String(url)];
+      return { ok: !!pkg, status: pkg ? 200 : 404, text: async () => JSON.stringify(pkg ?? {}) } as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    clearPreviews();
+    const items = [item];
+    expect(warmPreviewCache('official', source, items)).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const first = getPreview('official', item.id);
+    expect(first?.status).toBe('ready');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Scrolling a card back into view asks for the preview again; the cached entry must be reused.
+    warmPreviewCache('official', source, items);
+    requestPreview('official', source, item);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getPreview('official', item.id)).toBe(first);
+    // Library scroll and warm-up code never clears or replaces the preview cache.
+    const noClear = ['src/library/Library.tsx', 'src/library/VirtualDesignGrid.tsx', 'src/marketplace/warm.ts', 'src/app/App.tsx']
+      .map((file) => readFileSync(file, 'utf8'))
+      .join('\n');
+    expect(noClear).not.toContain('clearPreviews');
   });
 
   it('ignores a stale response after clearPreviews and retries a transient failure', async () => {
