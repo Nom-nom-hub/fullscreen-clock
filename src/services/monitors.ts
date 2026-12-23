@@ -13,6 +13,8 @@ export interface MonitorLike {
   x: number; // virtual-desktop origin, physical pixels
   y: number;
   virtual?: boolean;
+  /** Stable assignment identity, so assignments follow the display and not its enumeration slot. */
+  key?: string;
 }
 
 export interface Placement {
@@ -25,9 +27,26 @@ export interface Placement {
   borderless: boolean;
 }
 
+/** Show the per-monitor manager and Library display pickers only when more than one display is present. */
+export function showPerMonitorUI(monitors: MonitorLike[]): boolean {
+  return monitors.length > 1;
+}
+
+/** Assignment key for a display: its stable identity when available, else its session index. */
+export function monitorKey(monitor: MonitorLike): string {
+  const key = monitor.key?.trim();
+  return key ? key : String(monitor.id);
+}
+
+/** Saved assignment for a display, including legacy index-keyed assignments until they are migrated. */
+export function assignmentForMonitor(assignments: Record<string, string>, monitor: MonitorLike): string | undefined {
+  return assignments[monitorKey(monitor)] ?? assignments[String(monitor.id)];
+}
+
 /** Which design should open on a monitor: explicit assignment, else the default design. */
-export function designForMonitor(monitorId: number, assignments: Record<string, string>, defaultDesignId: string | null): string | null {
-  return assignments[String(monitorId)] ?? defaultDesignId ?? null;
+export function designForMonitor(monitorId: number, assignments: Record<string, string>, defaultDesignId: string | null, key?: string): string | null {
+  const stable = key?.trim();
+  return (stable ? assignments[stable] : undefined) ?? assignments[String(monitorId)] ?? defaultDesignId ?? null;
 }
 
 /** Choose the display for a present request. Unknown ids fall back to the primary display. */
@@ -42,7 +61,7 @@ export function resolveClockMonitor(monitors: MonitorLike[], requestedId: number
 
 /** Find a real (non-virtual) monitor assigned to a design, if any. */
 export function assignedMonitorFor(monitors: MonitorLike[], assignments: Record<string, string>, designId: string): MonitorLike | null {
-  return monitors.find((m) => !m.virtual && assignments[String(m.id)] === designId) ?? null;
+  return monitors.find((m) => !m.virtual && assignmentForMonitor(assignments, m) === designId) ?? null;
 }
 
 /**
@@ -70,16 +89,21 @@ export function logicalViewport(monitor: MonitorLike, designWidth: number, desig
 }
 
 /**
- * After a display change (disconnect / reorder / resolution change), keep assignments
- * keyed to displays that still exist and drop clock windows for missing displays.
+ * After a display change (disconnect / reorder / resolution change), keep every saved
+ * assignment. Displays that are temporarily absent keep their design so it comes back
+ * when they reconnect; legacy index keys are migrated to stable monitor keys.
  */
 export function reconcileAssignments(monitors: MonitorLike[], assignments: Record<string, string>): { assignments: Record<string, string>; removed: string[] } {
-  const alive = new Set(monitors.map((m) => String(m.id)));
   const next: Record<string, string> = {};
-  const removed: string[] = [];
-  for (const [key, designId] of Object.entries(assignments)) {
-    if (alive.has(key)) next[key] = designId;
-    else removed.push(key);
+  const legacyKeys = new Map<string, string>();
+  for (const m of monitors) {
+    const key = monitorKey(m);
+    const index = String(m.id);
+    if (key !== index) legacyKeys.set(index, key);
   }
-  return { assignments: next, removed };
+  for (const [key, designId] of Object.entries(assignments)) {
+    const target = legacyKeys.get(key) ?? key;
+    if (!(target in next)) next[target] = designId;
+  }
+  return { assignments: next, removed: [] };
 }

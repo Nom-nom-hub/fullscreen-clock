@@ -8,26 +8,36 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, S
 
 pub const DEFAULT_OPEN_CLOCK: &str = "CommandOrControl+Alt+F";
 pub const DEFAULT_SHOW_APP: &str = "CommandOrControl+Alt+Space";
+pub const DEFAULT_SCREENSAVER: &str = "CommandOrControl+Alt+L";
 
 /// Replace all global shortcuts. Returns a list of human-readable errors for
 /// shortcuts that could not be registered (for example when another app owns them).
-pub fn register_internal(app: &AppHandle, open_clock: &str, show_app: &str) -> Result<Vec<String>, String> {
-    let gs = app.global_shortcut();
-    let _ = gs.unregister_all();
-    let mut registered: Vec<(Shortcut, String)> = Vec::new();
-    let mut errors: Vec<String> = Vec::new();
-
-    for (accel, id) in [(open_clock, "open-clock"), (show_app, "show-app")] {
+pub fn register_internal(app: &AppHandle, open_clock: &str, show_app: &str, screensaver: &str) -> Result<Vec<String>, String> {
+    // Parse everything first: an invalid accelerator must not unregister the working shortcuts.
+    let mut parsed: Vec<(Shortcut, String)> = Vec::new();
+    let mut parse_errors: Vec<String> = Vec::new();
+    for (accel, id) in [(open_clock, "open-clock"), (show_app, "show-app"), (screensaver, "screensaver")] {
         let trimmed = accel.trim();
         if trimmed.is_empty() {
             continue;
         }
         match trimmed.parse::<Shortcut>() {
-            Ok(sc) => match gs.register(sc.clone()) {
-                Ok(()) => registered.push((sc, id.to_string())),
-                Err(e) => errors.push(format!("{trimmed}: {e}")),
-            },
-            Err(e) => errors.push(format!("{trimmed}: invalid accelerator ({e})")),
+            Ok(sc) => parsed.push((sc, id.to_string())),
+            Err(e) => parse_errors.push(format!("{trimmed}: invalid accelerator ({e})")),
+        }
+    }
+    if !parse_errors.is_empty() {
+        return Err(format!("Some global shortcuts could not be registered: {}", parse_errors.join("; ")));
+    }
+
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    let mut registered: Vec<(Shortcut, String)> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    for (sc, id) in parsed {
+        match gs.register(sc.clone()) {
+            Ok(()) => registered.push((sc, id)),
+            Err(e) => errors.push(format!("{id}: {e}")),
         }
     }
 
@@ -38,8 +48,8 @@ pub fn register_internal(app: &AppHandle, open_clock: &str, show_app: &str) -> R
 }
 
 #[tauri::command]
-pub fn register_global_shortcuts(app: AppHandle, open_clock: String, show_app: String) -> Result<(), String> {
-    let errors = register_internal(&app, &open_clock, &show_app)?;
+pub fn register_global_shortcuts(app: AppHandle, open_clock: String, show_app: String, screensaver: String) -> Result<(), String> {
+    let errors = register_internal(&app, &open_clock, &show_app, &screensaver)?;
     if errors.is_empty() {
         Ok(())
     } else {

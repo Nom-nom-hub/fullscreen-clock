@@ -14,13 +14,14 @@ import { registerStoredFonts } from '../storage/state';
 import { timeService } from '../clock/time';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
-import { clearPendingOpenDesign, closeClockWindow, isDesktop, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, showMainWindow, takePendingOpenDesign, listMonitors, type MonitorInfo } from '../services/desktop';
+import { clearPendingOpenDesign, closeClockWindow, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
 import { assignedMonitorFor, reconcileAssignments } from '../services/monitors';
+import { hydrateVideoAssets } from '../services/videoBackground';
 import { checkForUpdate } from '../services/updater';
 import { applyAccessibility } from '../services/accessibility';
 import { perfResync } from '../services/perf';
 import { startResumeWatcher } from '../services/resume';
-import { isScreensaverDue } from '../services/screensaver';
+import { isScreensaverDue, screensaverMonitorTargets } from '../services/screensaver';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
 import { createAppSettingsNavigationListener, rememberSettingsSection } from '../services/navigate';
@@ -62,6 +63,12 @@ export function App() {
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [screenSaverOn, setScreenSaverOn] = useState(false);
   const lastInputRef = useRef(Date.now());
+  const screenSaverOnRef = useRef(false);
+  screenSaverOnRef.current = screenSaverOn;
+  const saverLabelsRef = useRef<string[]>([]);
+  const saverStartingRef = useRef(false);
+  const saverGenRef = useRef(0);
+  const startScreensaverRef = useRef<() => void>(() => undefined);
   const restoredWindows = useRef(false);
   const openDesignRef = useRef<(id: string) => void>(() => undefined);
   const pendingQueueRef = useRef<PendingOpenQueue>(new PendingOpenQueue());
@@ -111,10 +118,48 @@ export function App() {
   useEffect(() => {
     void appStore.init();
     void registerStoredFonts();
+    void hydrateVideoAssets();
   }, []);
 
+  /* ---------------- Monitor detection: refresh when displays change at runtime ---------------- */
   useEffect(() => {
-    listMonitors().then(setMonitors);
+    if (!app.ready || isClockWindowUrl) return;
+    let cancelled = false;
+    const apply = (ms: MonitorInfo[]) => {
+      if (cancelled) return;
+      setMonitors((prev) => {
+        const sig = (list: MonitorInfo[]) => list.map((m) => `${m.id}:${m.key ?? ''}:${m.width}x${m.height}:${m.name}:${m.isPrimary ? 1 : 0}:${m.virtual ? 1 : 0}`).join('|');
+        return sig(prev) === sig(ms) ? prev : ms;
+      });
+      const cur = appStore.state.settings;
+      if (cur.monitors.reconcileOnChange) {
+        const rec = reconcileAssignments(ms, cur.monitors.assignments);
+        // Persist migrated stable keys, and never drop assignments for absent displays.
+        if (JSON.stringify(rec.assignments) !== JSON.stringify(cur.monitors.assignments)) appStore.updateSettings({ monitors: { ...cur.monitors, assignments: rec.assignments } });
+      }
+    };
+    const refresh = () => {
+      if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      void listMonitors().then((ms) => {
+        // Ignore an empty result from a failed shell lookup; keep the last known displays.
+        if (isDesktop() && ms.length === 0) return;
+        apply(ms);
+      }).catch(() => undefined);
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('resize', refresh);
+    window.addEventListener('fsc:refresh-monitors', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    const iv = window.setInterval(refresh, 15000);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('resize', refresh);
+      window.removeEventListener('fsc:refresh-monitors', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      window.clearInterval(iv);
+    };
   }, [app.ready]);
 
   /* ---------------- Marketplace: push components/shaders to the renderers, refresh catalog ---------------- */
@@ -187,7 +232,7 @@ export function App() {
           const cur = appStore.state.settings;
           if (cur.monitors.reconcileOnChange) {
             const rec = reconcileAssignments(ms, cur.monitors.assignments);
-            if (rec.removed.length > 0) appStore.updateSettings({ monitors: { ...cur.monitors, assignments: rec.assignments } });
+            if (JSON.stringify(rec.assignments) !== JSON.stringify(cur.monitors.assignments)) appStore.updateSettings({ monitors: { ...cur.monitors, assignments: rec.assignments } });
           }
         })
         .catch(() => undefined);
@@ -214,18 +259,72 @@ export function App() {
     lastInputRef.current = Date.now();
     const onInput = () => {
       lastInputRef.current = Date.now();
-      setScreenSaverOn((cur) => (cur && appStore.state.settings.screensaver.exitOnInput ? false : cur));
+      // Any input cancels a pending launch and closes any saver windows already open.
+      saverGenRef.current += 1;
+      if (saverLabelsRef.current.length > 0) {
+        const labels = [...saverLabelsRef.current];
+        saverLabelsRef.current = [];
+        for (const label of labels) void closeClockWindow(label);
+      }
+      // Any input always dismisses the screensaver; it never traps the user.
+      setScreenSaverOn(false);
     };
     const events: (keyof WindowEventMap)[] = ['mousemove', 'pointerdown', 'keydown', 'touchstart', 'wheel'];
     events.forEach((ev) => window.addEventListener(ev, onInput, { capture: true, passive: true }));
-    const iv = window.setInterval(() => {
+    const tick = async () => {
       const cfg = appStore.state.settings.screensaver;
       if (!cfg) return;
-      if (isScreensaverDue(lastInputRef.current, Date.now(), cfg.idleMinutes, cfg.enabled)) setScreenSaverOn(true);
-    }, 5000);
+      // Fullscreen screensaver clock windows on the desktop: wait until they all close,
+      // then restart the idle count so it does not pop straight back open.
+      if (isDesktop() && cfg.mode === 'fullscreen' && saverLabelsRef.current.length > 0) {
+        const open = await tryListClockWindows();
+        // If the lookup failed, keep tracking the labels instead of treating the windows as closed.
+        if (open === null) return;
+        const still = open.some((w) => saverLabelsRef.current.includes(w.label));
+        if (!still) {
+          saverLabelsRef.current = [];
+          lastInputRef.current = Date.now();
+        }
+        return;
+      }
+      if (screenSaverOnRef.current || saverStartingRef.current) return;
+      if (isScreensaverDue(lastInputRef.current, Date.now(), cfg.idleMinutes, cfg.enabled)) startScreensaverRef.current();
+    };
+    const iv = window.setInterval(() => void tick(), 5000);
     return () => {
       events.forEach((ev) => window.removeEventListener(ev, onInput, true));
       window.clearInterval(iv);
+    };
+  }, [app.ready]);
+
+  /* ---------------- Register the saved global shortcuts after settings load ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl || !isDesktop()) return;
+    const sc = appStore.state.settings.shortcuts;
+    const accel = (id: string, fallback: string) => sc.find((x) => x.id === id)?.accel ?? fallback;
+    void registerGlobalShortcuts(accel('open-clock', 'Mod+Alt+F'), accel('show-app', 'Mod+Alt+Space'), accel('screensaver', 'Mod+Alt+L'));
+  }, [app.ready]);
+
+  /* ---------------- Screensaver hotkey + Settings button ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl) return;
+    const onStart = () => startScreensaverRef.current();
+    window.addEventListener('fsc:screensaver', onStart);
+    let onKey: ((e: KeyboardEvent) => void) | null = null;
+    if (!isDesktop()) {
+      onKey = (e: KeyboardEvent) => {
+        const el = e.target as HTMLElement | null;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        const accel = appStore.state.settings.shortcuts.find((s) => s.id === 'screensaver')?.accel ?? 'Mod+Alt+L';
+        if (!matchesAccel(e, accel)) return;
+        e.preventDefault();
+        startScreensaverRef.current();
+      };
+      window.addEventListener('keydown', onKey);
+    }
+    return () => {
+      window.removeEventListener('fsc:screensaver', onStart);
+      if (onKey) window.removeEventListener('keydown', onKey);
     };
   }, [app.ready]);
 
@@ -377,11 +476,18 @@ export function App() {
     void onDesktopEvent<{ id: string }>('shortcut', (payload) => {
       if (cancelled || !payload) return;
       if (payload.id === 'open-clock') openDefaultClock();
+      if (payload.id === 'screensaver') startScreensaverRef.current();
       if (payload.id === 'show-app') {
         setClock(null);
         void showMainWindow();
       }
     }).then((un) => cleanups.push(un));
+    if (isDesktop()) {
+      // Activity in a separate clock window resets the idle timer here.
+      void onDesktopEvent('user-activity', () => {
+        if (!cancelled) lastInputRef.current = Date.now();
+      }).then((un) => cleanups.push(un));
+    }
     return () => {
       cancelled = true;
       cleanups.forEach((fn) => fn());
@@ -466,6 +572,88 @@ export function App() {
     }
     setClock({ design: JSON.parse(JSON.stringify(design)), sourceId: design.id, monitorId, desktopWindow: false });
   }
+
+  /** Idle timer or hotkey: show the fullscreen screensaver on every real display, or in this window. */
+  function startScreensaver() {
+    // A second press or any input while windows are opening cancels the pending launch.
+    if (saverStartingRef.current) {
+      saverGenRef.current += 1;
+      saverStartingRef.current = false;
+      lastInputRef.current = Date.now();
+      return;
+    }
+    // Pressing the hotkey while the screensaver is already showing turns it off (never re-opens it).
+    if (screenSaverOnRef.current) {
+      setScreenSaverOn(false);
+      lastInputRef.current = Date.now();
+      return;
+    }
+    const s = appStore.state.settings;
+    const defaultDesignId = s.defaultDesignId ?? appStore.state.designs[0]?.id ?? null;
+    if (!defaultDesignId) return;
+    if (isDesktop() && s.screensaver.mode === 'fullscreen') {
+      saverStartingRef.current = true;
+      const gen = ++saverGenRef.current;
+      const closeAll = async (labels: string[]) => {
+        for (const label of labels) await closeClockWindow(label);
+      };
+      void (async () => {
+        try {
+          if (saverLabelsRef.current.length > 0) {
+            const labels = [...saverLabelsRef.current];
+            saverLabelsRef.current = [];
+            lastInputRef.current = Date.now();
+            await closeAll(labels);
+            return;
+          }
+          const ms = await listMonitors();
+          if (saverGenRef.current !== gen) return;
+          if (ms.length > 0) setMonitors(ms);
+          const existing = [...saverLabelsRef.current];
+          saverLabelsRef.current = [];
+          await closeAll(existing);
+          if (saverGenRef.current !== gen) return;
+          const targets = screensaverMonitorTargets(ms, s.monitors.assignments, defaultDesignId);
+          const opened: string[] = [];
+          let failed = false;
+          for (const t of targets) {
+            if (saverGenRef.current !== gen) {
+              await closeAll(opened);
+              return;
+            }
+            const ov = s.monitors.overrides?.[String(t.monitorId)];
+            const label = await openClockWindow(t.designId, t.monitorId, `monitor-${t.monitorId}`, ov?.clockTheme ?? 'auto', ov?.alwaysOnTop ?? true, true);
+            if (saverGenRef.current !== gen) {
+              if (label) await closeClockWindow(label);
+              await closeAll(opened);
+              return;
+            }
+            if (label) opened.push(label);
+            else failed = true;
+          }
+          if (saverGenRef.current !== gen) {
+            await closeAll(opened);
+            return;
+          }
+          // A partial launch must not leave only some displays covered: close them and use the fallback overlay.
+          if (failed || opened.length === 0) {
+            await closeAll(opened);
+            saverLabelsRef.current = [];
+            setScreenSaverOn(true);
+          } else {
+            saverLabelsRef.current = opened;
+          }
+        } catch {
+          if (saverGenRef.current === gen) setScreenSaverOn(true);
+        } finally {
+          if (saverGenRef.current === gen) saverStartingRef.current = false;
+        }
+      })();
+      return;
+    }
+    setScreenSaverOn(true);
+  }
+  startScreensaverRef.current = startScreensaver;
 
   const openDefaultClock = () => {
     const d = appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
@@ -628,6 +816,7 @@ export function App() {
       <main className="main" id="main-content" tabIndex={-1}>
         {env === 'library' && !clock ? (
           <Library
+            monitors={monitors}
             onOpenStudio={(id) => openDesignGuarded(id)}
             onPresent={(design, monitorId) => openClockInternal(design, monitorId)}
           />
@@ -640,7 +829,7 @@ export function App() {
         ) : null}
         {env === 'utilities' && !clock ? <Utilities /> : null}
         {env === 'marketplace' && !clock ? <Marketplace /> : null}
-        {env === 'settings' && !clock ? <Settings onTestClock={(design, monitorId) => openClockInternal(design, monitorId)} /> : null}
+        {env === 'settings' && !clock ? <Settings monitors={monitors} onTestClock={(design, monitorId) => openClockInternal(design, monitorId)} /> : null}
       </main>
 
       {clock && !isClockWindowUrl ? (
@@ -718,7 +907,10 @@ export function App() {
         <ScreensaverOverlay
           settings={app.settings}
           design={appStore.getDesign(app.settings.defaultDesignId) ?? appStore.state.designs[0]}
-          onExit={() => setScreenSaverOn(false)}
+          onExit={() => {
+            setScreenSaverOn(false);
+            lastInputRef.current = Date.now();
+          }}
         />
       ) : null}
       {app.settings.performance?.showOverlay ? <PerfOverlay /> : null}

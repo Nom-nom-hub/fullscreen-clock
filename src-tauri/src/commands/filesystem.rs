@@ -4,6 +4,7 @@
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 
@@ -24,19 +25,30 @@ pub fn sanitize_file_name(name: &str, fallback: &str) -> String {
     while cleaned.contains("..") {
         cleaned = cleaned.replace("..", "_");
     }
-    let cleaned: String = cleaned
-        .trim()
-        .trim_matches('.')
-        .chars()
-        .take(120)
-        .collect::<String>()
-        .trim()
-        .to_string();
+    let trimmed = cleaned.trim().trim_matches('.');
+    let cleaned = truncate_keeping_extension(trimmed, 120);
+    let cleaned = cleaned.trim().trim_matches('.').to_string();
     if cleaned.is_empty() {
         fallback.to_string()
     } else {
         cleaned
     }
+}
+
+/// Truncate to at most `max` characters without dropping a short file extension.
+fn truncate_keeping_extension(name: &str, max: usize) -> String {
+    if name.chars().count() <= max {
+        return name.to_string();
+    }
+    let path = std::path::Path::new(name);
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let stem = path.file_stem().and_then(|e| e.to_str()).unwrap_or(name);
+    if ext.is_empty() || ext.chars().count() + 1 >= max {
+        return name.chars().take(max).collect();
+    }
+    let keep = max - ext.chars().count() - 1;
+    let short: String = stem.chars().take(keep).collect();
+    format!("{}.{}", short.trim_end_matches('.'), ext)
 }
 
 fn unique_path(dir: &PathBuf, name: &str) -> PathBuf {
@@ -68,6 +80,14 @@ fn timestamp_ms() -> u128 {
         .unwrap_or(0)
 }
 
+static ASSET_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Unique id per saved asset, so two saves in the same millisecond never overwrite each other.
+pub fn next_asset_id() -> String {
+    let seq = ASSET_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("asset-{}-{}", timestamp_ms(), seq)
+}
+
 /// Write a text export (design JSON or backup bundle) to the Exports folder.
 #[tauri::command]
 pub fn write_export(app: AppHandle, filename: String, contents: String) -> Result<String, String> {
@@ -87,6 +107,27 @@ pub fn write_export(app: AppHandle, filename: String, contents: String) -> Resul
     Ok(path.to_string_lossy().to_string())
 }
 
+/// Result of saving a local asset (image, video or font) in the app data folder.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedAsset {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub file_name: String,
+    pub file_path: String,
+}
+
+/// Classify an asset by extension. Shared by save_asset and its unit test.
+pub fn asset_kind(ext: &str) -> Option<&'static str> {
+    match ext {
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "svg" => Some("image"),
+        "mp4" | "webm" | "mov" => Some("video"),
+        "ttf" | "otf" | "woff" | "woff2" => Some("font"),
+        _ => None,
+    }
+}
+
 /// Save an imported image, video or font as a file in the app assets folder.
 #[tauri::command]
 pub fn save_asset(
@@ -94,7 +135,7 @@ pub fn save_asset(
     state: State<'_, AppState>,
     name: String,
     data_base64: String,
-) -> Result<String, String> {
+) -> Result<SavedAsset, String> {
     const MAX_BYTES: usize = 64 * 1024 * 1024;
     // Accept plain base64 or a data URL and use the payload part.
     let payload = data_base64.rsplit(',').next().unwrap_or("").trim();
@@ -113,24 +154,85 @@ pub fn save_asset(
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    let kind = match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif" | "svg" => "image",
-        "mp4" | "webm" | "mov" => "video",
-        "ttf" | "otf" | "woff" | "woff2" => "font",
-        _ => return Err("Unsupported asset type. Use an image, video or font file.".to_string()),
-    };
+    let kind = asset_kind(&ext).ok_or_else(|| "Unsupported asset type. Use an image, video or font file.".to_string())?;
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let dir = data_dir.join("assets");
     std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create the assets folder: {e}"))?;
-    let id = format!("asset-{}", timestamp_ms());
-    let file_path = dir.join(format!("{id}_{safe_name}"));
+    let conn = state.conn.lock().map_err(|_| lock_err())?;
+    // Pick an id that is free both on disk and in the database before writing anything.
+    let (id, file_name, file_path) = loop {
+        let id = next_asset_id();
+        let file_name = format!("{id}_{safe_name}");
+        let file_path = dir.join(&file_name);
+        let used: i64 = conn
+            .query_row("SELECT COUNT(*) FROM assets WHERE id = ?1", [&id], |row| row.get(0))
+            .unwrap_or(0);
+        if used == 0 && !file_path.exists() {
+            break (id, file_name, file_path);
+        }
+    };
     std::fs::write(&file_path, &decoded).map_err(|e| format!("Could not write the asset: {e}"))?;
     let file_path_str = file_path.to_string_lossy().to_string();
-    let conn = state.conn.lock().map_err(|_| lock_err())?;
-    conn.execute(
+    if let Err(e) = conn.execute(
         "INSERT INTO assets (id, name, kind, file_path, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        rusqlite::params![id, safe_name, kind, file_path_str, chrono::Utc::now().to_rfc3339()],
-    )
-    .map_err(|e| format!("Could not record the asset: {e}"))?;
-    Ok(file_path_str)
+        rusqlite::params![&id, &safe_name, kind, &file_path_str, chrono::Utc::now().to_rfc3339()],
+    ) {
+        // Do not leave an unregistered file behind if recording its metadata fails.
+        let _ = std::fs::remove_file(&file_path);
+        return Err(format!("Could not record the asset: {e}"));
+    }
+    Ok(SavedAsset {
+        id,
+        name: safe_name,
+        kind: kind.to_string(),
+        file_name,
+        file_path: file_path_str,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asset_kind_accepts_images_videos_and_fonts_only() {
+        assert_eq!(asset_kind("mp4"), Some("video"));
+        assert_eq!(asset_kind("webm"), Some("video"));
+        assert_eq!(asset_kind("mov"), Some("video"));
+        assert_eq!(asset_kind("png"), Some("image"));
+        assert_eq!(asset_kind("woff2"), Some("font"));
+        assert_eq!(asset_kind("exe"), None);
+        assert_eq!(asset_kind(""), None);
+    }
+
+    #[test]
+    fn asset_ids_are_unique_within_the_same_millisecond() {
+        let mut ids = std::collections::HashSet::new();
+        for _ in 0..200 {
+            assert!(ids.insert(next_asset_id()), "asset id must be unique");
+        }
+        assert!(ids.iter().all(|id| id.starts_with("asset-")));
+    }
+
+    #[test]
+    fn sanitize_file_name_blocks_traversal_and_keeps_extension() {
+        let a = sanitize_file_name("../../my clip.mp4", "asset.bin");
+        assert!(!a.contains(".."));
+        assert!(!a.contains('/'));
+        assert!(!a.contains('\\'));
+        assert!(a.ends_with(".mp4"));
+        assert!(a.contains("my clip"));
+        let b = sanitize_file_name("..\\evil.webm", "asset.bin");
+        assert!(!b.contains(".."));
+        assert!(!b.contains('/'));
+        assert!(!b.contains('\\'));
+        assert!(b.ends_with(".webm"));
+        let c = sanitize_file_name("...", "asset.bin");
+        assert!(!c.is_empty());
+        assert!(!c.contains(".."));
+        let long = format!("{}.mp4", "a".repeat(140));
+        let d = sanitize_file_name(&long, "asset.bin");
+        assert!(d.ends_with(".mp4"), "long video names keep their extension");
+        assert!(d.chars().count() <= 120);
+    }
 }

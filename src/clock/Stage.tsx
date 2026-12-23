@@ -75,7 +75,7 @@ export const Stage = memo(function Stage({ design, settings, playing = true, pla
       data-play={playing ? 'true' : 'false'}
       data-variant={variantIndex > 0 ? variantIndex : undefined}
     >
-      {background ? <BackgroundView background={active.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} /> : null}
+      {background ? <BackgroundView background={active.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} reducedMotion={settings.reducedMotion} /> : null}
       {sorted.map((el) => {
         if (!el.visible && !children) return null;
         const scaleRef = { value: 1 };
@@ -192,7 +192,7 @@ export function StageSurface({
           }}
         >
           <div className="fsc-stage" style={{ width, height }} data-quality={settings.animationQuality} data-play={playing ? 'true' : 'false'}>
-            <BackgroundView background={themed.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} />
+            <BackgroundView background={themed.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} reducedMotion={settings.reducedMotion} />
           </div>
         </div>
         <div

@@ -867,7 +867,8 @@ button.hud-pill:hover {
     box-shadow: 20px 0 50px rgba(0, 0, 0, 0.4);
   }
   .panel-left.is-collapsed {
-    display: none;
+    /* The wrapper uses inline display: contents so its child joins the studio grid; !important lets the narrow-screen toggle hide it. */
+    display: none !important;
   }
   .panel-right {
     position: absolute;

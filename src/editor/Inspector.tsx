@@ -27,6 +27,8 @@ import { ELEMENT_REGISTRY, setPath } from '../elements/registry';
 import { importFontFile, importImageFile, listStoredFonts } from '../storage/state';
 import { toast } from '../services/notify';
 import { normalizeHex } from '../components/color';
+import { assetIdFromSrc, cleanupUnusedVideoAssets, importVideoFile, useVideoAsset, videoDisplayState } from '../services/videoBackground';
+import { appStore } from '../store/appStore';
 
 export function Inspector() {
   const state = useEditor();
@@ -483,7 +485,12 @@ const CANVAS_PRESETS = [
 function DesignInspector({ design }: { design: Design }) {
   const [imgTick, setImgTick] = useState(0);
   const imgInput = useRef<HTMLInputElement>(null);
+  const vidInput = useRef<HTMLInputElement>(null);
+  const vidImportGen = useRef(0);
+  const [videoBusy, setVideoBusy] = useState(false);
   const bg = design.canvas.background;
+  const videoResolved = useVideoAsset(bg.type === 'video' ? bg.video.src : '');
+  const videoState = videoDisplayState(bg.video, { asset: videoResolved });
   const setBg = (patch: Partial<Design['canvas']['background']>, key: string) => editorStore.setBackground(patch, { coalesceKey: `bg:${key}` });
   const setImg = (patch: Partial<Design['canvas']['background']['image']>, key: string) => setBg({ image: { ...bg.image, ...patch } }, `img:${key}`);
   const setVid = (patch: Partial<Design['canvas']['background']['video']>, key: string) => setBg({ video: { ...bg.video, ...patch } }, `vid:${key}`);
@@ -507,6 +514,74 @@ function DesignInspector({ design }: { design: Design }) {
     } catch (e) {
       toast({ title: 'Could not add image', body: (e as Error).message, tone: 'error' });
     }
+  };
+
+  /** Remove saved videos that no current design, draft or history version references. */
+  const cleanupVideos = () => {
+    const refs = new Set<string>();
+    const collect = (d: Design | null | undefined) => {
+      const b = d?.canvas.background;
+      if (b?.type === 'video' && b.video.source === 'file') {
+        const id = assetIdFromSrc(b.video.src);
+        if (id) refs.add(id);
+      }
+    };
+    collect(editorStore.state.design);
+    appStore.state.designs.forEach(collect);
+    appStore.state.history.forEach((h) => collect(h.design));
+    void cleanupUnusedVideoAssets(refs);
+  };
+
+  const onVideoFile = async (file: File | null) => {
+    if (!file) return;
+    // Remember which design and import request started this, so a late result never
+    // attaches to another design or overwrites a source the user picked since.
+    const targetId = design.id;
+    const targetSource = editorStore.state.sourceId;
+    const gen = ++vidImportGen.current;
+    setVideoBusy(true);
+    try {
+      const imported = await importVideoFile(file);
+      const cur = editorStore.state.design;
+      if (vidImportGen.current !== gen || !cur || cur.id !== targetId || editorStore.state.sourceId !== targetSource) {
+        cleanupVideos();
+        return;
+      }
+      const patch: Partial<Design['canvas']['background']['video']> = {
+        source: 'file',
+        src: imported.src,
+        assetId: imported.assetId,
+        name: imported.name,
+        poster: imported.poster,
+        stillWhenReducedMotion: cur.canvas.background.video.stillWhenReducedMotion !== false,
+      };
+      // Merge into the current video settings so concurrent edits (fit, speed, opacity) survive.
+      editorStore.update((d) => ({
+        ...d,
+        canvas: { ...d.canvas, background: { ...d.canvas.background, video: { ...d.canvas.background.video, ...patch } } },
+      }), { coalesceKey: 'bg:vid:src' });
+      toast({ title: 'Video added', body: 'Saved in the app data folder. The design keeps a reference and a poster frame.', tone: 'success' });
+    } catch (e) {
+      toast({ title: 'Could not add video', body: (e as Error).message, tone: 'error' });
+    } finally {
+      if (vidImportGen.current === gen) setVideoBusy(false);
+    }
+  };
+
+  const setVideoSource = (source: 'url' | 'file') => {
+    if (source === bg.video.source) return;
+    vidImportGen.current += 1;
+    setVideoBusy(false);
+    const clearSrc = source === 'url' ? bg.video.src.startsWith('asset://') : !bg.video.src.startsWith('asset://');
+    setVid(clearSrc ? { source, src: '', assetId: undefined, name: undefined, poster: undefined } : { source }, 'src');
+    if (clearSrc) cleanupVideos();
+  };
+
+  const removeVideo = () => {
+    vidImportGen.current += 1;
+    setVideoBusy(false);
+    setVid({ src: '', assetId: undefined, name: undefined, poster: undefined }, 'src');
+    cleanupVideos();
   };
 
   return (
@@ -550,7 +625,7 @@ function DesignInspector({ design }: { design: Design }) {
             <Select
               value={bg.type}
               onChange={(v) => setBg({ type: v as Design['canvas']['background']['type'] }, 'type')}
-              options={[{ value: 'solid', label: 'Solid color' }, { value: 'gradient', label: 'Gradient' }, { value: 'image', label: 'Image' }, { value: 'video', label: 'Video (URL)' }, { value: 'animated', label: 'Animated' }, { value: 'shader', label: 'Shader (WebGL)' }]}
+              options={[{ value: 'solid', label: 'Solid color' }, { value: 'gradient', label: 'Gradient' }, { value: 'image', label: 'Image' }, { value: 'video', label: 'Video' }, { value: 'animated', label: 'Animated' }, { value: 'shader', label: 'Shader (WebGL)' }]}
               ariaLabel="Background type"
             />
           </Field>
@@ -582,9 +657,65 @@ function DesignInspector({ design }: { design: Design }) {
           ) : null}
           {bg.type === 'video' ? (
             <>
-              <Field label="Video URL" hint="Direct https link to an MP4 or WebM file. It plays muted, loops, and pauses when the tab is hidden.">
-                <TextInput value={bg.video.src.startsWith('data:') ? '' : bg.video.src} onChange={(v) => setVid({ src: v }, 'src')} placeholder="https://…/ambient.mp4" ariaLabel="Video URL" />
+              <Field label="Source">
+                <Segmented
+                  value={bg.video.source === 'file' ? 'file' : 'url'}
+                  onChange={(v) => setVideoSource(v as 'url' | 'file')}
+                  options={[{ value: 'file', label: 'Video file' }, { value: 'url', label: 'Video URL' }]}
+                  ariaLabel="Video source"
+                  full
+                />
               </Field>
+              {bg.video.source === 'file' ? (
+                <>
+                  <div className="ins-inline">
+                    <Button size="sm" icon="upload" disabled={videoBusy} onClick={() => vidInput.current?.click()}>
+                      {videoBusy ? 'Preparing…' : bg.video.src ? 'Replace video…' : 'Choose video…'}
+                    </Button>
+                    {bg.video.src ? <Button size="sm" variant="ghost" icon="close" onClick={removeVideo}>Remove</Button> : null}
+                    <input
+                      ref={vidInput}
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                      hidden
+                      onChange={(e) => {
+                        void onVideoFile(e.target.files?.[0] ?? null);
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+                  {bg.video.poster && videoState.kind !== 'missing' && videoState.kind !== 'unreadable' ? (
+                    <div className="video-poster-preview">
+                      <img src={bg.video.poster} alt="First-frame preview of the chosen video" />
+                    </div>
+                  ) : null}
+                  {bg.video.name ? (
+                    <div className="ins-tip"><Icon name="play" size={13} /> {bg.video.name} · stored outside the design in the app data folder.</div>
+                  ) : null}
+                  {videoState.kind === 'missing' || videoState.kind === 'unreadable' ? (
+                    <div className="ins-error" role="alert">
+                      <Icon name="warning" size={13} />
+                      <span>{videoState.message}</span>
+                    </div>
+                  ) : null}
+                  <div className="ins-toggle-row">
+                    <span>Still frame when motion is reduced</span>
+                    <Toggle checked={bg.video.stillWhenReducedMotion !== false} onChange={(v) => setVid({ stillWhenReducedMotion: v }, 'still')} label="Still frame with reduced motion" />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Field label="Video URL" hint="Direct https link to an MP4 or WebM file. It plays muted, loops, and pauses when the tab is hidden.">
+                    <TextInput value={bg.video.src.startsWith('data:') ? '' : bg.video.src} onChange={(v) => setVid({ source: 'url', src: v }, 'src')} placeholder="https://…/ambient.mp4" ariaLabel="Video URL" />
+                  </Field>
+                  {videoState.kind === 'unreadable' ? (
+                    <div className="ins-error" role="alert">
+                      <Icon name="warning" size={13} />
+                      <span>{videoState.message}</span>
+                    </div>
+                  ) : null}
+                </>
+              )}
               <div className="ins-row2">
                 <Field label="Fit"><Segmented value={bg.video.fit} onChange={(v) => setVid({ fit: v as 'cover' | 'contain' }, 'fit')} options={[{ value: 'cover', label: 'Cover' }, { value: 'contain', label: 'Contain' }]} ariaLabel="Video fit" full /></Field>
                 <Field label="Playback speed"><Slider value={bg.video.speed} min={0.25} max={2} step={0.05} suffix="×" ariaLabel="Video speed" onChange={(v) => setVid({ speed: v }, 'speed')} /></Field>

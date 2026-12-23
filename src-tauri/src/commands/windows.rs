@@ -14,23 +14,26 @@ pub struct ClockWindowInfo {
     pub design_id: Option<String>,
     pub monitor_id: Option<u32>,
     pub theme: Option<String>,
+    pub screensaver: bool,
 }
 
-fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>) {
+fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>, bool) {
     let mut design = None;
     let mut monitor = None;
     let mut theme = None;
+    let mut screensaver = false;
     if let Ok(url) = window.url() {
         for (key, value) in url.query_pairs() {
             match key.as_ref() {
                 "design" => design = Some(value.to_string()),
                 "monitor" => monitor = value.parse::<u32>().ok(),
                 "theme" if value == "light" || value == "dark" => theme = Some(value.to_string()),
+                "screensaver" if value == "1" => screensaver = true,
                 _ => {}
             }
         }
     }
-    (design, monitor, theme)
+    (design, monitor, theme, screensaver)
 }
 
 fn sanitize_token(s: &str, max: usize) -> String {
@@ -50,6 +53,7 @@ pub fn open_clock_window(
     display_key: Option<String>,
     theme: Option<String>,
     always_on_top: Option<bool>,
+    screensaver: Option<bool>,
 ) -> Result<String, String> {
     let monitors = app.available_monitors().map_err(|e| format!("Could not read displays: {e}"))?;
     let primary_geom = app
@@ -107,6 +111,9 @@ pub fn open_clock_window(
         url.push_str("&theme=");
         url.push_str(t);
     }
+    if screensaver == Some(true) {
+        url.push_str("&screensaver=1");
+    }
 
     let window = WebviewWindowBuilder::new(app, label.as_str(), WebviewUrl::App(url.into()))
         .title("Fullscreen Clock")
@@ -137,7 +144,7 @@ pub fn open_clock_window(
 pub fn open_clock_on_default(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
-        if let Err(e) = open_clock_window(&app, None, None, None, None, None) {
+        if let Err(e) = open_clock_window(&app, None, None, None, None, None, None) {
             eprintln!("open_clock from tray failed: {e}");
         }
     });
@@ -152,8 +159,9 @@ pub async fn open_clock(
     display_key: Option<String>,
     theme: Option<String>,
     always_on_top: Option<bool>,
+    screensaver: Option<bool>,
 ) -> Result<String, String> {
-    open_clock_window(&app, design_id, monitor_id, display_key, theme, always_on_top)
+    open_clock_window(&app, design_id, monitor_id, display_key, theme, always_on_top, screensaver)
 }
 
 /// List every open clock window with the design, monitor and tone taken from its URL.
@@ -164,12 +172,13 @@ pub fn list_clock_windows(app: AppHandle) -> Result<Vec<ClockWindowInfo>, String
         .into_iter()
         .filter(|(label, _)| label.starts_with("clock-"))
         .map(|(label, window)| {
-            let (design_id, monitor_id, theme) = window_params(&window);
+            let (design_id, monitor_id, theme, screensaver) = window_params(&window);
             ClockWindowInfo {
                 label,
                 design_id,
                 monitor_id,
                 theme,
+                screensaver,
             }
         })
         .collect();
@@ -199,7 +208,7 @@ pub fn refresh_clock_windows_internal(app: &AppHandle) {
         if !label.starts_with("clock-") {
             continue;
         }
-        let (_, monitor_id, _) = window_params(&window);
+        let (_, monitor_id, _, _) = window_params(&window);
         if let Some(mid) = monitor_id {
             if let Some(m) = monitors.get(mid as usize) {
                 let _ = window.set_position(*m.position());
@@ -218,6 +227,13 @@ pub fn refresh_clock_windows(app: AppHandle) -> Result<(), String> {
 }
 
 /// Close one clock window or all of them. The main window is never touched.
+/// Relay user input from a clock window so the main window's idle timer resets.
+#[tauri::command]
+pub fn relay_user_activity(app: AppHandle) -> Result<(), String> {
+    app.emit_to("main", "user-activity", ())
+        .map_err(|e| format!("Could not relay user activity: {e}"))
+}
+
 #[tauri::command]
 pub fn close_clock(app: AppHandle, label: Option<String>) -> Result<(), String> {
     let windows = app.webview_windows();

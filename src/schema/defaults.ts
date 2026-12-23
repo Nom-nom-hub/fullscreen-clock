@@ -71,7 +71,7 @@ export function defaultBackground(overrides: Partial<Background> = {}): Backgrou
     color: '#0b0c0f',
     gradient: defaultGradient({ stops: [{ color: '#141824', position: 0 }, { color: '#05060a', position: 1 }] }),
     image: { src: '', fit: 'cover', position: '50% 50%', blur: 0, brightness: 1, contrast: 1, saturation: 1, opacity: 1 },
-    video: { src: '', fit: 'cover', loop: true, muted: true, speed: 1, start: 0, opacity: 1 },
+    video: { source: 'url', src: '', stillWhenReducedMotion: true, fit: 'cover', loop: true, muted: true, speed: 1, start: 0, opacity: 1 },
     animated: { kind: 'aurora', speed: 1, color1: '#2a1a6b', color2: '#0e5e6f', color3: '#b83280' },
     shader: { preset: 'aurora', speed: 1, intensity: 1, color1: '#2a1a6b', color2: '#0e5e6f', color3: '#b83280' },
     overlay: { enabled: false, color: '#000000', opacity: 0.3 },
@@ -283,6 +283,7 @@ export const DEFAULT_SHORTCUTS: ShortcutMap[] = [
   { id: 'preview', label: 'Toggle clean preview', accel: 'Space', scope: 'editor' },
   { id: 'open-clock', label: 'Open fullscreen clock (global)', accel: 'Mod+Alt+F', scope: 'global' },
   { id: 'show-app', label: 'Show / hide app (global)', accel: 'Mod+Alt+Space', scope: 'global' },
+  { id: 'screensaver', label: 'Start screensaver (global)', accel: 'Mod+Alt+L', scope: 'global' },
 ];
 
 export function defaultSettings(): Settings {
@@ -311,7 +312,7 @@ export function defaultSettings(): Settings {
     storage: { backupOnExport: true, exportFolder: 'Exports', assetFolder: 'Assets' },
     backups: { auto: true, intervalMinutes: 15, keep: 10 },
     history: { enabled: true, maxPerDesign: 20 },
-    screensaver: { enabled: false, idleMinutes: 10, mode: 'clock', exitOnInput: true },
+    screensaver: { enabled: false, idleMinutes: 10, mode: 'fullscreen', exitOnInput: true },
     accessibility: { highContrast: false, largeText: false, underlineLinks: false, keyboardHints: true },
     performance: { showOverlay: false, showOnClocks: false },
     windows: { saved: [], restoreOnLaunch: true },

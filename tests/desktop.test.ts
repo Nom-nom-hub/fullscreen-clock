@@ -109,11 +109,25 @@ describe('monitor resolution and fullscreen placement', () => {
     expect(assignedMonitorFor(monitors, a, 'preset-minimal')).toBeNull();
   });
 
-  it('drops assignments for displays that were unplugged and keeps the rest', () => {
+  it('keeps assignments for temporarily absent displays so they return on reconnect', () => {
     const a = { '0': 'preset-minimal', '1': 'preset-oled', '7': 'preset-retro' };
     const res = reconcileAssignments([primary, ultrawide], a);
-    expect(res.assignments).toEqual({ '0': 'preset-minimal' });
-    expect(res.removed).toEqual(['1', '7']);
-    expect(reconcileAssignments(monitors, a).removed).toEqual(['7']);
+    expect(res.assignments).toEqual(a);
+    expect(res.removed).toEqual([]);
+    expect(reconcileAssignments(monitors, a).removed).toEqual([]);
+  });
+
+  it('keys assignments by stable display identity so reordering does not move designs', () => {
+    const stable = [
+      { ...primary, key: 'left-1920x1080' },
+      { ...ultrawide, key: 'ultra-3440x1440' },
+    ];
+    const assignments = { 'left-1920x1080': 'preset-minimal', 'ultra-3440x1440': 'preset-oled' };
+    expect(designForMonitor(0, assignments, null, 'left-1920x1080')).toBe('preset-minimal');
+    // Enumeration order swaps: index 0 is now the ultrawide, but the key follows the display.
+    expect(designForMonitor(0, assignments, null, 'ultra-3440x1440')).toBe('preset-oled');
+    const migrated = reconcileAssignments(stable, { '0': 'preset-minimal', '2': 'preset-oled' });
+    expect(migrated.assignments).toEqual(assignments);
+    expect(assignedMonitorFor(stable, assignments, 'preset-oled')).toBe(stable[1]);
   });
 });
