@@ -1,0 +1,22 @@
+name: Temp landing 1.4.0
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 0
+      - name: Update landing page
+        run: |
+          curl -fL -o /tmp/rel140-landing.tar.gz "https://tmpfiles.org/dl/1797990540.5bbca01cc747e0dc/wfAu46Hok9AC/rel140-landing.tar.gz"
+          tar -xzf /tmp/rel140-landing.tar.gz -C .
+          mv landing-gh-pages-index.html index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Landing site: New in 1.4.0"
+          git push origin HEAD:gh-pages
