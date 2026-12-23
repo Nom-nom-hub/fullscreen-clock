@@ -3,13 +3,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AppStore, HOUR_CYCLE_ALL_MIGRATION } from '../src/store/appStore';
+import { AppStore, HOUR_CYCLE_ALL_MIGRATION, HOUR_CYCLE_MIGRATION } from '../src/store/appStore';
 import { BUILTIN_PRESETS } from '../src/presets';
 import { createDesign, createElement, defaultSettings } from '../src/schema/defaults';
 import type { Design, Settings } from '../src/schema/types';
 import { designOwnHourCycles, hourCycleConfigKey, inheritDesignHourCycles, ownHourCycle } from '../src/clock/hourCycle';
 import { Stage } from '../src/clock/Stage';
 import { ScreensaverOverlay } from '../src/components/ScreensaverOverlay';
+import { AnalogClock } from '../src/clock/renderers/AnalogClock';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -107,7 +108,30 @@ describe('1.5.0 hour cycle regression', () => {
     expect(html).toContain('fsc-binary-period');
     expect(html).toContain('fsc-word-period');
     expect(html).toMatch(/fsc-world-time[^>]*aria-label="[^"]*(AM|PM)"/);
-    expect(html).toMatch(/>\s*(AM|PM)\s*</); // analog dial indicator
+    // The analog dial's own AM/PM indicator is checked on its own below.
+  });
+
+  it('the analog dial shows its own AM/PM indicator in 12h and hides it in 24h', () => {
+    const el = createElement('analog-clock', { periodIndicator: 'auto', timezone: 'UTC' });
+    const dial12 = renderToStaticMarkup(<AnalogClock el={el} settings={settingsWith('12h')} />);
+    expect(dial12).toMatch(/>\s*(AM|PM)\s*</);
+    const dial24 = renderToStaticMarkup(<AnalogClock el={el} settings={settingsWith('24h')} />);
+    expect(dial24).not.toMatch(/>\s*(AM|PM)\s*</);
+  });
+
+  it('writes both migration markers on a fresh install and keeps a later own format after restart', async () => {
+    mem.clear();
+    const first = new AppStore();
+    await first.init();
+    const d = createDesign('Fresh Own 24');
+    d.elements = [createElement('digital-clock', { hourCycle: '24h' })];
+    const saved = first.saveDesign(d, { silent: true })!;
+    await first.persistNow();
+    const stored = JSON.parse(mem.get('fsc.state.v1')!);
+    expect(stored.migrations).toEqual(expect.arrayContaining([HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION]));
+    const second = new AppStore();
+    await second.init();
+    expect(second.getDesign(saved.id)!.elements[0].config.hourCycle).toBe('24h');
   });
 
   it('a deliberate own format chosen in Studio stays, but is detected and clearly marked', () => {

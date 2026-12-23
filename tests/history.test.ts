@@ -29,7 +29,7 @@ beforeEach(() => {
 describe('design version history', () => {
   it('records the previous content when a design changes', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Mine');
+    const mine = s.createBlankDesign('Mine')!;
     s.saveDesign({ ...clone(mine), name: 'Mine v2' }, { silent: true });
     const versions = s.listVersions(mine.id);
     expect(versions).toHaveLength(1);
@@ -41,7 +41,7 @@ describe('design version history', () => {
 
   it('does not record a version when the saved content is unchanged', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Mine');
+    const mine = s.createBlankDesign('Mine')!;
     s.saveDesign(clone(mine), { silent: true });
     s.saveDesign(clone(mine), { silent: true });
     expect(s.listVersions(mine.id)).toHaveLength(0);
@@ -50,7 +50,7 @@ describe('design version history', () => {
   it('can be turned off for automatic versions', async () => {
     const s = await fresh();
     s.updateSettings({ history: { enabled: false, maxPerDesign: 20 } });
-    const mine = s.createBlankDesign('Mine');
+    const mine = s.createBlankDesign('Mine')!;
     s.saveDesign({ ...clone(mine), name: 'Mine v2' }, { silent: true });
     expect(s.listVersions(mine.id)).toHaveLength(0);
     // manual snapshots still work with automatic history off
@@ -63,10 +63,10 @@ describe('design version history', () => {
   it('caps versions per design and keeps the newest first', async () => {
     const s = await fresh();
     s.updateSettings({ history: { enabled: true, maxPerDesign: 3 } });
-    const mine = s.createBlankDesign('D0');
+    const mine = s.createBlankDesign('D0')!;
     let current = mine;
     for (let i = 1; i <= 5; i++) {
-      current = s.saveDesign({ ...clone(current), name: `D${i}` }, { silent: true });
+      current = s.saveDesign({ ...clone(current), name: `D${i}` }, { silent: true })!;
     }
     const versions = s.listVersions(mine.id);
     expect(versions).toHaveLength(3);
@@ -75,7 +75,7 @@ describe('design version history', () => {
 
   it('restores a version of a user design in place and records the current content first', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Mine');
+    const mine = s.createBlankDesign('Mine')!;
     const el = clone(BUILTIN_PRESETS[0].elements[0]);
     const snap = s.snapshotDraft({ ...clone(mine), elements: [el] }, 'With clock')!;
     expect(snap.designId).toBe(mine.id);
@@ -107,7 +107,7 @@ describe('design version history', () => {
 
   it('restoring a version of a deleted design creates a new user design', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Gone');
+    const mine = s.createBlankDesign('Gone')!;
     const snap = s.snapshotDesign(mine.id)!;
     expect(s.deleteDesign(mine.id)).toBe(true);
     const restored = s.restoreVersion(snap.id)!;
@@ -119,7 +119,7 @@ describe('design version history', () => {
 
   it('deletes one version or all versions of a design', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Mine');
+    const mine = s.createBlankDesign('Mine')!;
     const a = s.snapshotDesign(mine.id, 'A')!;
     const b = s.snapshotDesign(mine.id, 'B')!;
     expect(s.listVersions(mine.id)).toHaveLength(2);
@@ -132,7 +132,7 @@ describe('design version history', () => {
 
   it('persists history and lastBackupAt across a reload', async () => {
     const s1 = await fresh();
-    const mine = s1.createBlankDesign('Mine');
+    const mine = s1.createBlankDesign('Mine')!;
     s1.saveDesign({ ...clone(mine), name: 'Mine v2' }, { silent: true });
     await s1.createBackup('manual');
     await s1.persistNow();

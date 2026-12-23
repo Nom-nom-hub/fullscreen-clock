@@ -534,12 +534,17 @@ function DesignInspector({ design }: { design: Design }) {
   /** Remove saved videos that no current design, draft or history version references. */
   const cleanupVideos = () => {
     const refs = new Set<string>();
-    const collect = (d: Design | null | undefined) => {
-      const b = d?.canvas.background;
+    const collectBg = (b: Design['canvas']['background'] | undefined) => {
       if (b?.type === 'video' && b.video.source === 'file') {
         const id = assetIdFromSrc(b.video.src);
         if (id) refs.add(id);
       }
+    };
+    const collect = (d: Design | null | undefined) => {
+      if (!d) return;
+      collectBg(d.canvas.background);
+      // Saved variants can carry their own video background; never delete those files.
+      d.variants?.forEach((v) => collectBg(v.background));
     };
     collect(editorStore.state.design);
     appStore.state.designs.forEach(collect);

@@ -4,6 +4,8 @@ import type { Design, DesignVariant } from './types';
 export const MAX_VIDEO_BYTES = 48 * 1024 * 1024;
 /** Maximum custom/imported designs kept in one library and maximum designs accepted from one file. */
 export const MAX_LIBRARY_DESIGNS = 200;
+/** Maximum distinct local videos one portable file or export can carry. */
+export const MAX_PORTABLE_VIDEOS = 40;
 const MAX_EMBEDDED_IMAGE_CHARS = 4_000_000;
 const POSTER_CHARS = 900_000;
 /** One portable JSON file can carry a 48 MB video (about 64 MB as base64) plus design data. */
@@ -40,6 +42,22 @@ export function decodeBase64Strict(input: unknown, maxChars = Number.POSITIVE_IN
   }
 }
 
+/** Byte length of valid base64 text without decoding it again. */
+export function base64DecodedLength(input: string): number {
+  const text = input.replace(/\s+/g, '');
+  const padding = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((text.length * 3) / 4) - padding);
+}
+
+/** MIME type implied by a supported video filename, or null for an unsupported extension. */
+export function videoMimeTypeForName(name: string): string | null {
+  const ext = /\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
+  if (ext === 'mp4') return 'video/mp4';
+  if (ext === 'webm') return 'video/webm';
+  if (ext === 'mov') return 'video/quicktime';
+  return null;
+}
+
 export function bytesToBase64(bytes: Uint8Array): string {
   let bin = '';
   const step = 0x8000;
@@ -59,12 +77,8 @@ const ascii = (bytes: Uint8Array, start: number, end: number): string => {
 /** Container sniffing from magic bytes. Only MP4/MOV (ISO BMFF) and WebM are accepted. */
 export function sniffVideoContainer(bytes: Uint8Array): 'mp4' | 'webm' | null {
   if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'webm';
-  if (bytes.length >= 12 && ascii(bytes, 4, 8) === 'ftyp') {
-    const brand = ascii(bytes, 8, 12);
-    // QuickTime and common MP4 brands all use the ISO BMFF ftyp box.
-    if (/^(qt|isom|iso[2-9]|mp4[12]|M4V|avc1|dash|msnv|3gp[4-9]|3g2[4-9]|f4v|hev1|hvc1|mmp4|m4a )/.test(brand)) return 'mp4';
-    return 'mp4';
-  }
+  // QuickTime and common MP4 brands all use the ISO BMFF ftyp box.
+  if (bytes.length >= 12 && ascii(bytes, 4, 8) === 'ftyp') return 'mp4';
   return null;
 }
 
@@ -90,9 +104,13 @@ function validateVideoAsset(raw: unknown, index: number): { ok: true; asset: Por
   if (!['mp4', 'webm', 'mov'].includes(ext)) {
     return { ok: false, error: `${label} (${rawName || 'unnamed'}) is not an MP4, WebM or MOV video.` };
   }
+  const expectedType = videoMimeTypeForName(rawName)!;
   const rawType = typeof raw.type === 'string' ? raw.type.trim().toLowerCase() : '';
   if (rawType && !/^video\/(mp4|webm|quicktime)$/.test(rawType)) {
     return { ok: false, error: `${label} (${rawName}) has an unsupported video type.` };
+  }
+  if (rawType && rawType !== expectedType) {
+    return { ok: false, error: `${label} (${rawName}) is labelled ${rawType}, which does not match its .${ext} filename.` };
   }
   const bytes = decodeBase64Strict(raw.dataBase64, Math.ceil(MAX_VIDEO_BYTES * 1.38));
   if (!bytes) return { ok: false, error: `${label} (${rawName}) is not valid base64 video data.` };
@@ -108,7 +126,7 @@ function validateVideoAsset(raw: unknown, index: number): { ok: true; asset: Por
       id,
       kind: 'video',
       name: rawName.slice(0, 160),
-      type: rawType || (ext === 'webm' ? 'video/webm' : ext === 'mov' ? 'video/quicktime' : 'video/mp4'),
+      type: expectedType,
       dataBase64: String(raw.dataBase64).replace(/\s+/g, ''),
       bytes: bytes.length,
     },
@@ -119,7 +137,7 @@ function validateVideoAsset(raw: unknown, index: number): { ok: true; asset: Por
 export function validatePortableAssets(raw: unknown): { ok: true; assets: PortableAsset[] } | { ok: false; error: string } {
   if (raw === undefined || raw === null) return { ok: true, assets: [] };
   if (!Array.isArray(raw)) return { ok: false, error: 'The assets section of this file is not valid.' };
-  if (raw.length > 40) return { ok: false, error: 'This file contains too many video files (max 40).' };
+  if (raw.length > MAX_PORTABLE_VIDEOS) return { ok: false, error: `This file contains too many video files (max ${MAX_PORTABLE_VIDEOS}).` };
   const assets: PortableAsset[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < raw.length; i++) {
@@ -133,7 +151,7 @@ export function validatePortableAssets(raw: unknown): { ok: true; assets: Portab
 }
 
 function checkImageDataUrl(value: string, where: string, asPoster: boolean): string | null {
-  if (!value.startsWith('data:image/')) return null;
+  if (!value.startsWith('data:image/')) return `${where} must be embedded in the file. Remote and local image files are not portable.`;
   const m = /^data:image\/(png|jpe?g|gif|webp|avif|svg\+xml);base64,([\s\S]+)$/i.exec(value.trim());
   if (!m) return `${where} is not a valid embedded image.`;
   const kind = m[1].toLowerCase();
@@ -163,7 +181,7 @@ function checkBackgroundAssets(bg: unknown, where: string, refs: Set<string>): s
   if (!isObj(bg)) return null;
   const img = isObj(bg.image) ? bg.image : null;
   const vid = isObj(bg.video) ? bg.video : null;
-  if (img && typeof img.src === 'string') {
+  if (img && typeof img.src === 'string' && img.src.trim()) {
     const src = img.src.trim();
     if (src.startsWith('asset://')) return `${where} uses a local image file, which a portable design file cannot carry. Replace it with an embedded image.`;
     const problem = checkImageDataUrl(src, `${where} image`, false);
@@ -176,7 +194,7 @@ function checkBackgroundAssets(bg: unknown, where: string, refs: Set<string>): s
       const problem = checkImageDataUrl(poster, `${where} video poster`, true);
       if (problem) return problem;
     }
-    if (typeof vid.src === 'string') {
+    if (typeof vid.src === 'string' && vid.src.trim()) {
       const src = vid.src.trim();
       if (src.startsWith('data:video/')) {
         const m = /^data:video\/(mp4|webm);base64,([\s\S]+)$/i.exec(src);
@@ -192,6 +210,8 @@ function checkBackgroundAssets(bg: unknown, where: string, refs: Set<string>): s
         const id = /^asset:\/\/([A-Za-z0-9._-]+)$/.exec(src)?.[1];
         if (!id) return `${where} has an invalid local video reference.`;
         refs.add(id);
+      } else {
+        return `${where} links to a remote video. A portable design file can only carry its own video files or an embedded video.`;
       }
     }
   }
@@ -222,8 +242,9 @@ export function inspectDesignMedia(design: unknown, label: string): { ok: true; 
 export function findPortableAssetRefs(designs: Design[]): string[] {
   const out = new Set<string>();
   for (const design of designs) {
-    const res = inspectDesignMedia(design, design.name);
-    if (res.ok) res.refs.forEach((id) => out.add(id));
+    const res = inspectDesignMedia(design, design.name || 'Design');
+    if (!res.ok) throw new Error(res.error);
+    res.refs.forEach((id) => out.add(id));
   }
   return Array.from(out);
 }

@@ -141,11 +141,8 @@ export const webAdapter: StorageAdapter = {
   async deleteBackup(id) {
     const file = readBackupFile();
     const items = file.items.filter((it) => it.meta.id !== id);
-    try {
-      writeBackupFile({ version: 1, items });
-    } catch (e) {
-      console.warn('Could not delete backup', e);
-    }
+    // Let a storage failure reach the caller so Settings can say the backup is still there.
+    writeBackupFile({ version: 1, items });
   },
 };
 
@@ -163,7 +160,7 @@ export const desktopAdapter: StorageAdapter = {
   },
   async listBackups() {
     const d = await import('../services/desktop');
-    const metas = await d.listDesktopBackups();
+    const metas = await d.listDesktopBackupsStrict();
     return metas.map((m) => ({
       id: m.id,
       createdAt: m.createdAt,
@@ -186,7 +183,7 @@ export const desktopAdapter: StorageAdapter = {
   },
   async deleteBackup(id) {
     const d = await import('../services/desktop');
-    await d.deleteDesktopBackup(id);
+    await d.deleteDesktopBackupStrict(id);
   },
 };
 

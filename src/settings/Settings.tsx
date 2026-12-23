@@ -12,7 +12,7 @@ import {
   focusClockWindow,
   getAppInfo,
   isDesktop,
-  listClockWindows,
+  tryListClockWindows,
   listMonitors,
   openClockWindow,
   registerGlobalShortcuts,
@@ -830,7 +830,8 @@ function BackupsCard() {
   const backupNow = async () => {
     setBusy(true);
     try {
-      const made = await appStore.createBackup('manual');
+      // The Settings card owns the error message for manual backups; the store stays quiet.
+      const made = await appStore.createBackup('manual', { silent: true });
       if (!made) toast({ title: 'Backup failed', body: 'The backup could not be saved on this device. Free some space and try again.', tone: 'error' });
     } catch (e) {
       toast({ title: 'Backup failed', body: (e as Error).message || 'The backup could not be saved on this device.', tone: 'error' });
@@ -844,7 +845,7 @@ function BackupsCard() {
     setConfirmId(null);
     setBusy(true);
     try {
-      const ok = await appStore.restoreBackup(id);
+      const ok = await appStore.restoreBackup(id, { silent: true });
       if (!ok) toast({ title: 'Restore failed', body: 'The backup could not be restored. Your current designs were kept.', tone: 'error' });
     } catch (e) {
       toast({ title: 'Restore failed', body: (e as Error).message || 'The backup could not be restored. Your current designs were kept.', tone: 'error' });
@@ -980,7 +981,9 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
 
   const refreshWindows = useCallback(async () => {
     try {
-      setWindows(await listClockWindows());
+      const list = await tryListClockWindows();
+      if (list === null) throw new Error('The clock windows could not be checked.');
+      setWindows(list);
       setWindowError(false);
     } catch {
       setWindows([]);
@@ -1137,7 +1140,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
                 </div>
                 <div className="setting-row-ctl display-manager-ctl">
                   <Select value={w.designId} onChange={(v) => updateSaved(w.id, { designId: v })} options={designOptions} ariaLabel={`Design for saved window ${i + 1}`} />
-                  <Select value={w.monitorKey ?? ''} onChange={(v) => updateSaved(w.id, { monitorKey: v === '' ? null : v })} options={displayOptions} disabled={singleDisplay} ariaLabel={`Display for saved window ${i + 1}`} />
+                  <Select value={singleDisplay ? '' : w.monitorKey ?? ''} onChange={(v) => updateSaved(w.id, { monitorKey: v === '' ? null : v })} options={displayOptions} disabled={singleDisplay} ariaLabel={`Display for saved window ${i + 1}`} />
                   <Select value={w.clockTheme} onChange={(v) => updateSaved(w.id, { clockTheme: v as ClockWindowConfig['clockTheme'] })} options={TONE_OPTIONS} ariaLabel={`Clock tone for saved window ${i + 1}`} />
                   <Toggle checked={w.alwaysOnTop} onChange={(v) => updateSaved(w.id, { alwaysOnTop: v })} label={`Always on top for saved window ${i + 1}`} />
                   <IconButton label={`Remove saved window ${i + 1}`} icon="trash" size="sm" onClick={() => removeSaved(w.id)} />

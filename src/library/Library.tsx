@@ -282,7 +282,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
           <Button icon="download" onClick={() => void exportAll()}>Export backup</Button>
           <Button variant="primary" icon="plus" onClick={() => {
             const d = appStore.createBlankDesign('Untitled Design');
-            onOpenStudio(d.id);
+            if (d) onOpenStudio(d.id);
           }}>New design</Button>
           <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void onImportFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
         </div>
@@ -391,7 +391,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
             <Icon name="search" size={26} />
             <h4>{query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'No designs yet'}</h4>
             <p>{collectionId ? 'Add designs to this collection with the icon in each card footer.' : query.trim() || filter !== 'all' ? 'Try a different search or filter. You can also create a blank design or import one.' : 'Create a blank design or import one to get started.'}</p>
-            <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); onOpenStudio(d.id); }}>New design</Button>
+            <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); if (d) onOpenStudio(d.id); }}>New design</Button>
           </div>
         ) : null}
       </div>

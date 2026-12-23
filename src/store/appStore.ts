@@ -274,6 +274,17 @@ export class AppStore {
     this.saveTimer = window.setTimeout(() => void this.persistNow(), 250);
   }
 
+  /** Put back the in-memory state captured before an all-or-nothing import that failed to save. */
+  restoreSnapshot(snapshot: AppState) {
+    if (this.saveTimer) {
+      window.clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    this.state = snapshot;
+    this.listeners.forEach((cb) => cb());
+    this.syncRuntimeRegistries();
+  }
+
   /** Same shape that is written to storage (also used for backups). */
   private buildPersisted(): PersistedState {
     return this.buildPersistedFrom(this.state);
@@ -517,7 +528,8 @@ export class AppStore {
         components: [],
         marketplace: emptyMarketplaceData(),
         revision: 0,
-        migrations: [],
+        // A fresh 1.5.0 install has no legacy designs to migrate; explicit formats chosen now stay.
+        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION],
       };
       this.savedBase = this.buildPersisted();
       this.listeners.forEach((cb) => cb());
@@ -570,13 +582,9 @@ export class AppStore {
     return meta;
   }
 
+  /** Throws when the backup list cannot be read so Settings can show a real error. */
   async listBackups(): Promise<BackupMeta[]> {
-    try {
-      return await activeAdapter().listBackups();
-    } catch (e) {
-      console.warn('listBackups failed', e);
-      return [];
-    }
+    return await activeAdapter().listBackups();
   }
 
   /** Called on a timer: takes an automatic backup when the interval has passed and data changed. */
@@ -590,13 +598,13 @@ export class AppStore {
   }
 
   /** Restore a backup. A safety backup of the current state is taken first. */
-  async restoreBackup(id: string): Promise<boolean> {
+  async restoreBackup(id: string, opts: { silent?: boolean } = {}): Promise<boolean> {
     const adapter = activeAdapter();
     try {
       await this.createBackup('pre-restore', { silent: true });
       const payload = await adapter.readBackup(id);
       if (!payload || !isPersistedStateShaped(payload)) {
-        toast({ title: 'Could not restore backup', body: 'The backup file is unreadable.', tone: 'error' });
+        if (!opts.silent) toast({ title: 'Could not restore backup', body: 'The backup file is unreadable.', tone: 'error' });
         return false;
       }
       const builtins = cloneBuiltins();
@@ -610,24 +618,21 @@ export class AppStore {
       this.syncRuntimeRegistries();
       const saved = await this.persistNow({ mergeOnConflict: false });
       if (!saved) {
-        toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
+        if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Another window saved newer data. The backup was not written; try again.', tone: 'error' });
         return false;
       }
-      toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
+      if (!opts.silent) toast({ title: 'Backup restored', body: `${restored.designs.length - builtins.length} of your designs restored.`, tone: 'success' });
       return true;
     } catch (e) {
       console.warn('restoreBackup failed', e);
-      toast({ title: 'Could not restore backup', body: 'Try again or export the state first.', tone: 'error' });
+      if (!opts.silent) toast({ title: 'Could not restore backup', body: 'Try again or export the state first.', tone: 'error' });
       return false;
     }
   }
 
+  /** Throws when a backup cannot be deleted so Settings can show a real error. */
   async deleteBackup(id: string): Promise<void> {
-    try {
-      await activeAdapter().deleteBackup(id);
-    } catch (e) {
-      console.warn('deleteBackup failed', e);
-    }
+    await activeAdapter().deleteBackup(id);
   }
 
   /* ----- Design version history ----- */
@@ -738,12 +743,22 @@ export class AppStore {
     this.set({ designs });
   }
 
+  /** False when adding custom designs would pass the honest library limit; shows a plain warning. */
+  private atCapacity(incoming = 1): boolean {
+    const custom = this.state.designs.filter((d) => d.origin !== 'builtin').length;
+    const problem = libraryCapacityError(custom, incoming);
+    if (!problem) return false;
+    toast({ title: 'Design limit reached', body: problem, tone: 'warn' });
+    return true;
+  }
+
   /** Save a draft. Built-ins are never overwritten: saving one creates a new user design. */
-  saveDesign(draft: Design, opts: { asNew?: boolean; silent?: boolean } = {}): Design {
+  saveDesign(draft: Design, opts: { asNew?: boolean; silent?: boolean } = {}): Design | null {
     const now = new Date().toISOString();
     const existing = this.getDesign(draft.id);
     const mustCreate = opts.asNew || !existing || existing.origin === 'builtin';
     if (mustCreate) {
+      if (this.atCapacity(1)) return null;
       const baseName = existing && existing.origin === 'builtin' && !opts.asNew ? `${draft.name} Custom` : draft.name || 'Untitled Design';
       const design: Design = {
         ...JSON.parse(JSON.stringify(draft)),
@@ -779,6 +794,7 @@ export class AppStore {
   duplicateDesign(id: string): Design | null {
     const src = this.getDesign(id);
     if (!src) return null;
+    if (this.atCapacity(1)) return null;
     const now = new Date().toISOString();
     const copy: Design = {
       ...JSON.parse(JSON.stringify(src)),
@@ -828,7 +844,8 @@ export class AppStore {
     this.set({ favorites: has ? this.state.favorites.filter((f) => f !== id) : [...this.state.favorites, id] });
   }
 
-  createBlankDesign(name = 'Untitled Design'): Design {
+  createBlankDesign(name = 'Untitled Design'): Design | null {
+    if (this.atCapacity(1)) return null;
     const d = createDesign(uniqueName(name, this.state.designs));
     this.set({ designs: [...this.state.designs, d] });
     return d;

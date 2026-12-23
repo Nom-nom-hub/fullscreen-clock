@@ -40,6 +40,38 @@ describe('1.5.0 quiet polish', () => {
     expect(src).not.toContain('role="button"\n              tabIndex={0}\n              aria-label={`${d.name} design`}');
     // The hover controls already appear on keyboard focus via :focus-within.
     expect(read('src/styles/app.css')).toContain('.design-card:focus-within .design-card-hover');
+    // Card actions are real buttons with accessible names (IconButton and Button render <button>).
+    expect(src).toContain('<IconButton label="Export JSON"');
+    expect(src).toContain('<IconButton label="Add to collection"');
+    expect(src).toContain('<Button variant="primary" size="sm" icon="studio"');
+    const ui = read('src/components/ui.tsx');
+    expect(ui).toContain('<button type="button" className={`btn btn-${variant} btn-${size} btn-icon');
+    expect(ui).toContain('aria-label={label} title={label}');
+    expect(ui).toContain('className={`btn btn-${variant} btn-${size} ${active ?')
+  });
+
+  it('saved windows on one display show the sole option even when an old numeric key is stored', () => {
+    const src = read('src/settings/Settings.tsx');
+    expect(src).toContain("value={singleDisplay ? '' : w.monitorKey ?? ''}");
+  });
+
+  it('video cleanup keeps files used only by saved variants', () => {
+    const inspector = read('src/editor/Inspector.tsx');
+    expect(inspector).toContain('d.variants?.forEach((v) => collectBg(v.background))');
+  });
+
+  it('backup and window failures are real errors, not hidden empty lists or duplicate toasts', () => {
+    const settings = read('src/settings/Settings.tsx');
+    expect(settings).toContain('tryListClockWindows()');
+    expect(settings).toContain('const list = await tryListClockWindows();');
+    expect(settings).toContain('if (list === null) throw new Error');
+    expect(settings).toContain("createBackup('manual', { silent: true })");
+    expect(settings).toContain('restoreBackup(id, { silent: true })');
+    const store = read('src/store/appStore.ts');
+    expect(store).not.toContain("console.warn('listBackups failed', e);\n      return [];");
+    const state = read('src/storage/state.ts');
+    expect(state).toContain('listDesktopBackupsStrict');
+    expect(state).toContain('deleteDesktopBackupStrict');
   });
 
   it('Library empty state tells search and filter misses apart from a truly empty library', () => {

@@ -181,6 +181,12 @@ export async function listDesktopBackups(): Promise<DesktopBackupMeta[]> {
   }
 }
 
+/** Like listDesktopBackups, but throws so Settings can tell a failed read apart from no backups. */
+export async function listDesktopBackupsStrict(): Promise<DesktopBackupMeta[]> {
+  if (!isDesktop()) return [];
+  return await invoke<DesktopBackupMeta[]>('list_backups');
+}
+
 export async function readDesktopBackup(id: string): Promise<string | null> {
   if (!isDesktop()) return null;
   try {
@@ -198,6 +204,12 @@ export async function deleteDesktopBackup(id: string): Promise<void> {
   } catch (e) {
     console.warn('delete_backup failed', e);
   }
+}
+
+/** Like deleteDesktopBackup, but throws so Settings can tell the user the backup is still there. */
+export async function deleteDesktopBackupStrict(id: string): Promise<void> {
+  if (!isDesktop()) return;
+  await invoke('delete_backup', { id });
 }
 
 export async function closeClockWindow(label?: string | null): Promise<void> {

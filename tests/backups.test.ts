@@ -145,7 +145,7 @@ describe('app store backups and recovery', () => {
 
   it('restores a backup and takes a safety backup first', async () => {
     const s = await fresh();
-    const mine = s.createBlankDesign('Original');
+    const mine = s.createBlankDesign('Original')!;
     const backup = await s.createBackup('manual');
     s.createBlankDesign('Later');
     expect(s.state.designs.some((d) => d.name === 'Later')).toBe(true);
@@ -239,7 +239,7 @@ describe('stale desktop saves keep local edits, fail restores and force backup r
     const firstSave = s.persistNow();
     await Promise.resolve();
     // Local edit after the payload was captured, while the save is waiting.
-    const local = s.createBlankDesign('Local Edit');
+    const local = s.createBlankDesign('Local Edit')!;
     expect(local.name).toBe('Local Edit');
     // The first save comes back stale because another window saved revision 2.
     desktopAdapter.load = async () => state([baseDesign, remoteDesign], 2);

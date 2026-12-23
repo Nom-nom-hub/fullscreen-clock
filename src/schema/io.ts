@@ -2,6 +2,7 @@ import { SCHEMA_VERSION } from './types';
 import type { Design } from './types';
 import { validateDesign } from './validate';
 import { newId } from './defaults';
+import { inheritDesignHourCycles } from '../clock/hourCycle';
 import {
   MAX_LIBRARY_DESIGNS,
   MAX_PORTABLE_FILE_BYTES,
@@ -19,6 +20,8 @@ export interface DesignExport {
   schemaVersion: number;
   exportedAt: string;
   design: Design;
+  /** Explicit hour-cycle choices were saved deliberately in 1.5.0 and must survive import. */
+  formatPolicy?: 'preserve';
   /** Local video files used by this design, carried so the file works on another machine. */
   assets?: PortableAsset[];
 }
@@ -29,6 +32,7 @@ export interface DesignsExport {
   schemaVersion: number;
   exportedAt: string;
   designs: Design[];
+  formatPolicy?: 'preserve';
   assets?: PortableAsset[];
 }
 
@@ -38,6 +42,7 @@ export interface BundleExport {
   schemaVersion: number;
   exportedAt: string;
   designs: Design[];
+  formatPolicy?: 'preserve';
   assets?: PortableAsset[];
   alarms?: unknown[];
   collections?: unknown[];
@@ -125,6 +130,7 @@ export function importDesignText(text: string): ImportResult {
   const assets = assetRes.assets;
   const assetIds = new Set(assets.map((a) => a.id));
 
+  const preserveOwnFormats = obj.formatPolicy === 'preserve';
   const designs: Design[] = [];
   const warnings: string[] = [];
   const seenDesignIds = new Set<string>();
@@ -154,7 +160,9 @@ export function importDesignText(text: string): ImportResult {
         };
       }
     }
-    const design = res.design;
+    // Files exported before 1.5.0 stored fixed 24-hour values that silently overrode Settings.
+    // New exports mark formatPolicy: 'preserve' so a deliberate own format stays.
+    let design = preserveOwnFormats ? res.design : inheritDesignHourCycles(res.design);
     design.origin = 'imported';
     if (seenDesignIds.has(design.id)) design.id = newId('design');
     seenDesignIds.add(design.id);
@@ -190,6 +198,7 @@ export function exportDesign(design: Design, assets: PortableAsset[] = []): stri
     schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     design,
+    formatPolicy: 'preserve',
     ...(assets.length ? { assets } : {}),
   };
   return JSON.stringify(payload, null, 2);
@@ -203,6 +212,7 @@ export function exportDesigns(designs: Design[], assets: PortableAsset[] = []): 
     schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     designs,
+    formatPolicy: 'preserve',
     ...(assets.length ? { assets } : {}),
   };
   return JSON.stringify(payload, null, 2);
@@ -214,6 +224,7 @@ export function exportBundle(bundle: Omit<BundleExport, 'app' | 'kind' | 'schema
     kind: 'bundle',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
+    formatPolicy: 'preserve',
     ...bundle,
   };
   return JSON.stringify(payload, null, 2);

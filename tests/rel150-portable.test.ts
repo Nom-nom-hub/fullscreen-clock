@@ -5,9 +5,10 @@ import { createDesign, defaultBackground } from '../src/schema/defaults';
 import { validateDesign } from '../src/schema/validate';
 import type { Design } from '../src/schema/types';
 import { exportDesign, exportDesigns, importDesignText, libraryCapacityError, MAX_LIBRARY_DESIGNS } from '../src/schema/io';
-import { bytesToBase64, findPortableAssetRefs, remapPortableAssets, validatePortableAssets, type PortableAsset } from '../src/schema/portable';
-import { exportPortableDesign, exportPortableDesigns, importPortableText } from '../src/services/portable';
-import { getResolvedVideoAsset, resetVideoAssetsForTests, videoAssetSrc } from '../src/services/videoBackground';
+import { bytesToBase64, findPortableAssetRefs, MAX_PORTABLE_VIDEOS, remapPortableAssets, validatePortableAssets, type PortableAsset } from '../src/schema/portable';
+import { exportPortableDesign, exportPortableDesigns, exportPortableBundle, importPortableText } from '../src/services/portable';
+import { cleanupUnusedVideoAssets, getResolvedVideoAsset, releasePortableVideoGuard, resetVideoAssetsForTests, storePortableVideoAsset, videoAssetSrc } from '../src/services/videoBackground';
+import { createElement } from '../src/schema/defaults';
 
 const mem = new Map<string, string>();
 (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -185,7 +186,8 @@ describe('1.5.0 portable design export and import', () => {
     const parsed = JSON.parse(text);
     expect(parsed).toMatchObject({ app: 'fullscreen-clock', kind: 'design', schemaVersion: 1 });
     expect(parsed.assets).toHaveLength(1);
-    expect(parsed.assets[0]).toMatchObject({ id: 'asset-orig', kind: 'video', name: 'clip.mp4', type: 'video/mp4' });
+    expect(parsed).toMatchObject({ formatPolicy: 'preserve' });
+    expect(parsed.assets[0]).toMatchObject({ id: 'asset-orig', kind: 'video', name: 'clip.mp4', type: 'video/mp4', bytes: 88 });
     expect(parsed.assets[0].dataBase64).toBe(bytesToBase64(mp4Bytes(64)));
 
     const target = await freshStore();
@@ -274,9 +276,13 @@ describe('1.5.0 portable design export and import', () => {
     const good: PortableAsset = { id: 'v1', kind: 'video', name: 'clip.mp4', type: 'video/mp4', dataBase64: mp4Base64(), bytes: 24 };
     const base = videoDesign('design-v1', 'v1');
     expect(validatePortableAssets([good]).ok).toBe(true);
-    const wrongName: PortableAsset = { ...good, name: 'clip.webm' };
+    const wrongName: PortableAsset = { ...good, name: 'clip.webm', type: 'video/webm' };
     expect(validatePortableAssets([wrongName])).toMatchObject({ ok: false });
     if (!validatePortableAssets([wrongName]).ok) expect((validatePortableAssets([wrongName]) as { error: string }).error).toMatch(/does not contain a WebM video/i);
+    const wrongMime: PortableAsset = { ...good, type: 'video/quicktime' };
+    const wrongMimeRes = validatePortableAssets([wrongMime]);
+    expect(wrongMimeRes.ok).toBe(false);
+    if (!wrongMimeRes.ok) expect(wrongMimeRes.error).toMatch(/does not match its \.mp4 filename/i);
     const textBytes: PortableAsset = { ...good, name: 'notes.mp4', dataBase64: bytesToBase64(new TextEncoder().encode('not a video at all')) };
     const res = importDesignText(exportDesigns([base], [textBytes]));
     expect(res.ok).toBe(false);
@@ -369,6 +375,143 @@ describe('1.5.0 portable design export and import', () => {
     const tooManyRes = importDesignText(tooMany);
     expect(tooManyRes.ok).toBe(false);
     if (!tooManyRes.ok) expect(tooManyRes.error).toMatch(/at most 200 designs at a time/i);
+  });
+
+  it('a pre-1.5 file with a fixed 24h format inherits Settings, while a 1.5 export keeps a deliberate format', () => {
+    const legacy = createDesign('Legacy Fixed');
+    legacy.id = 'design-legacy';
+    legacy.origin = 'user';
+    legacy.elements = [createElement('digital-clock', { hourCycle: '24h' })];
+    const legacyText = JSON.stringify({ app: 'fullscreen-clock', kind: 'design', schemaVersion: 1, exportedAt: '2024-01-01T00:00:00.000Z', design: legacy });
+    const oldRes = importDesignText(legacyText);
+    expect(oldRes.ok).toBe(true);
+    if (oldRes.ok) expect(oldRes.designs[0].elements[0].config.hourCycle).toBe('inherit');
+
+    const modern = createDesign('My Own Format');
+    modern.id = 'design-own';
+    modern.origin = 'user';
+    modern.elements = [createElement('digital-clock', { hourCycle: '24h' })];
+    const modernRes = importDesignText(exportDesign(modern));
+    expect(modernRes.ok).toBe(true);
+    if (modernRes.ok) expect(modernRes.designs[0].elements[0].config.hourCycle).toBe('24h');
+  });
+
+  it('rejects remote images and videos in portable files and stops an export that cannot be portable', async () => {
+    const remoteImage = createDesign('Remote Image');
+    remoteImage.id = 'design-remote-image';
+    remoteImage.canvas.background = {
+      ...defaultBackground(),
+      type: 'image',
+      image: { ...defaultBackground().image, src: 'https://example.invalid/photo.png' },
+    };
+    const res = importDesignText(exportDesigns([remoteImage]));
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toMatch(/must be embedded in the file/i);
+    await expect(exportPortableDesign(remoteImage)).rejects.toThrow(/must be embedded in the file/i);
+
+    const remoteVideo = createDesign('Remote Video');
+    remoteVideo.id = 'design-remote-video';
+    remoteVideo.canvas.background = {
+      ...defaultBackground(),
+      type: 'video',
+      video: {
+        source: 'url',
+        src: 'https://example.invalid/clip.mp4',
+        stillWhenReducedMotion: true,
+        fit: 'cover',
+        loop: true,
+        muted: true,
+        speed: 1,
+        start: 0,
+        opacity: 1,
+      },
+    };
+    const videoRes = importDesignText(exportDesigns([remoteVideo]));
+    expect(videoRes.ok).toBe(false);
+    if (!videoRes.ok) expect(videoRes.error).toMatch(/remote video/i);
+    const target = await freshStore();
+    await expect(importPortableText(exportDesigns([remoteVideo]), target)).rejects.toThrow(/remote video/i);
+    expect(target.state.designs.filter((d) => d.origin !== 'builtin')).toHaveLength(0);
+  });
+
+  it('refuses exports over the 40-video or 200-design import limits before writing a file', async () => {
+    const tooManyVideos: Design[] = [];
+    for (let i = 0; i <= MAX_PORTABLE_VIDEOS; i++) tooManyVideos.push(videoDesign(`design-many-${i}`, `asset-many-${i}`));
+    await expect(exportPortableDesigns(tooManyVideos)).rejects.toThrow(/at most 40/i);
+    const manyDesigns = Array.from({ length: MAX_LIBRARY_DESIGNS + 1 }, (_, i) => {
+      const d = createDesign(`Plain ${i}`);
+      d.id = `design-plain-${i}`;
+      d.origin = 'user';
+      return d;
+    });
+    await expect(exportPortableDesigns(manyDesigns)).rejects.toThrow(/at most 200 designs/i);
+  });
+
+  it('restores collections with only their own designs and keeps the bundle rollback path clean', async () => {
+    const a = createDesign('Alpha');
+    a.id = 'design-alpha';
+    a.origin = 'user';
+    const b = createDesign('Beta');
+    b.id = 'design-beta';
+    b.origin = 'user';
+    const bundle = JSON.parse(exportDesigns([a, b]));
+    bundle.kind = 'bundle';
+    bundle.collections = [{ id: 'col-old-a', name: 'Only Alpha', designIds: ['design-alpha'], createdAt: '2025-01-01T00:00:00.000Z' }];
+    const target = await freshStore();
+    const outcome = await importPortableText(JSON.stringify(bundle), target);
+    const col = target.state.collections.find((c) => c.name === 'Only Alpha')!;
+    const alpha = outcome.added.find((d) => d.name === 'Alpha')!;
+    const beta = outcome.added.find((d) => d.name === 'Beta')!;
+    expect(col.designIds).toEqual([alpha.id]);
+    expect(col.designIds).not.toContain(beta.id);
+
+    // If saving fails after the designs were added, the store and stored video are restored.
+    mem.clear();
+    const withVideo = await freshStore();
+    const v = videoDesign('design-save-fail', 'v-fail');
+    const asset: PortableAsset = { id: 'v-fail', kind: 'video', name: 'clip.mp4', type: 'video/mp4', dataBase64: mp4Base64(), bytes: 24 };
+    const text = exportDesigns([v], [asset]);
+    withVideo.persistNow = async () => false;
+    await expect(importPortableText(text, withVideo)).rejects.toThrow(/Nothing was imported/i);
+    expect(withVideo.state.designs.filter((d) => d.origin !== 'builtin')).toHaveLength(0);
+    expect(withVideo.state.collections).toHaveLength(0);
+    expect(fake.stores.get('videos')?.size ?? 0).toBe(0);
+    expect(mem.get('fsc.videoPendingImports.v1')).toBeUndefined();
+  });
+
+  it('keeps an imported video safe from cleanup until the import commits or rolls back', async () => {
+    const saved = await storePortableVideoAsset({ id: 'pending-1', name: 'clip.mp4', type: 'video/mp4', dataBase64: mp4Base64() });
+    expect(await cleanupUnusedVideoAssets(new Set())).toEqual([]);
+    expect(fake.stores.get('videos')!.has(saved.id)).toBe(true);
+    releasePortableVideoGuard(saved.id);
+    expect(await cleanupUnusedVideoAssets(new Set())).toEqual([saved.id]);
+    expect(fake.stores.get('videos')!.has(saved.id)).toBe(false);
+  });
+
+  it('keeps the library limit honest for new, duplicate and save-as-new actions', async () => {
+    const target = await freshStore();
+    const template = createDesign('Bulk');
+    template.origin = 'user';
+    const bulk: Design[] = [];
+    for (let i = 0; i < MAX_LIBRARY_DESIGNS; i++) {
+      const d = JSON.parse(JSON.stringify(template)) as Design;
+      d.id = `design-at-cap-${i}`;
+      d.name = `At Cap ${i}`;
+      bulk.push(d);
+    }
+    target.importDesigns(bulk);
+    expect(target.createBlankDesign('One Too Many')).toBeNull();
+    expect(target.duplicateDesign('design-at-cap-0')).toBeNull();
+    expect(target.saveDesign({ ...bulk[0], name: 'Saved As New' }, { asNew: true, silent: true })).toBeNull();
+    expect(target.state.designs.filter((d) => d.origin !== 'builtin')).toHaveLength(MAX_LIBRARY_DESIGNS);
+  });
+
+  it('bundles keep their own format marker and export function names are wired', async () => {
+    const d = createDesign('Bundle Design');
+    d.id = 'design-bundle';
+    d.origin = 'user';
+    const { text } = await exportPortableBundle([d], {});
+    expect(JSON.parse(text)).toMatchObject({ kind: 'bundle', formatPolicy: 'preserve' });
   });
 
   it('remaps base and variant asset references without mutating the input', () => {

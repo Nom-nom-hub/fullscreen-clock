@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import type { VideoBackground } from '../schema/types';
 import { deleteVideoAsset, isDesktop, listVideoAssetsStrict, saveVideoAsset } from './desktop';
-import { MAX_VIDEO_BYTES, bytesToBase64, decodeBase64Strict, sniffVideoContainer } from '../schema/portable';
+import { MAX_VIDEO_BYTES, bytesToBase64, decodeBase64Strict, sniffVideoContainer, videoMimeTypeForName } from '../schema/portable';
 
 export { MAX_VIDEO_BYTES } from '../schema/portable';
 const POSTER_LIMIT = 900_000;
@@ -58,6 +58,57 @@ export function isSafePosterUrl(v: unknown): v is string {
 
 const assetUrls = new Map<string, string>();
 const assetErrors = new Set<string>();
+
+/**
+ * Imported videos are saved a moment before their design is committed. A guard shared through
+ * localStorage keeps cleanup in another window from deleting them in that window of time.
+ */
+const PENDING_GUARD_KEY = 'fsc.videoPendingImports.v1';
+const PENDING_GUARD_MS = 10 * 60 * 1000;
+
+function readPendingGuards(): Record<string, number> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(PENDING_GUARD_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [id, at] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof at === 'number' && Number.isFinite(at)) out[id] = at;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writePendingGuards(guards: Record<string, number>) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (Object.keys(guards).length === 0) localStorage.removeItem(PENDING_GUARD_KEY);
+    else localStorage.setItem(PENDING_GUARD_KEY, JSON.stringify(guards));
+  } catch {
+    /* The guard is best-effort; storage failures keep the old behaviour. */
+  }
+}
+
+function markPendingGuard(id: string) {
+  const guards = readPendingGuards();
+  guards[id] = Date.now();
+  writePendingGuards(guards);
+}
+
+function clearPendingGuard(id: string) {
+  const guards = readPendingGuards();
+  if (!(id in guards)) return;
+  delete guards[id];
+  writePendingGuards(guards);
+}
+
+/** Release the import guard once the design is committed or rolled back. */
+export function releasePortableVideoGuard(id: string): void {
+  clearPendingGuard(id);
+}
 const listeners = new Set<() => void>();
 let hydrated = false;
 let hydratePromise: Promise<void> | null = null;
@@ -219,9 +270,13 @@ export async function cleanupUnusedVideoAssets(referenced: Set<string>): Promise
     console.warn('Could not list local video assets for cleanup', e);
     return [];
   }
+  const pending = readPendingGuards();
+  const now = Date.now();
   const removed: string[] = [];
   for (const id of ids) {
     if (referenced.has(id)) continue;
+    const guardedAt = pending[id];
+    if (typeof guardedAt === 'number' && now - guardedAt < PENDING_GUARD_MS) continue;
     try {
       if (isDesktop()) await deleteVideoAsset(id);
       else await deleteBrowserVideo(id);
@@ -440,7 +495,8 @@ export async function storePortableVideoAsset(input: PortableVideoInput): Promis
   const container = sniffVideoContainer(bytes);
   if (!container) throw new Error('The video is not a readable MP4, WebM or MOV file.');
   const safeName = input.name.replace(/[\\/]/g, '_').slice(0, 160) || `video.${container === 'webm' ? 'webm' : 'mp4'}`;
-  const type = /^video\/(mp4|webm|quicktime)$/i.test(input.type) ? input.type.toLowerCase() : container === 'webm' ? 'video/webm' : 'video/mp4';
+  // The actual filename extension and detected container decide the MIME type used to store the video.
+  const type = videoMimeTypeForName(safeName) ?? (container === 'webm' ? 'video/webm' : 'video/mp4');
   if (isDesktop()) {
     const saved = await saveVideoAsset(safeName, input.dataBase64);
     if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
@@ -452,6 +508,7 @@ export async function storePortableVideoAsset(input: PortableVideoInput): Promis
     }
     hydrated = true;
     assetErrors.delete(saved.id);
+    markPendingGuard(saved.id);
     notify();
     return { id: saved.id, src: videoAssetSrc(saved.id) };
   }
@@ -464,12 +521,14 @@ export async function storePortableVideoAsset(input: PortableVideoInput): Promis
   assetUrls.set(id, URL.createObjectURL(blob));
   hydrated = true;
   assetErrors.delete(id);
+  markPendingGuard(id);
   notify();
   return { id, src: videoAssetSrc(id) };
 }
 
 /** Remove a newly stored portable video when a later save in the same import fails. */
 export async function removeStoredPortableVideo(id: string): Promise<void> {
+  clearPendingGuard(id);
   try {
     if (isDesktop()) await deleteVideoAsset(id);
     else if (typeof indexedDB !== 'undefined') await deleteBrowserVideo(id);

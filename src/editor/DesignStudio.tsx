@@ -24,7 +24,7 @@ export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design
       return;
     }
     const saved = appStore.saveDesign(d, { asNew });
-    editorStore.markSaved(saved);
+    if (saved) editorStore.markSaved(saved);
   };
 
   const present = () => {
@@ -75,7 +75,7 @@ export function DesignStudio({ onPresent, onExit }: { onPresent: (design: Design
           return;
         }
         const saved = appStore.saveDesign(d, { asNew: e.shiftKey });
-        editorStore.markSaved(saved);
+        if (saved) editorStore.markSaved(saved);
         return;
       }
       if (typing) return;
