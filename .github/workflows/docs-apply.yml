@@ -1,0 +1,38 @@
+name: Release notes apply helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply release notes and remove helpers
+        env:
+          BUNDLE_URL: ${{ inputs.url }}
+        run: |
+          set -e
+          curl -fsSL "$BUNDLE_URL" -o /tmp/docs.tar.gz
+          mkdir -p /tmp/docs
+          tar xzf /tmp/docs.tar.gz -C /tmp/docs main
+          cp /tmp/docs/main/docs/UPDATES.md docs/UPDATES.md
+          cp /tmp/docs/main/README.md README.md
+          cp /tmp/docs/main/CHANGELOG.md CHANGELOG.md
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add docs/UPDATES.md README.md CHANGELOG.md
+          git commit -m "Update release notes for 1.7.2"
+          git rm -q .github/workflows/landing-apply.yml .github/workflows/docs-apply.yml
+          git commit -m "Remove temporary helper workflows"
+          git push origin main
