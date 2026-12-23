@@ -1,0 +1,28 @@
+name: Helper landing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Publish landing page
+        run: |
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          cp .landing/index.html /tmp/index.html
+          git fetch origin gh-pages
+          git checkout gh-pages
+          cp /tmp/index.html index.html
+          git add index.html
+          git commit -m "Landing site: New in 1.12.0"
+          git push origin gh-pages
