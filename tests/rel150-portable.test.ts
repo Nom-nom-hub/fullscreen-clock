@@ -568,7 +568,7 @@ describe('1.5.0 portable design export and import', () => {
   });
 
   it('Library and Settings use the portable pipeline and state the limit', () => {
-    const library = readFileSync('src/library/Library.tsx', 'utf8');
+    const library = [readFileSync('src/library/Library.tsx', 'utf8'), readFileSync('src/library/LibraryDialogs.tsx', 'utf8')].join('\n');
     expect(library).toContain('exportPortableDesign');
     expect(library).toContain('exportPortableDesigns');
     expect(library).toContain('importPortableText');

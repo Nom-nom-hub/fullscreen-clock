@@ -237,7 +237,7 @@ describe('1.6.0 collections on the portable design format', () => {
   });
 
   it('Library collection and saved-window flows keep existing membership and the chosen design', () => {
-    const src = readFileSync('src/library/Library.tsx', 'utf8');
+    const src = [readFileSync('src/library/Library.tsx', 'utf8'), readFileSync('src/library/DesignCard.tsx', 'utf8'), readFileSync('src/library/LibraryDialogs.tsx', 'utf8')].join('\n');
     // Creating from an existing collection name adds to it instead of toggling the design out.
     expect(src).toContain('appStore.addToCollection(c.id, collectionTarget.id)');
     expect(src).not.toContain('if (collectionTarget) appStore.toggleInCollection(c.id, collectionTarget.id)');

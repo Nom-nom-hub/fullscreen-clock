@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, Icon, Segmented, Select, TextInput } from '../components/ui';
 import { appStore, useApp } from '../store/appStore';
 import type { MarketplaceCatalogItem, MarketplaceSource, Settings } from '../schema/types';
@@ -17,7 +17,7 @@ function plural(n: number, one: string, many = `${one}s`): string {
 }
 
 /** Live preview of a marketplace package, fetched on demand and cached for the session. */
-function MarketplacePreview({ sourceId, source, item, settings }: { sourceId: string; source: MarketplaceSource; item: MarketplaceCatalogItem; settings: Settings }) {
+const MarketplacePreview = memo(function MarketplacePreview({ sourceId, source, item, settings }: { sourceId: string; source: MarketplaceSource; item: MarketplaceCatalogItem; settings: Settings }) {
   const holderRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   const entry = useSyncExternalStore(
@@ -104,7 +104,7 @@ function MarketplacePreview({ sourceId, source, item, settings }: { sourceId: st
       ) : null}
     </div>
   );
-}
+});
 
 export function Marketplace() {
   const app = useApp();

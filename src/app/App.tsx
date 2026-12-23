@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/ui';
 import { Button, Modal } from '../components/ui';
-import { ClockMode } from '../clock-mode/ClockMode';
-import { DesignStudio } from '../editor/DesignStudio';
 import { Library, openDesignInStudio } from '../library/Library';
-import { Settings } from '../settings/Settings';
-import { Utilities } from '../utilities/Utilities';
-import { Marketplace } from '../marketplace/Marketplace';
+import { DesignStudio } from '../editor/DesignStudio';
+
+// Secondary screens load on first use so the Library can paint sooner.
+const ClockMode = lazy(() => import('../clock-mode/ClockMode').then((m) => ({ default: m.ClockMode })));
+const Settings = lazy(() => import('../settings/Settings').then((m) => ({ default: m.Settings })));
+const Utilities = lazy(() => import('../utilities/Utilities').then((m) => ({ default: m.Utilities })));
+const Marketplace = lazy(() => import('../marketplace/Marketplace').then((m) => ({ default: m.Marketplace })));
 import { appStore, useApp } from '../store/appStore';
 import { editorStore, useEditor } from '../store/editorStore';
 import type { Design } from '../schema/types';
@@ -52,6 +54,22 @@ function leaveBrowserFullscreen(): void {
     void document.exitFullscreen().catch(() => undefined);
   }
 }
+
+function idleAfterPaint(fn: () => void): void {
+  if (typeof window === 'undefined') return;
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+  if (typeof ric === 'function') {
+    ric(fn, { timeout: 1500 });
+    return;
+  }
+  window.setTimeout(fn, 300);
+}
+
+const screenFallback = (
+  <div className="page" style={{ display: 'grid', placeItems: 'center', color: 'var(--text-3)' }}>
+    <span>Loading…</span>
+  </div>
+);
 
 export function App() {
   const app = useApp();
@@ -125,8 +143,11 @@ export function App() {
   /* ---------------- Boot ---------------- */
   useEffect(() => {
     void appStore.init();
-    void registerStoredFonts();
-    void hydrateVideoAssets();
+    // Font and video asset lookups are not needed for the first Library paint.
+    idleAfterPaint(() => {
+      void registerStoredFonts();
+      void hydrateVideoAssets();
+    });
   }, []);
 
   /* ---------------- Monitor detection: refresh when displays change at runtime ---------------- */
@@ -968,28 +989,30 @@ export function App() {
       );
     }
     return (
-      <ClockMode
-        design={clock.design}
-        settings={app.settings}
-        desktopWindow={clock.desktopWindow}
-        scheduledTheme={clockWindowTheme}
-        onExit={exitClock}
-        onOpenEditor={
-          clock.desktopWindow
-            ? async (id) => {
-                const label = await import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().label).catch(() => null);
-                // Ask the main window to open this design in Studio. Close this
-                // clock window only after the request was accepted.
-                const asked = await openInStudio(id);
-                if (!asked) {
-                  await showMainWindow();
-                  return;
+      <Suspense fallback={<div className="clock-mode" style={{ display: 'grid', placeItems: 'center' }}><div className="clock-fallback">Loading clock…</div></div>}>
+        <ClockMode
+          design={clock.design}
+          settings={app.settings}
+          desktopWindow={clock.desktopWindow}
+          scheduledTheme={clockWindowTheme}
+          onExit={exitClock}
+          onOpenEditor={
+            clock.desktopWindow
+              ? async (id) => {
+                  const label = await import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().label).catch(() => null);
+                  // Ask the main window to open this design in Studio. Close this
+                  // clock window only after the request was accepted.
+                  const asked = await openInStudio(id);
+                  if (!asked) {
+                    await showMainWindow();
+                    return;
+                  }
+                  if (label) await closeClockWindow(label);
                 }
-                if (label) await closeClockWindow(label);
-              }
-            : undefined
-        }
-      />
+              : undefined
+          }
+        />
+      </Suspense>
     );
   }
 
@@ -1062,26 +1085,30 @@ export function App() {
             onPresent={(design, monitorId) => openClockInternal(design, monitorId)}
           />
         ) : null}
-        {env === 'studio' && !clock ? (
-          <DesignStudio
-            onPresent={(design) => openClockInternal(design, null)}
-            onExit={() => requestEnv('library')}
-          />
-        ) : null}
-        {env === 'utilities' && !clock ? <Utilities /> : null}
-        {env === 'marketplace' && !clock ? <Marketplace /> : null}
-        {env === 'settings' && !clock ? <Settings monitors={monitors} onTestClock={(design, monitorId) => openClockInternal(design, monitorId)} /> : null}
+        <Suspense fallback={screenFallback}>
+          {env === 'studio' && !clock ? (
+            <DesignStudio
+              onPresent={(design) => openClockInternal(design, null)}
+              onExit={() => requestEnv('library')}
+            />
+          ) : null}
+          {env === 'utilities' && !clock ? <Utilities /> : null}
+          {env === 'marketplace' && !clock ? <Marketplace /> : null}
+          {env === 'settings' && !clock ? <Settings monitors={monitors} onTestClock={(design, monitorId) => openClockInternal(design, monitorId)} /> : null}
+        </Suspense>
       </main>
 
       {clock && !isClockWindowUrl ? (
-        <ClockMode
-          design={clock.design}
-          settings={app.settings}
-          desktopWindow={clock.desktopWindow}
-          monitorName={clock.monitorId !== null ? monitors.find((m) => m.id === clock.monitorId)?.name : undefined}
-          onExit={exitClock}
-          onOpenEditor={(id) => openDesignGuarded(id)}
-        />
+        <Suspense fallback={null}>
+          <ClockMode
+            design={clock.design}
+            settings={app.settings}
+            desktopWindow={clock.desktopWindow}
+            monitorName={clock.monitorId !== null ? monitors.find((m) => m.id === clock.monitorId)?.name : undefined}
+            onExit={exitClock}
+            onOpenEditor={(id) => openDesignGuarded(id)}
+          />
+        </Suspense>
       ) : null}
 
       <Modal

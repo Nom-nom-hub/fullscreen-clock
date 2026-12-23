@@ -153,7 +153,7 @@ describe('1.5.0 hour cycle regression', () => {
     const studio = readFileSync(join(root, 'src', 'editor', 'DesignStudio.tsx'), 'utf8');
     expect(studio).toContain('Own time format:');
     expect(studio).toContain('useAppHourCycle');
-    const library = readFileSync(join(root, 'src', 'library', 'Library.tsx'), 'utf8');
+    const library = [readFileSync(join(root, 'src', 'library', 'Library.tsx'), 'utf8'), readFileSync(join(root, 'src', 'library', 'DesignCard.tsx'), 'utf8')].join('\n');
     expect(library).toContain('Own ${ownBadge} format');
     const settings = readFileSync(join(root, 'src', 'settings', 'Settings.tsx'), 'utf8');
     expect(settings).toContain('designs use their own time format');
@@ -181,7 +181,7 @@ describe('1.5.0 hour cycle regression', () => {
   it('every preview and window surface passes the live app settings to the renderer', () => {
     const canvas = readFileSync(join(root, 'src', 'editor', 'Canvas.tsx'), 'utf8');
     expect(canvas).toContain('settings={app.settings}');
-    const library = readFileSync(join(root, 'src', 'library', 'Library.tsx'), 'utf8');
+    const library = [readFileSync(join(root, 'src', 'library', 'Library.tsx'), 'utf8'), readFileSync(join(root, 'src', 'library', 'DesignCard.tsx'), 'utf8')].join('\n');
     expect(library).toContain('settings={app.settings}');
     const marketplace = readFileSync(join(root, 'src', 'marketplace', 'Marketplace.tsx'), 'utf8');
     expect(marketplace).toContain('settings={app.settings}');

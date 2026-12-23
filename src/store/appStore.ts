@@ -53,6 +53,21 @@ import {
   toggleCollectionDesign,
 } from './collectionHelpers';
 import { remapBundleSettings, resolveImportDesigns, uniqueName, type ImportResolution } from './importHelpers';
+import {
+  HOUR_CYCLE_ALL_MIGRATION,
+  HOUR_CYCLE_MIGRATION,
+  buildSettings,
+  cloneDesign,
+  deepMerge,
+  designContent,
+  sanitiseHistory,
+  sanitiseComponents,
+  stateFromPersisted,
+  versionLabel,
+} from './stateHydration';
+import { applyMarketplacePackage, uninstallMarketplacePatch } from './marketplaceHelpers';
+import { buildUserComponent } from './componentHelpers';
+export { HOUR_CYCLE_ALL_MIGRATION, HOUR_CYCLE_MIGRATION, migrateAllHourCycles, migrateInstalledHourCycles } from './stateHydration';
 
 export interface AppState {
   ready: boolean;
@@ -78,161 +93,8 @@ export interface AppState {
   migrations: string[];
 }
 
-export const HOUR_CYCLE_MIGRATION = 'hour-cycle-inherit-installs';
-/** 1.5.0: older custom designs keep a fixed 24h/12h choice that silently blocked the app setting. */
-export const HOUR_CYCLE_ALL_MIGRATION = 'hour-cycle-inherit-all-designs';
-const HOUR_CYCLE_ELEMENT_TYPES = new Set(['digital-clock', 'flip-clock', 'timezone-clock', 'binary-clock']);
-
-/**
- * One-time switch of installed marketplace clocks from a fixed 12h/24h cycle to "inherit".
- * Only the hour-cycle key changes; other edits in those designs stay as they are.
- */
-export function migrateInstalledHourCycles(
-  designs: Design[],
-  installed: InstalledMarketplaceItem[],
-  alreadyDone: boolean
-): { designs: Design[]; changed: boolean } {
-  if (alreadyDone) return { designs, changed: false };
-  const installedIds = new Set(installed.flatMap((it) => it.designIds ?? []));
-  let changed = false;
-  const migrateElements = (elements: DesignElement[]): { elements: DesignElement[]; changed: boolean } => {
-    let localChanged = false;
-    const next = elements.map((el) => {
-      const cfg = el.config as Record<string, unknown>;
-      let key: 'hourCycle' | 'mode' | null = null;
-      if (HOUR_CYCLE_ELEMENT_TYPES.has(el.type) && (cfg.hourCycle === '12h' || cfg.hourCycle === '24h')) key = 'hourCycle';
-      else if (el.type === 'word-clock' && (cfg.mode === '12h' || cfg.mode === '24h')) key = 'mode';
-      if (!key) return el;
-      localChanged = true;
-      return { ...el, config: { ...cfg, [key]: 'inherit' } };
-    });
-    return { elements: localChanged ? next : elements, changed: localChanged };
-  };
-  const out = designs.map((design) => {
-    if (!installedIds.has(design.id)) return design;
-    const base = migrateElements(design.elements);
-    const variants = design.variants?.map((variant) => {
-      if (!Array.isArray(variant.elements)) return variant;
-      const migrated = migrateElements(variant.elements);
-      return migrated.changed ? { ...variant, elements: migrated.elements } : variant;
-    });
-    const variantsChanged = !!variants && variants.some((variant, i) => variant !== design.variants![i]);
-    if (!base.changed && !variantsChanged) return design;
-    changed = true;
-    return { ...design, elements: base.elements, ...(variants ? { variants } : {}) };
-  });
-  return { designs: changed ? out : designs, changed };
-}
-
-/**
- * One-time 1.5.0 switch of every stored non-built-in design (base + variants) from a fixed
- * hour cycle to "inherit". After this migration every clock follows Settings → Time unless
- * the user chooses an explicit format in Studio, which Studio then marks as an own format.
- */
-export function migrateAllHourCycles(
-  designs: Design[],
-  installed: InstalledMarketplaceItem[],
-  alreadyDone: boolean
-): { designs: Design[]; changed: boolean } {
-  if (alreadyDone) return { designs, changed: false };
-  // Marketplace installs had their own migration in 1.3.9, so an explicit choice made after
-  // that migration (for example 12h on an installed clock) must stay untouched.
-  const installedIds = new Set(installed.flatMap((it) => it.designIds ?? []));
-  let changed = false;
-  const out = designs.map((design) => {
-    if (design.origin === 'builtin' || installedIds.has(design.id)) return design;
-    const next = inheritDesignHourCycles(design);
-    if (next !== design) changed = true;
-    return next;
-  });
-  return { designs: changed ? out : designs, changed };
-}
-
-const cloneDesign = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
-
-function deepMerge<T>(base: T, patch: unknown): T {
-  if (patch === null || patch === undefined) return base;
-  if (typeof base !== 'object' || base === null || Array.isArray(base)) return patch as T;
-  if (typeof patch !== 'object' || Array.isArray(patch)) return base;
-  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
-  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
-    const cur = (base as Record<string, unknown>)[k];
-    // Keyed maps (monitor assignments / overrides) must be replaced, not merged, so clearing an entry works.
-    if ((k === 'assignments' || k === 'overrides' || k === 'dayNight') && v && typeof v === 'object' && !Array.isArray(v)) {
-      out[k] = { ...(v as Record<string, unknown>) };
-    } else if (cur && typeof cur === 'object' && !Array.isArray(cur) && v && typeof v === 'object' && !Array.isArray(v)) {
-      out[k] = deepMerge(cur, v);
-    } else if (v !== undefined) {
-      out[k] = v;
-    }
-  }
-  return out as T;
-}
-
 function cloneBuiltins(): Design[] {
   return BUILTIN_PRESETS.map((p) => JSON.parse(JSON.stringify(p)) as Design);
-}
-
-function versionLabel(reason: DesignVersion['reason']): string {
-  switch (reason) {
-    case 'manual':
-      return 'Manual snapshot';
-    case 'restore':
-      return 'Restored version';
-    case 'before-restore':
-      return 'Before restore';
-    default:
-      return 'Saved version';
-  }
-}
-
-/** Content of a design without fields that change on every save (used to skip no-op versions). */
-function designContent(design: Design): string {
-  const copy = cloneDesign(design);
-  delete (copy as Partial<Design>).updatedAt;
-  return JSON.stringify(copy);
-}
-
-function sanitiseHistory(raw: unknown): DesignVersion[] {
-  if (!Array.isArray(raw)) return [];
-  const out: DesignVersion[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const v = item as Partial<DesignVersion>;
-    if (typeof v.id !== 'string' || typeof v.designId !== 'string' || typeof v.savedAt !== 'string') continue;
-    const res = validateDesign(v.design);
-    if (!res.ok || !res.design) continue;
-    const reason: DesignVersion['reason'] = ['save', 'manual', 'restore', 'before-restore'].includes(v.reason as string)
-      ? (v.reason as DesignVersion['reason'])
-      : 'manual';
-    out.push({
-      id: v.id,
-      designId: v.designId,
-      savedAt: v.savedAt,
-      label: typeof v.label === 'string' && v.label.trim() ? v.label.slice(0, 120) : versionLabel(reason),
-      reason,
-      design: cloneDesign(v.design as Design),
-    });
-    if (out.length >= 300) break;
-  }
-  return out;
-}
-
-function sanitiseComponents(raw: unknown): ReusableComponent[] {
-  if (!Array.isArray(raw)) return [];
-  const out: ReusableComponent[] = [];
-  const seen = new Set<string>();
-  for (const item of raw.slice(0, 100)) {
-    if (!item || typeof item !== 'object') continue;
-    const source = (item as { source?: unknown }).source === 'plugin' ? 'plugin' : 'user';
-    const pluginId = typeof (item as { pluginId?: unknown }).pluginId === 'string' ? String((item as { pluginId?: unknown }).pluginId).slice(0, 80) : undefined;
-    const c = sanitizeComponent(item, source, source === 'plugin' ? pluginId : undefined);
-    if (!c) continue;
-    if (seen.has(c.id)) c.id = newId('cmp');
-    seen.add(c.id);
-    out.push(c);
-  }
-  return out;
 }
 
 export class AppStore {
@@ -368,7 +230,7 @@ export class AppStore {
       // Another window saved a newer snapshot. Reload it instead of overwriting it.
       const loaded = await activeAdapter().load();
       if (!loaded || !isPersistedStateShaped(loaded)) return false;
-      const refreshed = this.stateFromPersisted(loaded, cloneBuiltins());
+      const refreshed = stateFromPersisted(loaded, cloneBuiltins());
       const remoteRevision = typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : result.revision;
       const remotePersisted = this.buildPersistedFrom({ ...this.state, ...refreshed, revision: remoteRevision });
       if (opts.mergeOnConflict === false) {
@@ -383,7 +245,7 @@ export class AppStore {
       const latest = this.buildPersisted();
       const merged = threeWayMerge(base, latest, remotePersisted) as PersistedState;
       const needsSave = JSON.stringify(merged) !== JSON.stringify(remotePersisted);
-      const mergedState = this.stateFromPersisted(merged, cloneBuiltins());
+      const mergedState = stateFromPersisted(merged, cloneBuiltins());
       this.state = { ...this.state, ...mergedState, revision: remoteRevision };
       this.listeners.forEach((cb) => cb());
       this.syncRuntimeRegistries();
@@ -404,106 +266,6 @@ export class AppStore {
       toast({ title: 'Could not save changes', body: 'Local storage is full or unavailable. Export a backup first.', tone: 'error' });
       return false;
     }
-  }
-
-  /** Merge stored settings into current defaults and drop invalid values. */
-  private buildSettings(raw: unknown): Settings {
-    const defaults = defaultSettings();
-    const loaded = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Partial<Settings>) : {};
-    const settings = deepMerge(defaults, { ...loaded, time: { ...defaults.time, ...loaded.time } });
-    // Merge missing shortcut defaults by id (for example the new screensaver hotkey)
-    // while keeping every accelerator the user already saved.
-    const loadedShortcuts = Array.isArray(settings.shortcuts) ? settings.shortcuts.filter((x) => x && typeof x === 'object') : [];
-    const mergedShortcuts: ShortcutMap[] = defaults.shortcuts.map((d) => {
-      const hit = loadedShortcuts.find((x) => x?.id === d.id);
-      return hit ? { ...d, ...hit, accel: typeof hit.accel === 'string' ? hit.accel : d.accel } : { ...d };
-    });
-    for (const x of loadedShortcuts) {
-      if (typeof x.id === 'string' && !mergedShortcuts.some((m) => m.id === x.id)) mergedShortcuts.push({ ...x, accel: typeof x.accel === 'string' ? x.accel : '' });
-    }
-    settings.shortcuts = mergedShortcuts;
-    if (!['dark', 'light'].includes(settings.theme)) settings.theme = 'dark';
-    if (!['auto', 'dark', 'light'].includes(settings.clockTheme)) settings.clockTheme = defaults.clockTheme;
-    if (!settings.fullscreen || typeof settings.fullscreen !== 'object') settings.fullscreen = defaults.fullscreen;
-    if (!settings.monitors || typeof settings.monitors !== 'object' || Array.isArray(settings.monitors)) settings.monitors = { ...defaults.monitors };
-    if (!settings.monitors.assignments || typeof settings.monitors.assignments !== 'object' || Array.isArray(settings.monitors.assignments)) {
-      settings.monitors = { ...settings.monitors, assignments: {} };
-    }
-    if (!settings.monitors.overrides || typeof settings.monitors.overrides !== 'object' || Array.isArray(settings.monitors.overrides)) {
-      settings.monitors = { ...settings.monitors, overrides: {} };
-    }
-    settings.monitors = { ...settings.monitors, dayNight: sanitizeDayNightMap(settings.monitors.dayNight) };
-    if (typeof settings.monitors.reconcileOnChange !== 'boolean') settings.monitors = { ...settings.monitors, reconcileOnChange: defaults.monitors.reconcileOnChange };
-    for (const key of ['backups', 'history', 'screensaver', 'accessibility', 'performance'] as const) {
-      if (!settings[key] || typeof settings[key] !== 'object' || Array.isArray(settings[key])) {
-        (settings as unknown as Record<string, unknown>)[key] = defaults[key];
-      } else {
-        (settings as unknown as Record<string, unknown>)[key] = { ...defaults[key], ...(settings[key] as object) };
-      }
-    }
-    if (!settings.windows || typeof settings.windows !== 'object' || !Array.isArray(settings.windows.saved)) {
-      settings.windows = { ...defaults.windows, ...(settings.windows && typeof settings.windows === 'object' ? settings.windows : {}), saved: [] };
-    }
-    return settings;
-  }
-
-  /** Turn a persisted payload into clean state (built-ins are always reloaded from code). */
-  private stateFromPersisted(loaded: PersistedState, builtins: Design[]): Omit<AppState, 'ready' | 'storageName' | 'recoveredFromBackup'> {
-    let userDesigns: Design[] = [];
-    for (const raw of Array.isArray(loaded.designs) ? loaded.designs : []) {
-      const res = validateDesign(raw);
-      if (res.ok && res.design && res.design.origin !== 'builtin') {
-        res.design.origin = raw.origin === 'imported' ? 'imported' : 'user';
-        userDesigns.push(res.design);
-      }
-    }
-    const marketplace = sanitizeMarketplaceData(loaded.marketplace);
-    // Drop extra copies of the same design created by older versions re-installing items.
-    const deduped = dedupeDesigns(userDesigns, marketplace.installed);
-    userDesigns.length = 0;
-    userDesigns.push(...deduped.designs);
-    let settings = this.buildSettings(loaded.settings);
-    let favorites = (Array.isArray(loaded.favorites) ? loaded.favorites : []).filter((id) => typeof id === 'string');
-    let collections = (Array.isArray(loaded.collections) ? loaded.collections : []).filter((c) => c && typeof c.id === 'string' && Array.isArray(c.designIds));
-    let history = sanitiseHistory(loaded.history);
-    if (deduped.remap.size > 0) {
-      const remapped = applyDesignRemap(deduped.remap, { settings, favorites, collections, history, installed: marketplace.installed });
-      settings = remapped.settings;
-      favorites = remapped.favorites;
-      collections = remapped.collections as typeof collections;
-      history = remapped.history;
-      marketplace.installed = remapped.installed ?? marketplace.installed;
-    }
-    const migrations = (Array.isArray(loaded.migrations) ? loaded.migrations : []).filter((m): m is string => typeof m === 'string');
-    const hourCycleDone = migrations.includes(HOUR_CYCLE_MIGRATION);
-    const migrated = migrateInstalledHourCycles(userDesigns, marketplace.installed, hourCycleDone);
-    if (!hourCycleDone) {
-      userDesigns = migrated.designs;
-      migrations.push(HOUR_CYCLE_MIGRATION);
-    }
-    const allCycleDone = migrations.includes(HOUR_CYCLE_ALL_MIGRATION);
-    const migratedAll = migrateAllHourCycles(userDesigns, marketplace.installed, allCycleDone);
-    if (!allCycleDone) {
-      userDesigns = migratedAll.designs;
-      migrations.push(HOUR_CYCLE_ALL_MIGRATION);
-    }
-    const ids = new Set([...builtins, ...userDesigns].map((d) => d.id));
-    favorites = favorites.filter((id) => ids.has(id));
-    collections = sanitizeCollections(collections, ids);
-    const alarms = (Array.isArray(loaded.alarms) ? loaded.alarms : []).filter((a) => a && typeof a.id === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time));
-    return {
-      designs: [...builtins, ...userDesigns],
-      settings,
-      alarms: alarms.map((a) => ({ ...a, days: Array.isArray(a.days) ? a.days : [] })),
-      collections,
-      favorites,
-      history,
-      lastBackupAt: typeof loaded.lastBackupAt === 'number' && Number.isFinite(loaded.lastBackupAt) ? loaded.lastBackupAt : null,
-      components: sanitiseComponents(loaded.components),
-      marketplace,
-      revision: typeof loaded.revision === 'number' && Number.isFinite(loaded.revision) ? loaded.revision : 0,
-      migrations,
-    };
   }
 
   private async findRecoverableBackup(): Promise<PersistedState | null> {
@@ -569,7 +331,7 @@ export class AppStore {
       this.syncRuntimeRegistries();
       return;
     }
-    const fromLoaded = this.stateFromPersisted(loaded, builtins);
+    const fromLoaded = stateFromPersisted(loaded, builtins);
     const migratedNow =
       !Array.isArray(loaded.migrations) ||
       !loaded.migrations.includes(HOUR_CYCLE_MIGRATION) ||
@@ -642,7 +404,7 @@ export class AppStore {
         return false;
       }
       const builtins = cloneBuiltins();
-      const restored = this.stateFromPersisted(payload, builtins);
+      const restored = stateFromPersisted(payload, builtins);
       const revisionBeforeRestore = this.state.revision;
       // A restored backup replaces the database on purpose: base it on the current revision.
       restored.revision = revisionBeforeRestore;
@@ -920,7 +682,7 @@ export class AppStore {
   importBundleSettings(raw: unknown, idMap: Map<string, string>, skippedIds?: Set<string>): boolean {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
     try {
-      const settings = this.buildSettings(raw);
+      const settings = buildSettings(raw);
       const exists = (id: string | null): id is string => !!id && !!this.getDesign(id);
       const currentDefault = exists(this.state.settings.defaultDesignId) ? this.state.settings.defaultDesignId : null;
       const next = remapBundleSettings(settings, idMap, skippedIds, currentDefault, this.state.designs[0]?.id, exists);
@@ -1062,38 +824,8 @@ export class AppStore {
 
   /** Save elements from the canvas as a reusable component. Coordinates become relative to the component box. */
   saveComponent(name: string, elements: DesignElement[]): ReusableComponent | null {
-    if (!Array.isArray(elements) || elements.length === 0) return null;
-    const cloned = (JSON.parse(JSON.stringify(elements)) as DesignElement[]).slice(0, 80);
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const el of cloned) {
-      const hw = el.size.width / 2;
-      const hh = el.size.height / 2;
-      minX = Math.min(minX, el.position.x - hw);
-      minY = Math.min(minY, el.position.y - hh);
-      maxX = Math.max(maxX, el.position.x + hw);
-      maxY = Math.max(maxY, el.position.y + hh);
-    }
-    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
-    const clamp = (v: number) => Math.max(8, Math.min(4000, Math.round(v)));
-    const width = clamp(maxX - minX);
-    const height = clamp(maxY - minY);
-    cloned.forEach((el, i) => {
-      el.position = { x: el.position.x - minX, y: el.position.y - minY };
-      el.z = i + 1;
-    });
-    const cleanName = (name || '').replace(/[\u0000-\u001F]/g, '').trim().slice(0, 60) || 'Component';
-    const component: ReusableComponent = {
-      id: newId('cmp'),
-      name: cleanName,
-      width,
-      height,
-      elements: cloned,
-      createdAt: new Date().toISOString(),
-      source: 'user',
-    };
+    const component = buildUserComponent(name, elements);
+    if (!component) return null;
     this.set({ components: [component, ...this.state.components].slice(0, 100) });
     this.syncRuntimeRegistries();
     toast({ title: 'Component saved', body: component.name, tone: 'success' });
@@ -1221,114 +953,9 @@ export class AppStore {
     } catch (e) {
       return fail((e as Error).message || 'Could not download the item.');
     }
-
-    const now = new Date().toISOString();
-    // Replacing an older install of the same item: drop the old contributions first.
-    const prev = this.state.marketplace.installed.find((it) => it.sourceId === sourceId && it.catalogId === catalogId);
-    let designs = this.state.designs;
-    let components = this.state.components;
-    let shaders = this.state.marketplace.shaders;
-    let installed = this.state.marketplace.installed;
-    if (prev) {
-      // Keep any design that another install record still points at.
-      const otherIds = new Set(installed.filter((it) => it.installId !== prev.installId).flatMap((it) => it.designIds ?? []));
-      const dIds = new Set(prev.designIds.filter((id) => !otherIds.has(id)));
-      const cIds = new Set(prev.componentIds);
-      const sIds = new Set(prev.shaderIds);
-      designs = designs.filter((d) => !(dIds.has(d.id) && d.origin === 'imported'));
-      components = components.filter((c) => !cIds.has(c.id));
-      shaders = shaders.filter((s) => !sIds.has(s.id));
-      installed = installed.filter((it) => it.installId !== prev.installId);
-    }
-
-    const newDesigns: Design[] = [];
-    const usedIds = new Set(designs.map((d) => d.id));
-    const addDesign = (raw: unknown): string | null => {
-      const res = validateDesign(raw);
-      if (!res.ok || !res.design) return null;
-      const d = res.design;
-      // An identical copy already in the library (for example from an older version that
-      // lost its installed record): adopt it instead of adding "Name 2".
-      const fingerprint = designFingerprint(d);
-      const baseKey = baseNameKey(d.name || 'Marketplace Design');
-      const pool = [...designs, ...newDesigns];
-      // Only adopt another marketplace copy. Built-ins and user designs stay untouched.
-      const existing = pool.find((x) => x.origin === 'imported' && baseNameKey(x.name) === baseKey && designFingerprint(x) === fingerprint);
-      if (existing) {
-        if (existing.name !== d.name) {
-          const target = uniqueName(d.name, pool, existing.id);
-          const staged = newDesigns.findIndex((x) => x.id === existing.id);
-          if (staged >= 0) newDesigns[staged] = { ...newDesigns[staged], name: target };
-          else designs = designs.map((x) => (x.id === existing.id ? { ...x, name: target } : x));
-        }
-        return existing.id;
-      }
-      if (usedIds.has(d.id)) d.id = newId('design');
-      usedIds.add(d.id);
-      d.origin = 'imported';
-      d.presetKey = undefined;
-      d.updatedAt = now;
-      d.name = uniqueName(d.name || 'Marketplace Design', [...designs, ...newDesigns]);
-      newDesigns.push(d);
-      return d.id;
-    };
-
-    const designIds: string[] = [];
-    const componentIds: string[] = [];
-    const shaderIds: string[] = [];
-
-    if (pkg.kind === 'design') {
-      const id = addDesign(pkg.design);
-      if (id) designIds.push(id);
-    } else {
-      for (const raw of pkg.designs ?? []) {
-        const id = addDesign(raw);
-        if (id) designIds.push(id);
-      }
-      const usedComp = new Set(components.map((c) => c.id));
-      for (const raw of pkg.components ?? []) {
-        const c = sanitizeComponent(raw, 'plugin', pkg.id);
-        if (!c) continue;
-        c.source = 'plugin';
-        c.pluginId = pkg.id;
-        if (usedComp.has(c.id)) c.id = newId('cmp');
-        usedComp.add(c.id);
-        componentIds.push(c.id);
-        components = [...components, c];
-      }
-      const usedShader = new Set(shaders.map((s) => s.id));
-      for (const s of pkg.shaders ?? []) {
-        if (usedShader.has(s.id)) continue;
-        usedShader.add(s.id);
-        shaderIds.push(s.id);
-        shaders = [...shaders, s];
-      }
-    }
-
-    if (designIds.length + componentIds.length + shaderIds.length === 0) {
-      return fail('This package has no installable content.');
-    }
-    const customCount = designs.filter((d) => d.origin !== 'builtin').length;
-    const capacity = libraryCapacityError(customCount, newDesigns.length);
-    if (capacity) return fail(capacity);
-
-    const record: InstalledMarketplaceItem = {
-      installId: newId('mkt'),
-      catalogId: pkg.id,
-      sourceId,
-      kind: pkg.kind as MarketplaceKind,
-      name: pkg.name,
-      version: pkg.version,
-      installedAt: now,
-      designIds,
-      componentIds,
-      shaderIds,
-    };
-    this.set({
-      designs: [...designs, ...newDesigns],
-      components,
-      marketplace: { ...this.state.marketplace, installed: [...installed, record], shaders },
-    });
+    const result = applyMarketplacePackage(this.state, sourceId, catalogId, pkg, new Date().toISOString());
+    if (!result.ok) return fail(result.error);
+    this.set(result.patch);
     this.syncRuntimeRegistries();
     toast({ title: 'Installed', body: pkg.name, tone: 'success' });
     return { ok: true };
@@ -1336,32 +963,11 @@ export class AppStore {
 
   /** Remove an installed item and everything it added. */
   uninstallMarketplaceItem(installId: string): boolean {
-    const m = this.state.marketplace;
-    const rec = m.installed.find((it) => it.installId === installId);
+    const rec = this.state.marketplace.installed.find((it) => it.installId === installId);
     if (!rec) return false;
-    const dIds = new Set(rec.designIds);
-    const cIds = new Set(rec.componentIds);
-    const sIds = new Set(rec.shaderIds);
-    // A shared design (also used by another installed item) stays in the library.
-    const shared = new Set(m.installed.filter((it) => it.installId !== installId).flatMap((it) => it.designIds ?? []));
-    const removedDesignIds = new Set(this.state.designs.filter((d) => dIds.has(d.id) && !shared.has(d.id) && d.origin === 'imported').map((d) => d.id));
-    const assignments = { ...this.state.settings.monitors.assignments };
-    for (const k of Object.keys(assignments)) if (removedDesignIds.has(assignments[k])) delete assignments[k];
-    this.set({
-      designs: this.state.designs.filter((d) => !removedDesignIds.has(d.id)),
-      components: this.state.components.filter((c) => !cIds.has(c.id)),
-      favorites: this.state.favorites.filter((f) => !removedDesignIds.has(f)),
-      collections: this.state.collections.map((c) => ({ ...c, designIds: c.designIds.filter((x) => !removedDesignIds.has(x)) })),
-      settings: {
-        ...this.state.settings,
-        monitors: {
-          ...this.state.settings.monitors,
-          assignments,
-          dayNight: Array.from(removedDesignIds).reduce((map, id) => removeDesignFromSchedules(map, id), this.state.settings.monitors.dayNight),
-        },
-      },
-      marketplace: { ...m, installed: m.installed.filter((it) => it.installId !== installId), shaders: m.shaders.filter((s) => !sIds.has(s.id)) },
-    });
+    const patch = uninstallMarketplacePatch(this.state, installId);
+    if (!patch) return false;
+    this.set(patch);
     this.syncRuntimeRegistries();
     toast({ title: 'Uninstalled', body: rec.name, tone: 'info' });
     return true;

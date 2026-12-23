@@ -36,7 +36,7 @@ describe('1.5.0 quiet polish', () => {
   });
 
   it('Library cards are groups with real buttons, not a fake button wrapping other buttons', () => {
-    const src = read('src/library/Library.tsx');
+    const src = [read('src/library/Library.tsx'), read('src/library/DesignCard.tsx'), read('src/library/LibraryDialogs.tsx')].join('\n');
     expect(src).toContain('role="group"');
     expect(src).toContain('aria-label={`${d.name} design`}');
     expect(src).not.toContain('role="button"\n              tabIndex={0}\n              aria-label={`${d.name} design`}');
