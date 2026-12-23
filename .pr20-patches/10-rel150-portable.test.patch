@@ -1,0 +1,11 @@
+--- a/tests/rel150-portable.test.ts
++++ b/tests/rel150-portable.test.ts
+@@ -484,7 +484,7 @@
+     expect(withVideo.state.designs.filter((d) => d.origin !== 'builtin')).toHaveLength(0);
+     expect(withVideo.state.collections).toHaveLength(0);
+     expect(fake.stores.get('videos')?.size ?? 0).toBe(0);
+-    expect(mem.get('fsc.videoPendingImports.v1')).toBeUndefined();
++    expect([...mem.keys()].some((k) => k.startsWith('fsc.videoPendingImport') || k.startsWith('fsc.videoImportActive'))).toBe(false);
+   });
+ 
+   it('keeps an imported video safe from cleanup until the import commits or rolls back', async () => {
