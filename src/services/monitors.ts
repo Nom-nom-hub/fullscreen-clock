@@ -38,6 +38,67 @@ export function showPerMonitorUI(monitors: MonitorLike[]): boolean {
   return monitors.length > 1;
 }
 
+/** Sanitized display name used inside the identity fingerprint. */
+export function sanitizeDisplayName(name: string | null | undefined): string {
+  const clean = String(name ?? '')
+    .trim()
+    .replace(/[^A-Za-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  return clean || 'Display';
+}
+
+/**
+ * Display identity: real name + native size + position in the virtual desktop.
+ * Slot numbers are never part of it, so a reordered or reconnected display keeps its design.
+ */
+export function displayFingerprint(monitor: MonitorLike): string {
+  const w = Math.round(Number.isFinite(monitor.width) ? monitor.width : 0);
+  const h = Math.round(Number.isFinite(monitor.height) ? monitor.height : 0);
+  const x = Math.round(Number.isFinite(monitor.x) ? monitor.x : 0);
+  const y = Math.round(Number.isFinite(monitor.y) ? monitor.y : 0);
+  return `${sanitizeDisplayName(monitor.name)}-${w}x${h}@${x},${y}`;
+}
+
+/** Pre-1.12 key shape (name + size only), kept so old saved assignments still resolve. */
+export function displayLegacyKey(monitor: MonitorLike): string {
+  return `${sanitizeDisplayName(monitor.name)}-${Math.round(monitor.width)}x${Math.round(monitor.height)}`;
+}
+
+/** All old keys that can point at this display: its slot number and the pre-1.12 name + size key. */
+export function displayAliases(monitor: MonitorLike): string[] {
+  return [String(monitor.id), displayLegacyKey(monitor)];
+}
+
+/** Canonical key for display setup storage: the explicit key (already a fingerprint) or a computed fingerprint. */
+export function displayIdentity(monitor: MonitorLike): string {
+  const key = monitor.key?.trim();
+  return key ? key : displayFingerprint(monitor);
+}
+
+/** Match a saved key to a connected display by exact identity, then legacy name + size, then old slot number. */
+export function matchDisplay(monitors: MonitorLike[], savedKey: string | null | undefined): MonitorLike | null {
+  const key = typeof savedKey === 'string' ? savedKey.trim() : '';
+  if (!key || !monitors.length) return null;
+  const exact = monitors.find((m) => displayIdentity(m) === key) ?? monitors.find((m) => monitorKey(m) === key);
+  if (exact) return exact;
+  const legacy = monitors.filter((m) => displayLegacyKey(m) === key);
+  if (legacy.length === 1) return legacy[0];
+  const slot = Number(key);
+  if (Number.isInteger(slot) && slot >= 0) {
+    const bySlot = monitors.find((m) => m.id === slot);
+    if (bySlot) return bySlot;
+  }
+  // A resolution or layout change alters the fingerprint of the same physical display.
+  // Match by the name part only when it points at exactly one connected display.
+  const namePart = key.replace(/-\d+x\d+(?:@-?\d+,-?\d+)?(?:-\d+)?$/, '');
+  if (namePart) {
+    const sameName = monitors.filter((m) => sanitizeDisplayName(m.name) === namePart);
+    if (sameName.length === 1) return sameName[0];
+  }
+  return null;
+}
+
 /** Assignment key for a display: its stable identity when available, else its session index. */
 export function monitorKey(monitor: MonitorLike): string {
   const key = monitor.key?.trim();
@@ -50,16 +111,8 @@ export function monitorKey(monitor: MonitorLike): string {
  */
 export function resolveSavedWindowMonitor(monitors: MonitorLike[], savedKey: string | null | undefined): MonitorLike | null {
   if (!monitors.length) return null;
-  const key = typeof savedKey === 'string' ? savedKey.trim() : '';
-  if (key) {
-    const byKey = monitors.find((m) => monitorKey(m) === key);
-    if (byKey) return byKey;
-    const legacyId = Number(key);
-    if (Number.isFinite(legacyId)) {
-      const byIndex = monitors.find((m) => m.id === legacyId);
-      if (byIndex) return byIndex;
-    }
-  }
+  const match = matchDisplay(monitors, savedKey);
+  if (match) return match;
   return monitors.find((m) => m.isPrimary) ?? monitors[0];
 }
 
@@ -70,12 +123,8 @@ export function resolveSavedWindowMonitor(monitors: MonitorLike[], savedKey: str
 export function savedWindowDisplayValue(monitors: MonitorLike[], savedKey: string | null | undefined): string {
   const key = typeof savedKey === 'string' ? savedKey.trim() : '';
   if (!key) return '';
-  if (monitors.some((m) => monitorKey(m) === key)) return key;
-  const legacyId = Number(key);
-  if (Number.isFinite(legacyId)) {
-    const byIndex = monitors.find((m) => m.id === legacyId);
-    if (byIndex) return monitorKey(byIndex);
-  }
+  const match = matchDisplay(monitors, key);
+  if (match) return monitorKey(match);
   return key;
 }
 
@@ -124,9 +173,12 @@ export function upsertSavedWindow<T extends { designId: string; monitorKey: stri
   ];
 }
 
-/** Saved assignment for a display, including legacy index-keyed assignments until they are migrated. */
+/** Saved assignment for a display, including legacy name + size and index-keyed assignments. */
 export function assignmentForMonitor(assignments: Record<string, string>, monitor: MonitorLike): string | undefined {
-  return assignments[monitorKey(monitor)] ?? assignments[String(monitor.id)];
+  return assignments[displayIdentity(monitor)]
+    ?? assignments[monitorKey(monitor)]
+    ?? assignments[displayLegacyKey(monitor)]
+    ?? assignments[String(monitor.id)];
 }
 
 /** Which design should open on a monitor: explicit assignment, else the default design. */

@@ -2,7 +2,17 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
-## What is new in 1.11.0
+## What is new in 1.12.0
+
+- **Displays have their own identity.** A design or playlist is saved against the display's name, size and position, never its slot number. Undock, redock, swap ports or rearrange monitors: the big left screen gets its own clock back and never inherits another display's design.
+- **Live display changes.** Clocks, playlists and the screensaver are re-placed when displays are added, removed, hot-plugged or change resolution. One clock per display, no overlaps, no off-screen clocks and no empty display. A missing display keeps its design parked until it returns.
+- **A clear Displays section.** Settings → Display lists each connected display by its real name and size, the design or playlist assigned to it and its open clock windows. Saved displays that are not connected get a short note and a **Forget** action.
+- **Safe fallback.** If a saved setup points only at missing displays, the primary display shows a sensible default and a one-line notice explains why, with **Keep this**. Missing or odd display APIs degrade to the primary display instead of failing.
+- **Schema v3.** New display state saves under schema version 3 with a v2 → v3 migration. Library, playlists, sharing and always-on care keep working.
+
+See [DISPLAYS.md](DISPLAYS.md) for the full guide.
+
+## What was new in 1.11.0
 
 - **One-file `.fsc` share.** Share one design, a collection or a whole monitor playlist as one `.fsc` file with a clear name, app version, schema version and checksum. The playlist panel has its own **Share** button.
 - **Drag, drop and confirm.** Drop a `.fsc` file on the Library to see a preview card with checksum status and name-clash choices before installing. Broken, foreign and newer-schema files get plain errors; nothing is executed.

@@ -21,7 +21,7 @@ describe('1.4.0 runtime monitors and simple single-display UI', () => {
 
     const two = browserMonitors('?previewDisplays=2', 1440, 900, 1);
     expect(two).toHaveLength(2);
-    expect(two[1]).toMatchObject({ id: 1, name: 'Display 2 (preview)', virtual: true });
+    expect(two[1]).toMatchObject({ id: 1, name: 'Studio Display 27 (preview)', width: 2560, height: 1440, x: -2560, y: 0, virtual: true, key: 'Studio_Display_27_preview-2560x1440@-2560,0' });
     expect(browserMonitors('?previewDisplays=99').length).toBe(4);
     expect(browserMonitors('?previewDisplays=0').length).toBe(1);
     expect(browserMonitors('?previewDisplays=nope').length).toBe(1);
@@ -42,7 +42,7 @@ describe('1.4.0 runtime monitors and simple single-display UI', () => {
     });
     const single = await listMonitors();
     expect(single).toHaveLength(1);
-    expect(single[0]).toMatchObject({ name: 'This display', width: 2880, height: 1800, key: 'browser-display-2880x1800' });
+    expect(single[0]).toMatchObject({ name: 'This display', width: 2880, height: 1800, key: 'This_display-2880x1800@0,0' });
     expect(showPerMonitorUI(single)).toBe(false);
 
     vi.stubGlobal('window', {
@@ -52,13 +52,13 @@ describe('1.4.0 runtime monitors and simple single-display UI', () => {
     });
     const two = await listMonitors();
     expect(two).toHaveLength(2);
-    expect(two[1]).toMatchObject({ virtual: true, key: 'virtual-display-2' });
+    expect(two[1]).toMatchObject({ virtual: true, key: 'Studio_Display_27_preview-2560x1440@-2560,0' });
     expect(showPerMonitorUI(two)).toBe(true);
   });
 
   it('watches for display changes at runtime and reconciles assignments in the app and settings/library', () => {
     const app = read('src/app/App.tsx');
-    for (const marker of ["window.addEventListener('focus', refresh)", "window.addEventListener('resize', refresh)", "document.addEventListener('visibilitychange', refresh)", 'setInterval(refresh, 15000)', 'reconcileAssignments(ms, cur.monitors.assignments)', 'monitors={monitors}', 'fsc:refresh-monitors']) {
+    for (const marker of ["window.addEventListener('focus', refresh)", "window.addEventListener('resize', refresh)", "document.addEventListener('visibilitychange', refresh)", 'setInterval(refresh, 3000)', 'reconcileMonitorsIntoStore(ms)', "onDesktopEvent('displays-changed'", 'monitors={monitors}', 'fsc:refresh-monitors']) {
       expect(app, `App.tsx must contain ${marker}`).toContain(marker);
     }
     const settings = read('src/settings/Settings.tsx');

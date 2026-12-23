@@ -446,6 +446,27 @@ export interface MonitorOverride {
   alwaysOnTop: boolean;
 }
 
+/** Saved identity of a display that has been seen on this device. */
+export interface KnownDisplay {
+  /** Name + size + position fingerprint (with a suffix for identical displays). */
+  key: string;
+  name: string;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  scaleFactor: number;
+  lastSeenAt: string;
+  primary?: boolean;
+}
+
+/** One-time plain-language notice shown when a saved display setup cannot be restored as saved. */
+export interface DisplayFallbackNotice {
+  id: string;
+  message: string;
+  at: string;
+}
+
 /** Allowed rotation lengths for a rotating playlist, in minutes. */
 export type PlaylistRotationMinutes = 1 | 5 | 10 | 15 | 30 | 60;
 
@@ -606,6 +627,14 @@ export interface Settings {
     dayNight: Record<string, DayNightSchedule>;
     /** Playlist assigned to a display, keyed like assignments. Takes the place of its design. */
     playlists: Record<string, string>;
+    /** Displays remembered by name, size and position, including ones that are not connected now. */
+    knownDisplays?: KnownDisplay[];
+    /** Saved design or playlist for a display that is not connected: key -> design:<id> | playlist:<id>. */
+    parked?: Record<string, string>;
+    /** One-line fallback notice waiting to be read; shown once until dismissed. */
+    fallbackNotice?: DisplayFallbackNotice | null;
+    /** Id of a fallback notice the user accepted with "Keep this". */
+    fallbackAck?: string | null;
   };
   shortcuts: ShortcutMap[];
   weather: { enabled: boolean; city: string; latitude: number; longitude: number; units: 'metric' | 'imperial' };

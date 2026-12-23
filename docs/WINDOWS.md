@@ -264,3 +264,25 @@ Run this list on a real Windows 10 or 11 PC with the 1.7.1 setup file. These ite
 - Tray icon, startup registration, global shortcuts, native notifications.
 - Real multi-monitor placement, DPI scaling and display hot-plug behaviour.
 - Code signing.
+
+## Displays that come and go (1.12.0)
+
+- **Identity and fallback.** `src-tauri/src/commands/display.rs` builds each `MonitorInfo.key` as `SanitizedName-WxH@x,y` (duplicate mirrored outputs get `-2`, `-3`) and returns `x`, `y` and `key` alongside the existing fields. `list_monitors` falls back to `primary_monitor()` when `available_monitors()` fails or is empty, and the frontend `listMonitors()` falls back to `fallbackPrimaryMonitor()` when the invoke fails or returns no rows. The frontend uses the same fingerprint in `src/services/monitors.ts`.
+- **Clock windows follow identity.** `open_clock` writes the chosen display's canonical key into the window URL as `displayKey` (in addition to `monitor=<slot>`). `refresh_clock_windows_internal` reads `displayKey` and matches it by identity first, then slot, then the primary display. A window whose display is gone is moved to the primary display instead of staying on a stale rectangle. `set_fullscreen` falls back to the primary display for an invalid slot.
+- **Display watcher.** `src-tauri/src/lib.rs` starts a 2-second thread that compares `display_signature()` (keys, size, position, primary flag, scale). On a change it emits `displays-changed` to the frontend and calls `refresh_clock_windows_internal`. The frontend also polls every 3 seconds, so a missed event still reconciles.
+- **Rust unit tests:** `display_identity_uses_name_size_and_position_not_slot` and `display_identity_fallback_name_and_bad_values` cover key format, reordering stability and sanitized fallback names. Run with the other Rust tests by the Release workflow on `windows-latest`.
+
+### Needs a real Windows PC
+
+These items cannot be proven on the Linux cloud machine or in a browser. Check them on Windows 10/11 after installing the 1.12.0 setup file:
+
+- [ ] **Dock and undock.** With a laptop and an external monitor, assign different designs or playlists to each. Undock: the external display's design is parked and the laptop keeps its own. Redock: the external display gets its design back, even if Windows gives it a different slot. No design lands on the wrong screen.
+- [ ] **Hot-plug while clocks are open.** Open clock windows on both displays, then unplug one and plug it back in. One clock stays per display with no overlap; a window on the removed display moves to the primary display; no clock is left off-screen; a reconnected display gets its clock back.
+- [ ] **Resolution and layout change.** Change the external display's resolution or scaling, or move it from left to right. The design stays with that physical display, the Displays section shows the new size and position, and a name shared by two monitors is never guessed.
+- [ ] **Real names and mixed DPI.** Confirm Settings → Display shows the monitor names, native pixel sizes and scaling reported by Windows, and that an HDR/high-DPI monitor is positioned correctly in physical pixels.
+- [ ] **Watcher event delivery.** With the main window open and idle, plug or unplug a display and confirm the shell's `displays-changed` event reconciles the UI before the 3-second poll (the list updates and any parked design restores). Confirm the watcher thread does not stop after sleep/resume.
+- [ ] **Installed clock reposition by identity.** Open clock windows, unplug a display, then reconnect it in a different port/order. Confirm the installed app moves the window back to the right display by `displayKey` instead of leaving it on the primary display.
+- [ ] **Display API failure fallback.** If possible, simulate an empty monitor list (remote desktop session transition or driver restart). The app must show the primary display, not a blank or failed screen, and must keep the main window usable.
+- [ ] **Screensaver across a missing display.** Start the fullscreen screensaver on two displays, unplug one, and confirm the remaining display still shows its design and the saver exits on input. Reconnect the display and restart the saver: each display gets its own design.
+- [ ] **Missing-display fallback and Keep this.** Save a setup that refers to an external display, close the app, disconnect the display and relaunch. The primary display shows the default design with one line of text and **Keep this**. Press **Keep this**, relaunch with the display still gone: the notice does not repeat. Reconnect the display: its parked design returns if it was not forgotten.
+- [ ] **Updater and unsigned installer.** No code signing. Confirm the 1.12.0 update installs over 1.11.0, keeps library, playlists, saved windows, care settings and display setup, and that SmartScreen still shows the unsigned warning.

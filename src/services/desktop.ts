@@ -4,6 +4,7 @@
  */
 import { normalizeOpenDesignRequest, type PendingOpenDesign } from './pendingOpen';
 import { normalizeFscOpenRequest, type PendingFscOpen } from './shareOpen';
+import { displayFingerprint } from './monitors';
 
 export interface MonitorInfo {
   id: number;
@@ -45,6 +46,24 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return call<T>(cmd, args);
 }
 
+/** Safe single-display fallback when the display API is missing, odd or throws. */
+export function fallbackPrimaryMonitor(): MonitorInfo {
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const sw = typeof window !== 'undefined' && window.screen?.width ? window.screen.width : 1920;
+  const sh = typeof window !== 'undefined' && window.screen?.height ? window.screen.height : 1080;
+  const base: MonitorInfo = {
+    id: 0,
+    name: 'Primary display',
+    width: Math.max(1, Math.round(sw * dpr)),
+    height: Math.max(1, Math.round(sh * dpr)),
+    scaleFactor: dpr > 0 ? dpr : 1,
+    isPrimary: true,
+    x: 0,
+    y: 0,
+  };
+  return { ...base, key: displayFingerprint(base) };
+}
+
 /** Browser display list: one real display by default. `?previewDisplays=N` adds preview slots for trying multi-monitor UI. */
 export function browserMonitors(search = '', screenW = 1920, screenH = 1080, dpr = 1): MonitorInfo[] {
   const params = new URLSearchParams(search);
@@ -52,11 +71,17 @@ export function browserMonitors(search = '', screenW = 1920, screenH = 1080, dpr
   const count = Number.isFinite(requested) ? Math.min(4, Math.max(1, Math.floor(requested))) : 1;
   const w = Math.round(screenW * dpr);
   const h = Math.round(screenH * dpr);
-  const list: MonitorInfo[] = [
-    { id: 0, name: 'This display', width: w, height: h, scaleFactor: dpr, isPrimary: true, x: 0, y: 0, key: `browser-display-${w}x${h}` },
+  const main: MonitorInfo = { id: 0, name: 'This display', width: w, height: h, scaleFactor: dpr, isPrimary: true, x: 0, y: 0 };
+  const list: MonitorInfo[] = [{ ...main, key: displayFingerprint(main) }];
+  const previews: { name: string; width: number; height: number; x: number; y: number }[] = [
+    { name: 'Studio Display 27 (preview)', width: 2560, height: 1440, x: -2560, y: 0 },
+    { name: 'Portrait Display (preview)', width: 1080, height: 1920, x: w, y: 0 },
+    { name: 'Projector (preview)', width: 1920, height: 1080, x: 0, y: h },
   ];
   for (let i = 1; i < count; i++) {
-    list.push({ id: i, name: `Display ${i + 1} (preview)`, width: 1920, height: 1080, scaleFactor: 1, isPrimary: false, x: 0, y: 0, virtual: true, key: `virtual-display-${i + 1}` });
+    const p = previews[i - 1];
+    const m: MonitorInfo = { id: i, ...p, scaleFactor: 1, isPrimary: false, virtual: true };
+    list.push({ ...m, key: displayFingerprint(m) });
   }
   return list;
 }
@@ -64,16 +89,19 @@ export function browserMonitors(search = '', screenW = 1920, screenH = 1080, dpr
 export async function listMonitors(): Promise<MonitorInfo[]> {
   if (isDesktop()) {
     try {
-      return await invoke<MonitorInfo[]>('list_monitors');
+      const rows = await invoke<MonitorInfo[]>('list_monitors');
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.map((m) => (m && typeof m === 'object' ? { ...m, key: m.key || displayFingerprint(m) } : m)).filter((m) => m && typeof m === 'object');
+      }
     } catch (e) {
       console.warn('list_monitors failed', e);
-      // Do not report the browser fallback display as a real desktop monitor.
-      return [];
     }
+    // Missing or odd display API: degrade to the primary display instead of failing.
+    return [fallbackPrimaryMonitor()];
   }
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const sw = typeof window !== 'undefined' ? window.screen.width : 1920;
-  const sh = typeof window !== 'undefined' ? window.screen.height : 1080;
+  const sw = typeof window !== 'undefined' && window.screen?.width ? window.screen.width : 1920;
+  const sh = typeof window !== 'undefined' && window.screen?.height ? window.screen.height : 1080;
   const search = typeof window !== 'undefined' ? window.location.search : '';
   return browserMonitors(search, sw, sh, dpr);
 }

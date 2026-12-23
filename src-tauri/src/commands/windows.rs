@@ -15,6 +15,7 @@ pub struct ClockWindowInfo {
     pub label: String,
     pub design_id: Option<String>,
     pub monitor_id: Option<u32>,
+    pub display_key: Option<String>,
     pub theme: Option<String>,
     pub screensaver: bool,
     pub always_on_top: bool,
@@ -41,9 +42,10 @@ fn clock_overrides() -> &'static Mutex<HashMap<String, ClockOverride>> {
     OVERRIDES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>, bool, bool) {
+fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option<String>, Option<String>, bool, bool) {
     let mut design = None;
     let mut monitor = None;
+    let mut display_key = None;
     let mut theme = None;
     let mut screensaver = false;
     let mut always_on_top = false;
@@ -52,6 +54,7 @@ fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option
             match key.as_ref() {
                 "design" => design = Some(value.to_string()),
                 "monitor" => monitor = value.parse::<u32>().ok(),
+                "displayKey" if !value.is_empty() => display_key = Some(value.to_string()),
                 "theme" if value == "light" || value == "dark" => theme = Some(value.to_string()),
                 "screensaver" if value == "1" => screensaver = true,
                 "top" if value == "1" => always_on_top = true,
@@ -69,7 +72,7 @@ fn window_params(window: &WebviewWindow) -> (Option<String>, Option<u32>, Option
             }
         }
     }
-    (design, monitor, theme, screensaver, always_on_top)
+    (design, monitor, display_key, theme, screensaver, always_on_top)
 }
 
 /// One open clock window to update in place at a day/night switch.
@@ -84,7 +87,7 @@ pub struct ClockUpdate {
 
 fn sanitize_token(s: &str, max: usize) -> String {
     s.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.' || *c == '@' || *c == ',')
         .take(max)
         .collect()
 }
@@ -101,7 +104,13 @@ pub fn open_clock_window(
     always_on_top: Option<bool>,
     screensaver: Option<bool>,
 ) -> Result<String, String> {
-    let monitors = app.available_monitors().map_err(|e| format!("Could not read displays: {e}"))?;
+    // A missing or odd display API falls back to the primary display instead of failing to open a clock.
+    let mut monitors = app.available_monitors().unwrap_or_default();
+    if monitors.is_empty() {
+        if let Some(primary) = app.primary_monitor().ok().flatten() {
+            monitors.push(primary);
+        }
+    }
     let primary_geom = app
         .primary_monitor()
         .ok()
@@ -112,14 +121,25 @@ pub fn open_clock_window(
             .iter()
             .position(|m| (*m.position(), *m.size()) == pg)
     });
-    let idx = monitor_id
-        .map(|i| i as usize)
-        .filter(|i| *i < monitors.len())
+    let keys = crate::commands::display::monitor_keys(&monitors, primary_geom);
+    // A saved display key is matched by identity first so a reordered display keeps its clock.
+    let identity_index = display_key
+        .as_deref()
+        .filter(|k| !k.starts_with("monitor-"))
+        .and_then(|k| keys.iter().position(|x| x == k));
+    let idx = identity_index
+        .or_else(|| monitor_id.map(|i| i as usize).filter(|i| *i < monitors.len()))
         .or(primary_index)
         .or(if monitors.is_empty() { None } else { Some(0) });
     let geometry: Option<(i32, i32, u32, u32)> = idx.map(|i| {
         let m = &monitors[i];
         (m.position().x, m.position().y, m.size().width, m.size().height)
+    });
+    let chosen_key = idx.and_then(|i| keys.get(i).cloned()).or_else(|| {
+        display_key
+            .as_deref()
+            .map(|s| sanitize_token(s, 160))
+            .filter(|s| !s.is_empty() && !s.starts_with("monitor-"))
     });
 
     // Pick the next free clock label.
@@ -145,11 +165,7 @@ pub fn open_clock_window(
     if let Some(m) = monitor_id {
         url.push_str(&format!("&monitor={m}"));
     }
-    if let Some(k) = display_key
-        .as_deref()
-        .map(|s| sanitize_token(s, 64))
-        .filter(|s| !s.is_empty())
-    {
+    if let Some(k) = chosen_key.as_deref().map(|s| sanitize_token(s, 160)).filter(|s| !s.is_empty()) {
         url.push_str("&displayKey=");
         url.push_str(&k);
     }
@@ -224,11 +240,12 @@ pub fn list_clock_windows(app: AppHandle) -> Result<Vec<ClockWindowInfo>, String
         .into_iter()
         .filter(|(label, _)| label.starts_with("clock-"))
         .map(|(label, window)| {
-            let (design_id, monitor_id, theme, screensaver, always_on_top) = window_params(&window);
+            let (design_id, monitor_id, display_key, theme, screensaver, always_on_top) = window_params(&window);
             ClockWindowInfo {
                 label,
                 design_id,
                 monitor_id,
+                display_key,
                 theme,
                 screensaver,
                 always_on_top,
@@ -317,14 +334,37 @@ pub fn focus_clock(app: AppHandle, label: String) -> Result<(), String> {
 /// Re-place every clock window on its display and re-apply fullscreen.
 /// Used after sleep/resume and after a display change.
 pub fn refresh_clock_windows_internal(app: &AppHandle) {
-    let monitors = app.available_monitors().unwrap_or_default();
+    let mut monitors = app.available_monitors().unwrap_or_default();
+    if monitors.is_empty() {
+        if let Some(primary) = app.primary_monitor().ok().flatten() {
+            monitors.push(primary);
+        }
+    }
+    let primary_geom = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| (*m.position(), *m.size()));
+    let primary_index = primary_geom.and_then(|pg| {
+        monitors
+            .iter()
+            .position(|m| (*m.position(), *m.size()) == pg)
+    });
+    let keys = crate::commands::display::monitor_keys(&monitors, primary_geom);
     for (label, window) in app.webview_windows() {
         if !label.starts_with("clock-") {
             continue;
         }
-        let (_, monitor_id, _, _, _) = window_params(&window);
-        if let Some(mid) = monitor_id {
-            if let Some(m) = monitors.get(mid as usize) {
+        let (_, monitor_id, display_key, _, _, _) = window_params(&window);
+        if !monitors.is_empty() {
+            // Follow the display's saved identity; never leave a clock on a vanished or wrong display.
+            let idx = display_key
+                .as_deref()
+                .and_then(|k| keys.iter().position(|x| x == k))
+                .or_else(|| monitor_id.map(|i| i as usize).filter(|i| *i < monitors.len()))
+                .or(primary_index)
+                .or(Some(0));
+            if let Some(m) = idx.and_then(|i| monitors.get(i)) {
                 let _ = window.set_position(*m.position());
                 let _ = window.set_size(*m.size());
             }
@@ -392,12 +432,18 @@ pub fn set_fullscreen(
         .get_webview_window(&label)
         .ok_or_else(|| format!("Window {label} not found."))?;
     if fullscreen {
-        if let Some(mid) = monitor_id {
-            if let Ok(monitors) = app.available_monitors() {
-                if let Some(m) = monitors.get(mid as usize) {
-                    let _ = window.set_position(*m.position());
-                    let _ = window.set_size(*m.size());
-                }
+        if let Ok(monitors) = app.available_monitors() {
+            let target = monitor_id
+                .map(|mid| mid as usize)
+                .and_then(|mid| monitors.get(mid))
+                .or_else(|| {
+                    let primary = app.primary_monitor().ok().flatten().map(|m| (*m.position(), *m.size()));
+                    primary.and_then(|pg| monitors.iter().find(|m| (*m.position(), *m.size()) == pg))
+                })
+                .or_else(|| monitors.first());
+            if let Some(m) = target {
+                let _ = window.set_position(*m.position());
+                let _ = window.set_size(*m.size());
             }
         }
     }
