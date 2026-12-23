@@ -1,6 +1,6 @@
 [package]
 name = "fullscreen-clock"
-version = "1.7.0"
+version = "1.7.1"
 description = "Fullscreen Clock — turn any monitor into a fully customizable clock"
 authors = ["Fullscreen Clock"]
 edition = "2021"

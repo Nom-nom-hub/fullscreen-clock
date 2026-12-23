@@ -2,6 +2,13 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
+## What is new in 1.7.1
+
+- Saved clock windows now stay on the right monitor when Windows reorders displays.
+- Imported designs no longer lose videos that are only used in a variant.
+- A video removed during an import is no longer deleted while the import is running.
+- A failed video no longer retries in a loop.
+
 ## How an update works
 
 1. In the Windows app, open **Settings > About** and press **Check for updates**. The app also checks once when it starts.
