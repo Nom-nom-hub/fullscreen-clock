@@ -1,0 +1,24 @@
+name: Fix test line endings
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply patch and push
+        run: |
+          set -e
+          git apply .fix-test.patch
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git add tests/pr1617-catchup.test.ts
+          git commit -m "Normalize CRLF in PR 16 test source read"
+          git push origin HEAD:main
