@@ -31,6 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 "$URL" -o /tmp/payload.tar.gz
+          tar -tzf /tmp/payload.tar.gz
           git config user.name "Teck"
           git config user.email "ftwenty903@gmail.com"
           git fetch origin main
@@ -40,6 +41,6 @@ jobs:
             git checkout -B "$BRANCH" origin/main
           fi
           tar -xzf /tmp/payload.tar.gz -C .
-          git add docs/PERFORMANCE.md src tests .github/workflows/pr-checks.yml
+          git add docs/PERFORMANCE.md src tests
           git commit -m "$MESSAGE"
           git push origin "HEAD:refs/heads/$BRANCH"
