@@ -21,6 +21,7 @@ import {
   type LibraryFeedback,
 } from './collectionHelpers';
 import { DesignCard } from './DesignCard';
+import { VirtualDesignGrid } from './VirtualDesignGrid';
 import { LibraryDialogs } from './LibraryDialogs';
 import { libraryCollectionSections, libraryFamilies, otherLibraryDesigns, shouldShowCollectionSections, visibleLibraryDesigns } from './libraryView';
 import {
@@ -539,7 +540,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
                   <div>No designs in this collection yet. Use “Add to collection” on any design card, or move one here from another collection.</div>
                 </div>
               ) : (
-                <div className="design-grid">{designs.map((d) => renderDesignCard(d, c))}</div>
+                <VirtualDesignGrid designs={designs} renderCard={(d) => renderDesignCard(d, c)} />
               )}
             </section>
           ))}
@@ -551,7 +552,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
                   <span>{otherDesigns.length} {otherDesigns.length === 1 ? 'design' : 'designs'} not in a collection</span>
                 </div>
               </div>
-              <div className="design-grid">{otherDesigns.map((d) => renderDesignCard(d))}</div>
+              <VirtualDesignGrid designs={otherDesigns} renderCard={(d) => renderDesignCard(d)} />
             </section>
           ) : null}
         </>
@@ -570,20 +571,19 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
               {query.trim() ? <Button onClick={() => setQuery('')}>Clear search</Button> : null}
             </div>
           ) : (
-            <div className="design-grid">{visible.map((d) => renderDesignCard(d, activeCollection))}</div>
+            <VirtualDesignGrid designs={visible} renderCard={(d) => renderDesignCard(d, activeCollection)} />
           )}
         </section>
+      ) : visible.length > 0 ? (
+        <VirtualDesignGrid designs={visible} renderCard={(d) => renderDesignCard(d)} />
       ) : (
         <div className="design-grid">
-          {visible.map((d) => renderDesignCard(d))}
-          {visible.length === 0 ? (
-            <div className="empty-state">
-              <Icon name="search" size={26} />
-              <h4>{query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'No designs yet'}</h4>
-              <p>{query.trim() || filter !== 'all' || collectionId ? 'Try a different search or filter. You can also create a blank design or import one.' : 'Create a blank design or import one to get started.'}</p>
-              <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); if (d) onOpenStudio(d.id); }}>New design</Button>
-            </div>
-          ) : null}
+          <div className="empty-state">
+            <Icon name="search" size={26} />
+            <h4>{query.trim() || filter !== 'all' || collectionId ? 'No designs match' : 'No designs yet'}</h4>
+            <p>{query.trim() || filter !== 'all' || collectionId ? 'Try a different search or filter. You can also create a blank design or import one.' : 'Create a blank design or import one to get started.'}</p>
+            <Button variant="primary" icon="plus" onClick={() => { const d = appStore.createBlankDesign('Untitled Design'); if (d) onOpenStudio(d.id); }}>New design</Button>
+          </div>
         </div>
       )}
 

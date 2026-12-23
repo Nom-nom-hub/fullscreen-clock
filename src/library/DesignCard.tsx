@@ -115,6 +115,7 @@ export function DesignCard({
     <div
       className={`design-card ${isSelected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''} ${cardDrop ? 'is-drop-target' : ''}`}
       role="group"
+      data-design-id={d.id}
       aria-label={`${d.name} design`}
       draggable={canDrag}
       onDragStart={(e) => {
