@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   displayFingerprint,
   displayIdentity,
@@ -320,7 +321,7 @@ describe('1.12 state schema v3 and save round-trip', () => {
 });
 
 describe('1.12 source wiring', () => {
-  const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url).pathname, 'utf8');
+  const read = (p: string) => readFileSync(fileURLToPath(new URL(`../${p}`, import.meta.url)), 'utf8');
 
   it('ships the Displays section, fallback bar and Windows watcher markers', () => {
     const settings = read('src/settings/Settings.tsx');
