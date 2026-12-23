@@ -352,7 +352,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
       const savedWindow = {
         id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `win-${Date.now()}`,
         designId: d.id,
-        monitorKey: monitor ? String(monitor.id) : null,
+        monitorKey: monitor ? monitorKey(monitor) : null,
         alwaysOnTop: displayTop,
         clockTheme: displayTone,
       };
