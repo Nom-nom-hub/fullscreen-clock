@@ -11,7 +11,7 @@ Updated: 2026-12-23 (UTC), cycle 1.6.0
 | 3 | Automatic day/night design per display | feature | `settings.monitors.dayNight`, whole-minute period logic, one-design fallback, equal-time day, Settings card, Present/Test/Open clock/restored/screensaver/in-window resolution, clock-window replacement preserving flags/tone/display, persistence/cleanup/dedupe remap, Rust `always_on_top`; `tests/rel160-daynight.test.ts` (14) |
 | 4 | Defect pass on touched areas | fix | skip-all bundle, vanished replace target, primary schedule after second monitor, inline collection-create toggle, duplicate New collection name, saved-window chosen design; regression tests |
 | 5 | Browser review and local gates | checks | Chromium 1600×900 & 1366×700 dark/light, 0 overflow, screenshots `rel160-*.png`; tsc pass; vitest 41 files / 438 tests; build pass; validator 53 valid; selftest pass; host scan clean |
-| 6 | Review, release, landing and docs | release/docs | Pending final publish; recorded in `engineering/quality-report.md` |
+| 6 | Review, release, landing and docs | release/docs | PR #18 merged at `a7ff388`, tag `v1.6.0`, Release run `51238143696` succeeded (installer 2,805,927 bytes, MSI 3,657,728 bytes, `latest.json` 751 bytes), landing `gh-pages` `136ff18` “Landing site: New in 1.6.0”; Sourcery declined over 2,500-line limit; CodeRabbit showed no posted findings; temporary workflow removed |
 
 ## Next (ordered by value, 1.7.0)
 

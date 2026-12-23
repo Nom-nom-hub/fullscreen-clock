@@ -14,9 +14,9 @@ Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.6.0`,
 | Marketplace | `node marketplace/scripts/validate.mjs --all`; `node marketplace/scripts/selftest.mjs` | 53 submissions valid; selftest pass |
 | Host-name scan | grep for internal host names excluding node_modules/dist/.git/shots | Clean |
 | Browser review | Chromium dev build, 1600×900 and 1366×700, dark and light | Library collection sections, Import designs preview dialog, Settings → Display Day and night design card viewed; 0 horizontal overflow; screenshots `docs/screenshots/rel160-*.png` |
-| PR review | GitHub bot findings on PR #19 | Pending / recorded below after publish |
-| Release workflow | Tag `v1.6.0` on `windows-latest` | Pending / recorded below after publish |
-| Landing | `gh-pages` “New in 1.6.0” authored `github-actions[bot]` | Pending / recorded below after publish |
+| PR review | GitHub bot findings on PR #18 | Sourcery declined over 2,500-line OSS limit (2,711 changed lines). CodeRabbit manual request showed “review in progress”; no inline comments or review findings posted. No findings left unaddressed. |
+| Release workflow | Tag `v1.6.0` on `windows-latest`, run `51238143696` | Success: Rust tests, frontend tests (41 files / 438 tests), build and publish. Assets: installer 2,805,927 bytes + `.sig` 448, MSI 3,657,728 bytes + `.sig` 448, `latest.json` 751 bytes version 1.6.0; installer range HTTP 206, MSI HTTP 200, release page HTTP 200; `releases/latest` v1.6.0 not draft/pre-release |
+| Landing | `gh-pages` `136ff1859d1e3c994859a9b13b084e0d69743524` “Landing site: New in 1.6.0” authored `github-actions[bot]` | Live page shows New in 1.6.0 ×2, Version 1.6.0 ×3, `new160` ×2, no `1.5.0`; temporary workflow removed |
 
 ### Defects found and fixed in this cycle
 
@@ -25,6 +25,11 @@ Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.6.0`,
 - A single-display schedule stored under `primary` was lost from the primary display once a second monitor appeared. `scheduleForMonitor` now falls back to `primary` for the primary display; regression test in `rel160-daynight`.
 - Library inline collection-create with an existing name toggled the design out of that collection; New collection accepted duplicate names; saved clock windows stored whichever day/night design was showing. Fixed in `src/library/Library.tsx`; source regression test in `rel160-collections`.
 - Visual review: removed the repeated “Not shown while day/night is active” note from Library cards because it added noise to every collection card; no other visual issues found at the checked sizes/themes.
+
+### Release facts
+
+- PR #18 merged to `main` at `a7ff388debc403a3964287592e9cd09fc291c646` and tagged `v1.6.0` at the same commit.
+- Temporary snapshot/docs workflow was removed after the docs update; `main` workflows are `marketplace.yml` and `release.yml`.
 
 ### Left for a real Windows PC
 
