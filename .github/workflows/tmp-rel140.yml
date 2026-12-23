@@ -1,4 +1,4 @@
-name: Temp branch push 1.4.0
+name: Temp branch push 1.4.0 review fixes
 on: workflow_dispatch
 permissions:
   contents: write
@@ -10,16 +10,16 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Fetch and extract 1.4.0 files
+      - name: Fetch and extract 1.4.0 review files
         run: |
-          curl -fL -o /tmp/rel140.tar.gz "https://tmpfiles.org/dl/1797988661.307e791bb0d9e5cd/wtA64gL8Rvpm/rel140.tar.gz"
-          tar -xzf /tmp/rel140.tar.gz -C .
-      - name: Commit feature branch
+          curl -fL -o /tmp/rel140-review.tar.gz "https://tmpfiles.org/dl/1797989937.ae274604e2218cce/wrAx4vHLyxHl/rel140-review.tar.gz"
+          tar -xzf /tmp/rel140-review.tar.gz -C .
+      - name: Commit feature branch review update
         run: |
           git config user.name "Teck"
           git config user.email "ftwenty903@gmail.com"
           git rm -f .github/workflows/tmp-rel140.yml
-          git checkout -b release/1.4.0
+          git checkout -B release/1.4.0
           git add -A
-          git commit -m "Add 1.4.0 features: local video backgrounds, fullscreen screensaver, per-monitor UI"
-          git push origin release/1.4.0
+          git commit -m "Add 1.4.0 features, docs, version bump and review fixes"
+          git push --force origin release/1.4.0
