@@ -25,7 +25,7 @@ jobs:
           git config user.name 'Teck'
           git config user.email 'ftwenty903@gmail.com'
           git checkout -B release/1.7.0
-          rsync -a --delete --exclude='.git' /tmp/src/ ./
+          rsync -a --delete --exclude='.git' --exclude='.github' /tmp/src/ ./
           git add -A
           git commit -m 'Release 1.7.0'
           git push origin release/1.7.0 --force
