@@ -20,7 +20,7 @@ import { defaultBackground } from '../src/schema/defaults';
 import { BackgroundView } from '../src/clock/Background';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
+const read = (rel: string) => readFileSync(join(root, rel), 'utf8').replace(/\r\n/g, '\n');
 
 const left: MonitorLike = { id: 0, name: 'Left', width: 1920, height: 1080, scaleFactor: 1, isPrimary: true, x: 0, y: 0, key: 'left-1920x1080' };
 const right: MonitorLike = { id: 1, name: 'Right', width: 2560, height: 1440, scaleFactor: 1, isPrimary: false, x: 1920, y: 0, key: 'right-2560x1440' };
