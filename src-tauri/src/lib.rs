@@ -182,6 +182,22 @@ pub fn run() {
                     }
                 }
             });
+            // Display watcher: notice hot-plug, unplug, resolution and layout changes even while
+            // the app is idle. Emit to the frontend and re-place open clock windows by identity.
+            let display_watcher = app.handle().clone();
+            std::thread::spawn(move || {
+                use std::time::Duration;
+                let mut last = commands::display::display_signature(&display_watcher);
+                loop {
+                    std::thread::sleep(Duration::from_secs(2));
+                    let now = commands::display::display_signature(&display_watcher);
+                    if !now.is_empty() && now != last {
+                        last = now;
+                        let _ = display_watcher.emit("displays-changed", ());
+                        commands::windows::refresh_clock_windows_internal(&display_watcher);
+                    }
+                }
+            });
             Ok(())
         })
         .on_window_event(|window, event| {

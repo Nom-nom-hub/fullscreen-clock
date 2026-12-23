@@ -46,6 +46,7 @@ import {
   PLAYLIST_SCHEMA_VERSION,
   PLAYLISTS_MIGRATION,
   STATE_SCHEMA_VERSION,
+  DISPLAYS_MIGRATION,
   defaultDayWindows,
   parseClockMinutes,
   removePlaylistFromMonitors,
@@ -366,7 +367,7 @@ export class AppStore {
         marketplace: emptyMarketplaceData(),
         revision: 0,
         // A fresh 1.5.0 install has no legacy designs to migrate; explicit formats chosen now stay.
-        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION, PLAYLISTS_MIGRATION],
+        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION, PLAYLISTS_MIGRATION, DISPLAYS_MIGRATION],
       };
       this.savedBase = this.buildPersisted();
       this.listeners.forEach((cb) => cb());
@@ -377,7 +378,9 @@ export class AppStore {
     const migratedNow =
       !Array.isArray(loaded.migrations) ||
       !loaded.migrations.includes(HOUR_CYCLE_MIGRATION) ||
-      !loaded.migrations.includes(HOUR_CYCLE_ALL_MIGRATION);
+      !loaded.migrations.includes(HOUR_CYCLE_ALL_MIGRATION) ||
+      !loaded.migrations.includes(PLAYLISTS_MIGRATION) ||
+      !loaded.migrations.includes(DISPLAYS_MIGRATION);
     if (recovered && fromLoaded.lastBackupAt === null) fromLoaded.lastBackupAt = Date.now();
     this.state = {
       ready: true,

@@ -4074,3 +4074,228 @@ html[data-text-size='large'] {
   .first-run-copy { padding-right: 1.4rem; }
   .page { padding: 1.25rem 1rem 2.5rem; }
 }
+
+/* ============ 1.12.0: displays that come and go ============ */
+
+.display-fallback-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 2.4rem 0;
+  padding: 0.58rem 0.75rem 0.58rem 0.8rem;
+  border: 1px solid rgba(255, 184, 107, 0.34);
+  border-radius: 0.72rem;
+  background: var(--accent-softer);
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.display-fallback-bar > .icon {
+  color: var(--accent);
+  flex: none;
+}
+.display-fallback-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.display-fallback-bar .btn {
+  flex: none;
+}
+
+.displays-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+.displays-card-head .card-desc {
+  margin-bottom: 0;
+  max-width: 44rem;
+}
+.displays-card-head .btn {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.display-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.display-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  padding: 0.8rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--panel-2);
+  min-width: 0;
+}
+.display-row.is-preview {
+  background: linear-gradient(180deg, var(--accent-softer), transparent 70%), var(--panel-2);
+}
+.display-row.is-missing {
+  border-style: dashed;
+  background: transparent;
+}
+.display-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.display-row-icon {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: var(--accent-softer);
+  color: var(--accent);
+}
+.display-row.is-missing .display-row-icon {
+  background: var(--panel-3);
+  color: var(--text-3);
+}
+.display-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.display-row-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.35;
+}
+.display-row-name > span:first-child {
+  overflow-wrap: anywhere;
+}
+.display-row-meta {
+  margin-top: 0.12rem;
+  font-size: 0.72rem;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.display-row-note {
+  margin-top: 0.22rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.display-row.is-missing .display-row-main .btn {
+  flex: none;
+}
+
+.display-row-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+.display-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+}
+.display-control-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.display-control-assign {
+  flex: 1 1 13rem;
+  max-width: 22rem;
+}
+.display-control .select {
+  width: 100%;
+  min-width: 9.5rem;
+}
+.display-always-top {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 2.1rem;
+  font-size: 0.74rem;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.display-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  min-height: 2.1rem;
+}
+
+.displays-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+.displays-foot .setting-row-text {
+  flex: 1 1 auto;
+}
+.displays-foot > .toggle,
+.displays-foot > button {
+  flex: none;
+}
+.display-preview-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.65rem;
+  background: var(--panel-2);
+  color: var(--text-3);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+.display-preview-note .icon {
+  flex: none;
+  margin-top: 0.12rem;
+}
+
+@media (max-width: 760px) {
+  .display-fallback-bar {
+    margin: 0.75rem 1rem 0;
+  }
+  .display-fallback-text {
+    white-space: normal;
+  }
+  .displays-card-head,
+  .displays-foot {
+    flex-wrap: wrap;
+  }
+  .display-row-controls {
+    align-items: stretch;
+  }
+  .display-control-assign {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .display-row-actions {
+    margin-left: 0;
+  }
+}

@@ -40,7 +40,8 @@ import {
   type MonitorInfo,
 } from '../services/desktop';
 import { checkForUpdate, installUpdate, restartApp, useUpdateState } from '../services/updater';
-import { assignmentForMonitor, monitorKey, savedWindowDisplayOptions, showPerMonitorUI } from '../services/monitors';
+import { assignmentForMonitor, displayIdentity, monitorKey, savedWindowDisplayOptions, showPerMonitorUI } from '../services/monitors';
+import { forgetMissingDisplay, sanitizeKnownDisplays, sanitizeParked } from '../services/displays';
 import { playlistForMonitor } from '../services/playlist';
 import { designOwnHourCycles } from '../clock/hourCycle';
 
@@ -1264,6 +1265,9 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
   const [busy, setBusy] = useState(false);
   const overrides = s.monitors.overrides ?? {};
   const saved = Array.isArray(s.windows?.saved) ? s.windows.saved : [];
+  const connectedKeys = new Set(monitors.map((m) => displayIdentity(m)));
+  const parked = sanitizeParked(s.monitors.parked);
+  const missingDisplays = sanitizeKnownDisplays(s.monitors.knownDisplays).filter((d) => !connectedKeys.has(d.key));
 
   const refreshMonitors = useCallback(async () => {
     try {
@@ -1391,54 +1395,107 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
 
   return (
     <>
-      <div className="card">
-        <h3 className="card-title">Displays and clock windows</h3>
-        <p className="card-desc">Give each display its own design or playlist, clock tone and always-on-top setting, then open an independent clock window on it. Every clock window is its own window and stays open while you work in the main app. Create and edit playlists in the Library.</p>
-        <div className="setting-row">
-          <div className="setting-row-text">
-            <div className="setting-row-label">Reconcile when displays change</div>
-            <div className="setting-row-desc">Keep each display's assignment through disconnects and reordering, and refresh clock windows after sleep, resume or a display change. Unplugged displays get their assignment back when they reconnect.</div>
+      <div className="card displays-card">
+        <div className="displays-card-head">
+          <div>
+            <h3 className="card-title">Displays</h3>
+            <p className="card-desc">Each display is remembered by its name, size and position. A design or playlist comes back to the same screen after undock, redock, a resolution change or a different port order.</p>
           </div>
-          <div className="setting-row-ctl">
-            <Toggle checked={s.monitors.reconcileOnChange ?? true} onChange={(v) => appStore.updateSettings({ monitors: { ...s.monitors, reconcileOnChange: v } })} label="Reconcile when displays change" />
-          </div>
+          <Button size="sm" variant="ghost" icon="reset" onClick={() => { window.dispatchEvent(new Event('fsc:refresh-monitors')); void refreshMonitors(); void refreshWindows(); }}>Refresh displays</Button>
         </div>
         {monitors.length === 0 ? (
           <div className="hint-box" style={{ marginTop: '0.6rem' }}>
             <Icon name="monitor" size={15} />
-            <div>No displays found yet.</div>
+            <div>No displays found yet. The app falls back to the primary display when a display is available.</div>
           </div>
         ) : (
-          monitors.map((m) => {
-            const key = monitorKey(m);
-            const ov = overrideFor(key);
-            const assignedTarget = targetForMonitor(m);
-            const openHere = windows.filter((w) => w.monitorId === m.id);
-            return (
-              <div className="setting-row display-manager-row" key={key}>
-                <div className="setting-row-text">
-                  <div className="setting-row-label">
-                    <Icon name="monitor" size={13} /> {m.name} {m.isPrimary ? <span className="badge" style={{ marginLeft: 6 }}>Primary</span> : null} {m.virtual ? <span className="badge" style={{ marginLeft: 6 }}>Virtual</span> : null}
+          <div className="display-list">
+            {monitors.map((m) => {
+              const key = displayIdentity(m);
+              const ov = overrideFor(key);
+              const assignedTarget = targetForMonitor(m);
+              const openHere = windows.filter((w) => w.monitorId === m.id);
+              return (
+                <div className={`display-row${m.virtual ? ' is-preview' : ''}`} key={key}>
+                  <div className="display-row-main">
+                    <span className="display-row-icon"><Icon name="monitor" size={18} /></span>
+                    <div className="display-row-text">
+                      <div className="display-row-name">
+                        <span>{m.name}</span>
+                        {m.isPrimary ? <span className="badge badge-accent">Primary</span> : null}
+                        {m.virtual ? <span className="badge">Browser preview</span> : null}
+                        {openHere.length ? <span className="badge">{openHere.length} clock window{openHere.length === 1 ? '' : 's'} open</span> : null}
+                      </div>
+                      <div className="display-row-meta">
+                        {m.width} × {m.height} px{m.scaleFactor !== 1 ? ` · ${Math.round(m.scaleFactor * 100)}% scaling` : ''}
+                      </div>
+                    </div>
                   </div>
-                  <div className="setting-row-desc">
-                    {m.width} × {m.height} px{m.scaleFactor !== 1 ? ` · ${Math.round(m.scaleFactor * 100)}% scaling` : ''}{openHere.length ? ` · ${openHere.length} clock window${openHere.length === 1 ? '' : 's'} open` : ''}
+                  <div className="display-row-controls">
+                    <label className="display-control display-control-assign">
+                      <span className="display-control-label">Assigned to</span>
+                      <Select value={assignedTarget} onChange={(v) => appStore.assignMonitorTarget(key, v)} options={monitorOptions} ariaLabel={`Design or playlist for ${m.name}`} />
+                    </label>
+                    <label className="display-control">
+                      <span className="display-control-label">Clock tone</span>
+                      <Select value={ov.clockTheme} onChange={(v) => setOverride(key, { clockTheme: v as MonitorOverride['clockTheme'] })} options={TONE_OPTIONS} ariaLabel={`Clock tone for ${m.name}`} />
+                    </label>
+                    <div className="display-always-top">
+                      <Toggle checked={!!ov.alwaysOnTop} onChange={(v) => setOverride(key, { alwaysOnTop: v })} label={`Always on top on ${m.name}`} />
+                      <span>Always on top</span>
+                    </div>
+                    {desktop ? (
+                      <div className="display-row-actions">
+                        <Button size="sm" icon="play" disabled={busy} onClick={() => void openOn(m)} aria-label={`Open clock on ${m.name}`}>Open clock</Button>
+                        {openHere.length ? <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={() => void closeOn(m)} aria-label={`Close clock on ${m.name}`}>Close</Button> : null}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
-                <div className="setting-row-ctl display-manager-ctl">
-                  <Select value={assignedTarget} onChange={(v) => appStore.assignMonitorTarget(key, v)} options={monitorOptions} ariaLabel={`Design or playlist for ${m.name}`} />
-                  <Select value={ov.clockTheme} onChange={(v) => setOverride(key, { clockTheme: v as MonitorOverride['clockTheme'] })} options={TONE_OPTIONS} ariaLabel={`Clock tone for ${m.name}`} />
-                  <Toggle checked={!!ov.alwaysOnTop} onChange={(v) => setOverride(key, { alwaysOnTop: v })} label={`Always on top on ${m.name}`} />
-                  <Button size="sm" icon="play" disabled={busy} onClick={() => void openOn(m)} aria-label={`Open clock on ${m.name}`}>Open clock</Button>
-                  {openHere.length ? <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={() => void closeOn(m)} aria-label={`Close clock on ${m.name}`}>Close</Button> : null}
+              );
+            })}
+            {missingDisplays.map((d) => {
+              const parkedTarget = parked[d.key];
+              const targetId = parkedTarget?.startsWith('design:') ? parkedTarget.slice(7) : parkedTarget?.startsWith('playlist:') ? parkedTarget.slice(9) : null;
+              const parkedDesign = parkedTarget?.startsWith('design:') ? app.designs.find((x) => x.id === targetId) : null;
+              const parkedPlaylist = parkedTarget?.startsWith('playlist:') ? app.playlists.find((x) => x.id === targetId) : null;
+              const parkedName = parkedDesign?.name ?? (parkedPlaylist ? `Playlist · ${parkedPlaylist.name}` : null);
+              return (
+                <div className="display-row is-missing" key={d.key}>
+                  <div className="display-row-main">
+                    <span className="display-row-icon"><Icon name="monitor" size={18} /></span>
+                    <div className="display-row-text">
+                      <div className="display-row-name">
+                        <span>{d.name}</span>
+                        <span className="badge">Not connected</span>
+                      </div>
+                      <div className="display-row-meta">
+                        {d.width > 0 && d.height > 0 ? `${d.width} × ${d.height} px` : 'Saved display'}{parkedName ? ` · ${parkedName} parked` : ''}
+                      </div>
+                      <div className="display-row-note">
+                        {parkedName ? `“${parkedName}” is parked and returns when this display reconnects.` : 'This saved display will be used again when it reconnects.'}
+                      </div>
+                    </div>
+                    <Button size="sm" variant="ghost" icon="trash" onClick={() => appStore.updateSettings({ monitors: forgetMissingDisplay(s.monitors, d.key) })} aria-label={`Forget ${d.name}`}>Forget</Button>
+                  </div>
                 </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.7rem', flexWrap: 'wrap' }}>
-          <Button size="sm" variant="ghost" icon="reset" onClick={() => { window.dispatchEvent(new Event('fsc:refresh-monitors')); void refreshMonitors(); void refreshWindows(); }}>Refresh displays</Button>
-          <Button size="sm" variant="ghost" icon="monitor" onClick={() => { void refreshWindows(); }}>Refresh windows</Button>
+        <div className="displays-foot">
+          <div className="setting-row-text">
+            <div className="setting-row-label">Follow displays automatically</div>
+            <div className="setting-row-desc">Keeps designs, playlists, the screensaver and clock windows on the display they belong to. A missing display keeps its design parked for its return.</div>
+          </div>
+          <Toggle checked={s.monitors.reconcileOnChange ?? true} onChange={(v) => appStore.updateSettings({ monitors: { ...s.monitors, reconcileOnChange: v } })} label="Follow displays automatically" />
         </div>
+        {!desktop ? (
+          <div className="display-preview-note">
+            <Icon name="monitor" size={14} />
+            <span>{monitors.length > 1 ? 'Preview displays are shown because you opened the browser with ?previewDisplays=' + monitors.length + '. The browser normally shows one display.' : 'The browser reports one display. The Windows app lists your real monitors here and opens clocks on each one.'}</span>
+          </div>
+        ) : null}
       </div>
 
       <div className="card daynight-card">

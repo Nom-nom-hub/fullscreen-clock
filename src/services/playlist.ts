@@ -7,7 +7,9 @@ import type { MonitorLike } from './monitors';
 import { monitorKey } from './monitors';
 
 export const PLAYLISTS_MIGRATION = 'playlists-v1';
-export const STATE_SCHEMA_VERSION = 2;
+/** 1.12.0: display identity, parked displays and the one-time fallback notice. */
+export const DISPLAYS_MIGRATION = 'displays-v3';
+export const STATE_SCHEMA_VERSION = 3;
 export const PLAYLIST_SCHEMA_VERSION = 1;
 export const ROTATE_MINUTES: PlaylistRotationMinutes[] = [1, 5, 10, 15, 30, 60];
 export const DEFAULT_ROTATE_MINUTES: PlaylistRotationMinutes = 10;

@@ -15,7 +15,8 @@ import { sanitizeMarketplaceData } from '../services/marketplace';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
 import { sanitizeDayNightMap } from '../services/dayNight';
 import { sanitizeAlwaysOnCare } from '../services/alwaysOnCare';
-import { PLAYLISTS_MIGRATION, STATE_SCHEMA_VERSION, sanitizePlaylist, sanitizePlaylists } from '../services/playlist';
+import { DISPLAYS_MIGRATION, PLAYLISTS_MIGRATION, STATE_SCHEMA_VERSION, sanitizePlaylist, sanitizePlaylists } from '../services/playlist';
+import { sanitizeKnownDisplays, sanitizeParked } from '../services/displays';
 import { sanitizeCollections } from './collectionHelpers';
 import type { AppState } from './appStore';
 
@@ -99,7 +100,7 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
     const cur = (base as Record<string, unknown>)[k];
     // Keyed maps (monitor assignments / overrides) must be replaced, not merged, so clearing an entry works.
-    if ((k === 'assignments' || k === 'overrides' || k === 'dayNight' || k === 'nightDimming' || k === 'screenOff') && v && typeof v === 'object' && !Array.isArray(v)) {
+    if ((k === 'assignments' || k === 'overrides' || k === 'dayNight' || k === 'nightDimming' || k === 'screenOff' || k === 'parked') && v && typeof v === 'object' && !Array.isArray(v)) {
       out[k] = { ...(v as Record<string, unknown>) };
     } else if (cur && typeof cur === 'object' && !Array.isArray(cur) && v && typeof v === 'object' && !Array.isArray(v)) {
       out[k] = deepMerge(cur, v);
@@ -208,6 +209,21 @@ export function buildSettings(raw: unknown): Settings {
   }
   settings.monitors = { ...settings.monitors, playlists: cleanPlaylists };
   if (typeof settings.monitors.reconcileOnChange !== 'boolean') settings.monitors = { ...settings.monitors, reconcileOnChange: defaults.monitors.reconcileOnChange };
+  // 1.12.0 (state schema v3): known display identities, parked defaults and the fallback notice.
+  const knownDisplays = sanitizeKnownDisplays(settings.monitors.knownDisplays);
+  const parked = sanitizeParked(settings.monitors.parked);
+  const rawNotice = settings.monitors.fallbackNotice as unknown;
+  const notice = rawNotice && typeof rawNotice === 'object' && !Array.isArray(rawNotice)
+    && typeof (rawNotice as { id?: unknown }).id === 'string'
+    && typeof (rawNotice as { message?: unknown }).message === 'string'
+    ? {
+        id: (rawNotice as { id: string }).id.slice(0, 240),
+        message: (rawNotice as { message: string }).message.slice(0, 400),
+        at: typeof (rawNotice as { at?: unknown }).at === 'string' ? (rawNotice as { at: string }).at : new Date(0).toISOString(),
+      }
+    : null;
+  const fallbackAck = typeof settings.monitors.fallbackAck === 'string' && settings.monitors.fallbackAck ? settings.monitors.fallbackAck.slice(0, 240) : null;
+  settings.monitors = { ...settings.monitors, knownDisplays, parked, fallbackNotice: notice, fallbackAck };
   settings.care = sanitizeAlwaysOnCare(settings.care);
   for (const key of ['backups', 'history', 'screensaver', 'accessibility', 'performance'] as const) {
     if (!settings[key] || typeof settings[key] !== 'object' || Array.isArray(settings[key])) {
@@ -260,6 +276,9 @@ export function stateFromPersisted(loaded: PersistedState, builtins: Design[]): 
     })).filter((p): p is NonNullable<typeof p> => !!p);
   }
   if (!migrations.includes(PLAYLISTS_MIGRATION)) migrations.push(PLAYLISTS_MIGRATION);
+  // 1.12.0 v2 -> v3: the schema version becomes 3 and a save gets the display migration marker.
+  // Old slot-keyed assignments stay in place; display reconciliation maps them to identities when displays are known.
+  if (!migrations.includes(DISPLAYS_MIGRATION)) migrations.push(DISPLAYS_MIGRATION);
   const hourCycleDone = migrations.includes(HOUR_CYCLE_MIGRATION);
   const migrated = migrateInstalledHourCycles(userDesigns, marketplace.installed, hourCycleDone);
   if (!hourCycleDone) {

@@ -4,6 +4,33 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.12.0 — 2026-12-23
+
+### Added
+
+- **Stable display identity.** Each display is remembered by its name, native size and position in the virtual desktop, not its slot number. Undock and redock, port swaps, reordering and resolution changes keep a design or playlist on the same physical display and never move it to a different monitor.
+- **Live display changes.** The app reconciles on focus, resize, visibility, orientation, the desktop `displays-changed` event, a 3-second timer and manual refresh. Add, remove, hot-plug and resolution changes re-place clocks, playlists and the screensaver: one clock per display, no overlaps, no empty display and no off-screen clock. A missing display has its design or playlist parked and restored when the display returns; a display that changes size keeps its assignment by its unique name.
+- **Displays section.** Settings → Display lists one row per connected display with its real name, native size, scaling, assignment, clock tone, always-on-top and, in the Windows app, open/close clock actions. Saved displays that are not connected get a dashed row with a **Not connected** badge, what is parked and a **Forget** action. The browser lists preview displays only with `?previewDisplays=N`.
+- **One-line fallback with Keep this.** A saved setup that only points at missing displays falls back to `defaultDesignId` (or the first design) on the primary display and shows one line above the page with **Keep this**. Keeping accepts the fallback, clears the parked and missing-display setup and acknowledges that situation so the notice does not repeat. A missing saved clock window also warns once. When the display returns, the parked setup is restored and the notice clears.
+- **Honest Windows degradation.** If the display API fails or returns an empty list, the Rust shell and the web layer fall back to the primary display instead of failing. The Rust shell adds canonical display keys with position, a 2-second monitor watcher that emits `displays-changed`, clock-window matching by `displayKey` identity, reposition-to-primary for missing displays and unit tests for identity and fallback naming.
+- **State schema v3.** `settings.monitors` gains `knownDisplays`, `parked`, `fallbackNotice` and `fallbackAck`. A v2 save migrates to v3 with the `displays-v3` marker; old slot and name+size keys are mapped to identities on reconcile and a save round-trip keeps the new fields.
+- **`docs/DISPLAYS.md`** with identity, live re-placement, fallback, schema and Windows-only checks.
+
+### Tests
+
+- **New `tests/rel112-displays.test.ts` (22 tests):** identity fingerprints and reordered matching, legacy name + size and slot keys, resolution-change name fallback, redock parking and restore, playlist parking, hot-plug re-placement with non-overlap/inside-bounds checks, mirrored display de-duplication, browser preview placement, missing-display fallback and **Keep this** acknowledgement, missing saved-window notice, Forget, v2 → v3 migration, v3 save round-trip, keyed care/day-night/override migration and Rust/UI wiring markers.
+- **Full suite:** 53 files / 568 tests. `npx tsc --noEmit` and `npm run build` pass; marketplace validator reports 53 submissions valid and the validator selftest passes.
+- **Look checks:** Displays section with two connected displays and one saved-but-not-connected display, fallback notice, dark and light, at 1440×900 and 1280×800 in Chromium. No horizontal overflow, no cramped controls, no dead buttons. Screenshots: `docs/screenshots/rel112-*.png`.
+
+### Notes
+
+- **Unsigned installer unchanged.** No code signing. Windows SmartScreen still warns on first run.
+- **Left for a real Windows PC:** see the 1.12.0 section in `docs/WINDOWS.md` for real hot-plug/dock/undock and resolution changes with native clock windows open, real monitor names and mixed DPI, the shell's monitor watcher and `displays-changed` delivery, native repositioning by identity, display API failure fallback, screensaver across missing displays and Explorer/SmartScreen behavior. Rust tests, the Windows build, installer, MSI and updater files run in Release CI only.
+
+### Shipped
+
+- Pending release.
+
 ## 1.11.0 — 2026-12-23
 
 ### Added

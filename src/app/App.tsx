@@ -18,7 +18,8 @@ import { careDisplayKey } from '../services/alwaysOnCare';
 import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
 import { applyClockWindowUpdates, clearPendingFscFile, clearPendingOpenDesign, closeClockWindow, getClockWindowUpdate, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingFscFile, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
-import { assignedMonitorFor, reconcileAssignments, monitorKey, migrateSavedWindowKeys, savedWindowRestoreTarget } from '../services/monitors';
+import { assignedMonitorFor, monitorKey, migrateSavedWindowKeys, savedWindowRestoreTarget } from '../services/monitors';
+import { applyDisplayReconcile, keepFallbackSetup, migrateDisplayKeyedMap, reconcileDisplaySetup } from '../services/displays';
 import { playlistForMonitor } from '../services/playlist';
 import { effectiveDesignForMonitor, planClockWindowScheduleUpdates, scheduleForMonitor } from '../services/dayNight';
 import { useMinuteNow } from '../services/useMinuteNow';
@@ -56,6 +57,48 @@ interface ClockSession {
 }
 
 let toastSeq = 0;
+
+function monitorSignature(list: MonitorInfo[]): string {
+  return list
+    .map((m) => `${m.id}:${m.key ?? ''}:${m.width}x${m.height}:${m.x},${m.y}:${m.name}:${m.isPrimary ? 1 : 0}:${m.virtual ? 1 : 0}:${m.scaleFactor}`)
+    .join('|');
+}
+
+/** Reconcile saved display identities, parking, fallback and care keys against the current displays. */
+function reconcileMonitorsIntoStore(ms: MonitorInfo[]): void {
+  if (!ms.length) return;
+  const cur = appStore.state.settings;
+  const designs = appStore.state.designs;
+  const playlists = appStore.state.playlists;
+  const rec = reconcileDisplaySetup({
+    monitors: ms,
+    assignments: cur.monitors.assignments,
+    playlists: cur.monitors.playlists,
+    overrides: cur.monitors.overrides,
+    dayNight: cur.monitors.dayNight,
+    knownDisplays: cur.monitors.knownDisplays,
+    parked: cur.monitors.parked,
+    fallbackAck: cur.monitors.fallbackAck,
+    fallbackNotice: cur.monitors.fallbackNotice,
+    defaultDesignId: cur.defaultDesignId,
+    designIds: designs.map((d) => d.id),
+    designNames: Object.fromEntries(designs.map((d) => [d.id, d.name])),
+    playlistIds: playlists.map((p) => p.id),
+    savedWindows: cur.windows.saved,
+  });
+  let latest = rec.changed ? applyDisplayReconcile(cur, rec) : cur;
+  // Keep per-display care schedules attached to the same display after the identity change.
+  const nightDimming = migrateDisplayKeyedMap(latest.care.nightDimming, ms, true);
+  const screenOff = migrateDisplayKeyedMap(latest.care.screenOff, ms, true);
+  if (JSON.stringify(nightDimming) !== JSON.stringify(latest.care.nightDimming) || JSON.stringify(screenOff) !== JSON.stringify(latest.care.screenOff)) {
+    latest = { ...latest, care: { ...latest.care, nightDimming, screenOff } };
+  }
+  const savedWindows = migrateSavedWindowKeys(ms, latest.windows.saved);
+  if (savedWindows !== latest.windows.saved) latest = { ...latest, windows: { ...latest.windows, saved: savedWindows } };
+  if (latest !== cur) {
+    appStore.updateSettings(latest);
+  }
+}
 
 function leaveBrowserFullscreen(): void {
   if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -98,6 +141,7 @@ export function App() {
   const saverGenRef = useRef(0);
   const startScreensaverRef = useRef<() => void>(() => undefined);
   const restoredWindows = useRef(false);
+  const monitorsSigRef = useRef('');
   const windowScheduleBusyRef = useRef(false);
   const windowSchedulePendingRef = useRef(false);
   const windowScheduleGenRef = useRef(0);
@@ -187,42 +231,48 @@ export function App() {
     if (!app.ready || isClockWindowUrl) return;
     let cancelled = false;
     const apply = (ms: MonitorInfo[]) => {
-      if (cancelled) return;
-      setMonitors((prev) => {
-        const sig = (list: MonitorInfo[]) => list.map((m) => `${m.id}:${m.key ?? ''}:${m.width}x${m.height}:${m.name}:${m.isPrimary ? 1 : 0}:${m.virtual ? 1 : 0}`).join('|');
-        return sig(prev) === sig(ms) ? prev : ms;
-      });
-      const cur = appStore.state.settings;
-      if (cur.monitors.reconcileOnChange) {
-        const rec = reconcileAssignments(ms, cur.monitors.assignments);
-        // Persist migrated stable keys, and never drop assignments for absent displays.
-        if (JSON.stringify(rec.assignments) !== JSON.stringify(cur.monitors.assignments)) appStore.updateSettings({ monitors: { ...cur.monitors, assignments: rec.assignments } });
-      }
-      const latest = appStore.state.settings;
-      const saved = migrateSavedWindowKeys(ms, latest.windows.saved);
-      if (saved !== latest.windows.saved) appStore.updateSettings({ windows: { ...latest.windows, saved } });
+      if (cancelled || ms.length === 0) return;
+      const sig = monitorSignature(ms);
+      setMonitors((prev) => (monitorSignature(prev) === sig ? prev : ms));
+      if (sig === monitorsSigRef.current) return;
+      monitorsSigRef.current = sig;
+      reconcileMonitorsIntoStore(ms);
+      // Re-place open clock windows on the displays that match their saved identity.
+      if (isDesktop()) void refreshClockWindows();
     };
     const refresh = () => {
       if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
-      void listMonitors().then((ms) => {
-        // Ignore an empty result from a failed shell lookup; keep the last known displays.
-        if (isDesktop() && ms.length === 0) return;
-        apply(ms);
-      }).catch(() => undefined);
+      void listMonitors().then(apply).catch(() => undefined);
     };
     refresh();
     window.addEventListener('focus', refresh);
     window.addEventListener('resize', refresh);
     window.addEventListener('fsc:refresh-monitors', refresh);
     document.addEventListener('visibilitychange', refresh);
-    const iv = window.setInterval(refresh, 15000);
+    const onOrientation = () => refresh();
+    window.screen?.orientation?.addEventListener?.('change', onOrientation);
+    const iv = window.setInterval(refresh, 3000);
+    let stopDisplayEvent = () => undefined as void;
+    if (isDesktop()) {
+      void onDesktopEvent('displays-changed', () => {
+        if (!cancelled) {
+          monitorsSigRef.current = '';
+          refresh();
+        }
+      }).then((un) => {
+        if (cancelled) un();
+        else stopDisplayEvent = un;
+      });
+    }
     return () => {
       cancelled = true;
       window.removeEventListener('focus', refresh);
       window.removeEventListener('resize', refresh);
       window.removeEventListener('fsc:refresh-monitors', refresh);
       document.removeEventListener('visibilitychange', refresh);
+      window.screen?.orientation?.removeEventListener?.('change', onOrientation);
       window.clearInterval(iv);
+      stopDisplayEvent();
     };
   }, [app.ready]);
 
@@ -456,16 +506,10 @@ export function App() {
       if (isDesktop()) void refreshClockWindows();
       listMonitors()
         .then((ms) => {
-          if (isClockWindowUrl) return;
+          if (isClockWindowUrl || ms.length === 0) return;
+          monitorsSigRef.current = monitorSignature(ms);
           setMonitors(ms);
-          const cur = appStore.state.settings;
-          if (cur.monitors.reconcileOnChange) {
-            const rec = reconcileAssignments(ms, cur.monitors.assignments);
-            if (JSON.stringify(rec.assignments) !== JSON.stringify(cur.monitors.assignments)) appStore.updateSettings({ monitors: { ...cur.monitors, assignments: rec.assignments } });
-          }
-          const latest = appStore.state.settings;
-          const saved = migrateSavedWindowKeys(ms, latest.windows.saved);
-          if (saved !== latest.windows.saved) appStore.updateSettings({ windows: { ...latest.windows, saved } });
+          reconcileMonitorsIntoStore(ms);
         })
         .catch(() => undefined);
     };
@@ -1074,6 +1118,13 @@ export function App() {
   const screenSaverDesign = appStore.getDesign(screenSaverDesignId)
     ?? appStore.getDesign(app.settings.defaultDesignId)
     ?? appStore.state.designs[0];
+  const displayFallback = app.settings.monitors.fallbackNotice && app.settings.monitors.fallbackNotice.id !== (app.settings.monitors.fallbackAck ?? null)
+    ? app.settings.monitors.fallbackNotice
+    : null;
+  const acceptDisplayFallback = () => {
+    const cur = appStore.state.settings;
+    appStore.updateSettings({ monitors: keepFallbackSetup(monitors, cur.monitors) });
+  };
 
   if (!app.ready) {
     return (
@@ -1187,6 +1238,13 @@ export function App() {
       </aside>
 
       <main className="main" id="main-content" tabIndex={-1}>
+        {displayFallback ? (
+          <div className="display-fallback-bar" role="status">
+            <Icon name="warning" size={15} />
+            <span className="display-fallback-text">{displayFallback.message}</span>
+            <Button size="sm" variant="primary" onClick={acceptDisplayFallback}>Keep this</Button>
+          </div>
+        ) : null}
         {env === 'library' && !clock ? (
           <Library
             monitors={monitors}
