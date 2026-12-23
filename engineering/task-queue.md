@@ -13,8 +13,8 @@ Updated: 2026-12-23 (UTC), cycle 1.3.9
 | 5 | Fix valid PR #10/#11 findings | fix | `tests/theme-palettes.test.ts` active-visible colours, rgba/hsl/8-digit parsing, transparent/dormant exclusion, empty image/video fallback; self-tests |
 | 6 | Address Sourcery + CodeRabbit review on new PR #15 | fix | Sourcery 12/12 fixed, CodeRabbit 9/9 fixed (2 already fixed before posting); CodeRabbit skipped re-review (<10 stars); commits `3171ec46`, `d1e4528b`, merged `1e0375b` |
 | 7 | Local gates | checks | `tsc` pass; vitest 32 files / 335 tests pass; `npm run build` pass; validator 53 valid; selftest pass; host scan clean |
-| 8 | Cut 1.3.9 and verify URLs | release | pending Release workflow; update with run ID, tag, asset sizes, Rust/TS counts and landing commit |
-| 9 | Landing, CHANGELOG, WINDOWS.md, README, engineering records | docs | landing `gh-pages` pending; docs locally updated for 1.3.9 |
+| 8 | Cut 1.3.9 and verify URLs | release | first run `51206718815` failed Rust test (revision-less test snapshots); test fixed in `cebb7d5`, tag moved; run `51209231562` success: 7 Rust tests, 32 files / 335 TS tests, installer 2,762,542 bytes HTTP 206, MSI 3,600,384 bytes HTTP 200, `latest.json` 1.3.9 (751 bytes), latest release v1.3.9 |
+| 9 | Landing, CHANGELOG, WINDOWS.md, README, engineering records | docs | `gh-pages` `bfdce5a` “Landing site: New in 1.3.9”, live shows New in 1.3.9 (2) and Version 1.3.9 (3); docs updated with real release facts
 
 ## Next (ordered by value)
 

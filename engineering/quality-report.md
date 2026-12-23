@@ -68,10 +68,11 @@ PR #15 was opened for the fixes above. All inline comments were read after each 
 
 | Check | Result |
 | --- | --- |
-| Version / PR | 1.3.9 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; fixes merged from PR #15 (merge commit `1e0375b`); release commit and tag recorded after publish |
+| Version / PR | 1.3.9 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`; fixes merged from PR #15 (merge commit `1e0375b`); release commit and tag `v1.3.9` at `cebb7d5ad01299bb4036f3081f0066591bd0f060`; merged PR #15 at `1e0375b` |
 | Local gates | `npx tsc --noEmit` pass; `npx vitest run` 32 files / 335 tests pass; `npm run build` pass; marketplace validator 53 valid; validator self-test pass; host-name scan clean |
 | Browser checks (local production build, Chromium) | Hour-cycle migration: seeded installed 24h clock switched to `inherit`, name/other edits kept, marker saved, later explicit 12h kept. Settings: direct `settings:weather` while open showed Weather, then Library → Settings opened General; cancelled dirty-draft navigation then sidebar Settings opened General. Studio: dirty same-design draft survived Present → Edit in Studio; dirty different design showed confirm dialog above retained clock (z 500 vs 400), Cancel kept clock. |
-| Release workflow / assets | Pending verification after publish |
+| Release workflow / assets | First run `51206718815` failed at `Run Rust tests`: the older whole-state test saved snapshots without the new revision field, so its second save was rejected. Test fixed in `cebb7d5` to pass loaded revisions; tag moved to `cebb7d5`; run `51209231562` on `windows-latest` succeeded (7 Rust tests, 32 files / 335 frontend tests). Assets: `Fullscreen.Clock_1.3.9_x64-setup.exe` 2,762,542 bytes, its `.sig` 448 bytes, `Fullscreen.Clock_1.3.9_x64_en-US.msi` 3,600,384 bytes, its `.sig` 448 bytes, `latest.json` 751 bytes. `releases/latest` → `v1.3.9` (not draft, not pre-release); `latest.json` → version 1.3.9; installer range HTTP 206 (1024 bytes), MSI HTTP 200, release page HTTP 200. |
+| Landing site | `gh-pages` `bfdce5a20fb8c49de228340dfbf1658a2ba1a2e9` “Landing site: New in 1.3.9”; live page has `New in 1.3.9` (2), `Version 1.3.9` (3); temporary workflows removed; main at `cebb7d5`. |
 
 ## Cycle 1.3.8 — Sourcery triage, Utilities redesign and release verification (2026-12-22 UTC)
 
