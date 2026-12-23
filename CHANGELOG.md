@@ -29,6 +29,13 @@ the newest published release.
 - **Unsigned installer unchanged.** No code signing. The 1.13.0 setup and MSI are unsigned; SmartScreen shows the usual warning.
 - **Still needs a real Windows PC:** native file picker and drag-and-drop in WebView2, export via `write_export`, the on-disk `backups` folder pruning by count and total size, a real 1.12.0 → 1.13.0 install with schema v4 save, and the updater over 1.12.0. See the 1.13.0 section of `docs/WINDOWS.md`.
 
+### Shipped
+
+- **PR #29 merged** to `main` at `c5a59467bacc119d656777d27167f6980971b9d3`; PR checks run `51369792077` (`windows`) succeeded through `Run Rust tests`, `Run frontend tests`, `Typecheck` and `Build app and installers` (including the Tauri bundle) before merge. Temporary PR checks, import and landing helper workflows are removed from `main` in `a8b34124664ff0caa988e3d4ac0ac921ee98d06c`; the `release/1.13.0` branch was used for the single PR. Release run `51371324970` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`. Tag `v1.13.0` is at `c5a59467bacc119d656777d27167f6980971b9d3`.
+- **Assets:** `Fullscreen.Clock_1.13.0_x64-setup.exe` 2,881,320 bytes + `.sig` 452 bytes; `Fullscreen.Clock_1.13.0_x64_en-US.msi` 3,747,840 bytes + `.sig` 452 bytes; `latest.json` 759 bytes, version `1.13.0`, `pub_date` 2026-12-23T15:44:00.483Z. All asset URLs returned HTTP 200. `releases/latest` is `v1.13.0`, published 2026-12-23T15:44:07Z, not a draft and not a pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commit `5496f4246eed426578f1764864ecda0567a175af` “Landing site: New in 1.13.0”, authored `Teck`. The live page at 1600×900 and 1280×800 shows the hero `Version 1.13.0`, the nav link “New in 1.13.0”, the four “New in 1.13.0” cards (one full backup, preview and choose, capped safety copies, self-repair) and no horizontal overflow. Screenshots: `docs/screenshots/rel113-landing-1600.png`, `rel113-landing-1600-new113.png` and `rel113-landing-1280-new113.png`.
+- **Tests in CI:** Rust tests passed; frontend suite 54 files / 583 tests; Windows build and installer bundle passed. Local checks were the same frontend suite, `npx tsc --noEmit`, `npm run build` and the host-name scan (clean, no `freebuff` or `agent37` host names in the repo, docs, app or screenshots).
+
 ## 1.12.0 — 2026-12-23
 
 ### Added
