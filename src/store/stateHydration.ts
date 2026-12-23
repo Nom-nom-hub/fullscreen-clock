@@ -14,6 +14,7 @@ import { applyDesignRemap, dedupeDesigns } from '../services/dedupe';
 import { sanitizeMarketplaceData } from '../services/marketplace';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
 import { sanitizeDayNightMap } from '../services/dayNight';
+import { PLAYLISTS_MIGRATION, STATE_SCHEMA_VERSION, sanitizePlaylist, sanitizePlaylists } from '../services/playlist';
 import { sanitizeCollections } from './collectionHelpers';
 import type { AppState } from './appStore';
 
@@ -197,6 +198,14 @@ export function buildSettings(raw: unknown): Settings {
     settings.monitors = { ...settings.monitors, overrides: {} };
   }
   settings.monitors = { ...settings.monitors, dayNight: sanitizeDayNightMap(settings.monitors.dayNight) };
+  const rawPlaylists = settings.monitors.playlists;
+  const cleanPlaylists: Record<string, string> = {};
+  if (rawPlaylists && typeof rawPlaylists === 'object' && !Array.isArray(rawPlaylists)) {
+    for (const [k, v] of Object.entries(rawPlaylists as Record<string, unknown>)) {
+      if (k && k.length <= 160 && typeof v === 'string' && v.trim()) cleanPlaylists[k] = v.trim().slice(0, 120);
+    }
+  }
+  settings.monitors = { ...settings.monitors, playlists: cleanPlaylists };
   if (typeof settings.monitors.reconcileOnChange !== 'boolean') settings.monitors = { ...settings.monitors, reconcileOnChange: defaults.monitors.reconcileOnChange };
   for (const key of ['backups', 'history', 'screensaver', 'accessibility', 'performance'] as const) {
     if (!settings[key] || typeof settings[key] !== 'object' || Array.isArray(settings[key])) {
@@ -239,6 +248,16 @@ export function stateFromPersisted(loaded: PersistedState, builtins: Design[]): 
     marketplace.installed = remapped.installed ?? marketplace.installed;
   }
   const migrations = (Array.isArray(loaded.migrations) ? loaded.migrations : []).filter((m): m is string => typeof m === 'string');
+  let playlists = sanitizePlaylists(loaded.playlists);
+  if (deduped.remap.size > 0) {
+    playlists = playlists.map((p) => sanitizePlaylist({
+      ...p,
+      designIds: p.designIds.map((id) => deduped.remap.get(id) ?? id),
+      dayWindows: p.dayWindows.map((w) => ({ ...w, designId: deduped.remap.get(w.designId) ?? w.designId })),
+      resumeDesignId: p.resumeDesignId ? (deduped.remap.get(p.resumeDesignId) ?? p.resumeDesignId) : null,
+    })).filter((p): p is NonNullable<typeof p> => !!p);
+  }
+  if (!migrations.includes(PLAYLISTS_MIGRATION)) migrations.push(PLAYLISTS_MIGRATION);
   const hourCycleDone = migrations.includes(HOUR_CYCLE_MIGRATION);
   const migrated = migrateInstalledHourCycles(userDesigns, marketplace.installed, hourCycleDone);
   if (!hourCycleDone) {
@@ -256,7 +275,9 @@ export function stateFromPersisted(loaded: PersistedState, builtins: Design[]): 
   collections = sanitizeCollections(collections, ids);
   const alarms = (Array.isArray(loaded.alarms) ? loaded.alarms : []).filter((a) => a && typeof a.id === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time));
   return {
+    schemaVersion: STATE_SCHEMA_VERSION,
     designs: [...builtins, ...userDesigns],
+    playlists,
     settings,
     alarms: alarms.map((a) => ({ ...a, days: Array.isArray(a.days) ? a.days : [] })),
     collections,

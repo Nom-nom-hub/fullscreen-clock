@@ -412,6 +412,33 @@ export interface MonitorOverride {
   alwaysOnTop: boolean;
 }
 
+/** Allowed rotation lengths for a rotating playlist, in minutes. */
+export type PlaylistRotationMinutes = 1 | 5 | 10 | 15 | 30 | 60;
+
+/** One design's local time window in a day playlist. Start is inclusive, end is exclusive. */
+export interface PlaylistDayWindow {
+  designId: string;
+  start: string; // HH:MM
+  end: string; // HH:MM; 00:00 means midnight at the end of the day
+}
+
+/** Ordered designs shown on one display. Rotates by time or follows time windows. */
+export interface DesignPlaylist {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  /** Ordered design ids. Missing (deleted) ids are skipped at play time. */
+  designIds: string[];
+  shape: 'rotate' | 'day';
+  rotateMinutes: PlaylistRotationMinutes;
+  dayWindows: PlaylistDayWindow[];
+  /** Last shown design and slot start, so a restart resumes where it left off. */
+  resumeDesignId: string | null;
+  resumeAt: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Automatic day/night design choice for one display. Times are local HH:MM. */
 export interface DayNightSchedule {
   enabled: boolean;
@@ -509,6 +536,8 @@ export interface Settings {
     reconcileOnChange: boolean;
     /** Automatic day/night design per display, keyed like assignments (or 'primary' on one display). */
     dayNight: Record<string, DayNightSchedule>;
+    /** Playlist assigned to a display, keyed like assignments. Takes the place of its design. */
+    playlists: Record<string, string>;
   };
   shortcuts: ShortcutMap[];
   weather: { enabled: boolean; city: string; latitude: number; longitude: number; units: 'metric' | 'imperial' };

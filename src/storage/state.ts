@@ -1,8 +1,10 @@
-import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignVersion, MarketplaceData, ReusableComponent, Settings } from '../schema/types';
+import type { Alarm, BackupMeta, BackupReason, Collection, Design, DesignPlaylist, DesignVersion, MarketplaceData, ReusableComponent, Settings } from '../schema/types';
 import { backupId, pruneBackups } from '../services/backups';
 
 export interface PersistedState {
   version: 1;
+  /** App-state schema. Version 2 adds design playlists. Older saves omit it. */
+  schemaVersion?: number;
   designs: Design[]; // user + imported designs (built-ins come from code)
   settings: Settings;
   alarms: Alarm[];
@@ -20,6 +22,8 @@ export interface PersistedState {
   revision?: number;
   /** One-time state migrations that have already run. */
   migrations?: string[];
+  /** Design playlists (optional so saves from 1.7.2 and older still load). */
+  playlists?: DesignPlaylist[];
 }
 
 export interface SaveResult {

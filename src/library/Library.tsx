@@ -9,6 +9,7 @@ import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
 import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
 import { assignmentForMonitor, monitorKey, showPerMonitorUI, upsertSavedWindow } from '../services/monitors';
+import { playlistForMonitor } from '../services/playlist';
 import {
   applyBulkToCollectionTarget,
   createBulkCollectionTarget,
@@ -23,6 +24,7 @@ import {
 import { DesignCard } from './DesignCard';
 import { VirtualDesignGrid } from './VirtualDesignGrid';
 import { LibraryDialogs } from './LibraryDialogs';
+import { PlaylistPanel } from './PlaylistPanel';
 import { libraryCollectionSections, libraryFamilies, otherLibraryDesigns, shouldShowCollectionSections, visibleLibraryDesigns } from './libraryView';
 import {
   backupExportFile,
@@ -246,6 +248,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         requestedDesignId: d.id,
         now: Date.now(),
         designExists: (id) => !!appStore.getDesign(id),
+        playlists: app.settings.monitors.playlists,
+        playlistList: app.playlists,
       });
       const chosen = chosenId ? appStore.getDesign(chosenId) : null;
       if (chosen) openDesign = chosen;
@@ -506,6 +510,8 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Pro
         )}
         <span className="sr-only" role="status" aria-live="polite">{liveMessage}</span>
       </div>
+
+      <PlaylistPanel />
 
       <div className="collections-row">
         <span style={{ fontSize: '0.7rem', color: 'var(--text-3)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700 }}>Collections</span>

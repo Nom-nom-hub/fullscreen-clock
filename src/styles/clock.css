@@ -874,6 +874,10 @@
   inset: 0;
   overflow: hidden;
 }
+/* Playlist cross-fade: the previous design stays under the incoming stage. */
+.clock-mode-stage-under {
+  pointer-events: none;
+}
 @keyframes fsc-tr-crossfade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fsc-tr-slide { from { transform: translateX(8%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 @keyframes fsc-tr-zoom { from { transform: scale(1.08); opacity: 0; } to { transform: scale(1); opacity: 1; } }

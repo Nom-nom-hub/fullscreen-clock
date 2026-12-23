@@ -28,6 +28,7 @@ import {
 } from '../services/desktop';
 import { checkForUpdate, installUpdate, restartApp, useUpdateState } from '../services/updater';
 import { assignmentForMonitor, monitorKey, savedWindowDisplayOptions, showPerMonitorUI } from '../services/monitors';
+import { playlistForMonitor } from '../services/playlist';
 import { designOwnHourCycles } from '../clock/hourCycle';
 
 type SectionId = 'general' | 'display' | 'time' | 'appearance' | 'screensaver' | 'performance' | 'accessibility' | 'storage' | 'shortcuts' | 'weather' | 'about';
@@ -574,12 +575,26 @@ function AboutSection() {
 function MonitorSummary({ monitors }: { monitors: MonitorInfo[] }) {
   const app = useApp();
   if (!showPerMonitorUI(monitors)) return null;
+  const targetFor = (m: MonitorInfo): string => {
+    const playlistId = playlistForMonitor(app.settings.monitors.playlists, m);
+    if (playlistId && app.playlists.some((p) => p.id === playlistId)) return `playlist:${playlistId}`;
+    const designId = assignmentForMonitor(app.settings.monitors.assignments, m);
+    return designId ? `design:${designId}` : '';
+  };
+  const options = [
+    { value: '', label: 'No design or playlist' },
+    ...app.designs.map((d) => ({ value: `design:${d.id}`, label: d.name })),
+    ...app.playlists.map((p) => ({ value: `playlist:${p.id}`, label: `Playlist · ${p.name}` })),
+  ];
   return (
     <div>
       {monitors.map((m) => {
         const key = monitorKey(m);
-        const assignedId = assignmentForMonitor(app.settings.monitors.assignments, m);
+        const target = targetFor(m);
+        const playlistId = target.startsWith('playlist:') ? target.slice('playlist:'.length) : null;
+        const assignedId = target.startsWith('design:') ? target.slice('design:'.length) : null;
         const assigned = app.designs.find((d) => d.id === assignedId);
+        const playlist = app.playlists.find((p) => p.id === playlistId);
         return (
           <div className="setting-row" key={m.id}>
             <div className="setting-row-text">
@@ -588,13 +603,13 @@ function MonitorSummary({ monitors }: { monitors: MonitorInfo[] }) {
             </div>
             <div className="setting-row-ctl grow">
               <Select
-                value={assignedId ?? ''}
-                onChange={(v) => appStore.assignMonitor(key, v || null)}
-                options={[{ value: '', label: 'No design assigned' }, ...app.designs.map((d) => ({ value: d.id, label: d.name }))]}
-                ariaLabel={`Design for ${m.name}`}
+                value={target}
+                onChange={(v) => appStore.assignMonitorTarget(key, v)}
+                options={options}
+                ariaLabel={`Design or playlist for ${m.name}`}
               />
             </div>
-            <span className="badge" style={{ marginLeft: 4 }}>{assigned ? assigned.name : '—'}</span>
+            <span className="badge" style={{ marginLeft: 4 }}>{playlist ? `Playlist · ${playlist.name}` : assigned ? assigned.name : '—'}</span>
           </div>
         );
       })}
@@ -1014,7 +1029,6 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
   const [busy, setBusy] = useState(false);
   const overrides = s.monitors.overrides ?? {};
   const saved = Array.isArray(s.windows?.saved) ? s.windows.saved : [];
-  const multiDisplay = showPerMonitorUI(monitors);
 
   const refreshMonitors = useCallback(async () => {
     try {
@@ -1042,6 +1056,17 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
   }, [refreshMonitors, refreshWindows]);
 
   const designOptions = app.designs.map((d) => ({ value: d.id, label: d.name }));
+  const monitorOptions = [
+    { value: '', label: 'No design or playlist' },
+    ...designOptions.map((d) => ({ value: `design:${d.value}`, label: d.label })),
+    ...app.playlists.map((p) => ({ value: `playlist:${p.id}`, label: `Playlist · ${p.name}` })),
+  ];
+  const targetForMonitor = (m: MonitorInfo): string => {
+    const playlistId = playlistForMonitor(s.monitors.playlists, m);
+    if (playlistId && app.playlists.some((p) => p.id === playlistId)) return `playlist:${playlistId}`;
+    const designId = assignmentForMonitor(s.monitors.assignments, m);
+    return designId ? `design:${designId}` : '';
+  };
   const overrideFor = (key: string): MonitorOverride => overrides[key] ?? { clockTheme: 'auto', alwaysOnTop: false };
 
   const setOverride = (key: string, patch: Partial<MonitorOverride>) => {
@@ -1060,6 +1085,8 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
       requestedDesignId: requested,
       now: Date.now(),
       designExists: (id) => !!appStore.getDesign(id),
+      playlists: s.monitors.playlists,
+      playlistList: app.playlists,
     });
   };
 
@@ -1129,10 +1156,9 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
 
   return (
     <>
-      {multiDisplay ? (
       <div className="card">
         <h3 className="card-title">Displays and clock windows</h3>
-        <p className="card-desc">Give each display its own design, clock tone and always-on-top setting, then open an independent clock window on it. Every clock window is its own window and stays open while you work in the main app.</p>
+        <p className="card-desc">Give each display its own design or playlist, clock tone and always-on-top setting, then open an independent clock window on it. Every clock window is its own window and stays open while you work in the main app. Create and edit playlists in the Library.</p>
         <div className="setting-row">
           <div className="setting-row-text">
             <div className="setting-row-label">Reconcile when displays change</div>
@@ -1151,7 +1177,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
           monitors.map((m) => {
             const key = monitorKey(m);
             const ov = overrideFor(key);
-            const assignedId = assignmentForMonitor(s.monitors.assignments, m) ?? '';
+            const assignedTarget = targetForMonitor(m);
             const openHere = windows.filter((w) => w.monitorId === m.id);
             return (
               <div className="setting-row display-manager-row" key={key}>
@@ -1164,7 +1190,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
                   </div>
                 </div>
                 <div className="setting-row-ctl display-manager-ctl">
-                  <Select value={assignedId} onChange={(v) => appStore.assignMonitor(key, v || null)} options={[{ value: '', label: 'No design assigned' }, ...designOptions]} ariaLabel={`Design for ${m.name}`} />
+                  <Select value={assignedTarget} onChange={(v) => appStore.assignMonitorTarget(key, v)} options={monitorOptions} ariaLabel={`Design or playlist for ${m.name}`} />
                   <Select value={ov.clockTheme} onChange={(v) => setOverride(key, { clockTheme: v as MonitorOverride['clockTheme'] })} options={TONE_OPTIONS} ariaLabel={`Clock tone for ${m.name}`} />
                   <Toggle checked={!!ov.alwaysOnTop} onChange={(v) => setOverride(key, { alwaysOnTop: v })} label={`Always on top on ${m.name}`} />
                   <Button size="sm" icon="play" disabled={busy} onClick={() => void openOn(m)} aria-label={`Open clock on ${m.name}`}>Open clock</Button>
@@ -1179,7 +1205,6 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
           <Button size="sm" variant="ghost" icon="monitor" onClick={() => { void refreshWindows(); }}>Refresh windows</Button>
         </div>
       </div>
-      ) : null}
 
       <div className="card daynight-card">
         <h3 className="card-title">Day and night design</h3>
@@ -1207,6 +1232,8 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
               requestedDesignId: assignmentForMonitor(s.monitors.assignments, m) ?? s.defaultDesignId,
               now: minuteNow,
               designExists: (id) => !!appStore.getDesign(id),
+              playlists: s.monitors.playlists,
+              playlistList: app.playlists,
             });
             const currentName = appStore.getDesign(currentId)?.name ?? 'the normal display design';
             return (

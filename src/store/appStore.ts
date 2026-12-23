@@ -6,6 +6,7 @@ import type {
   Collection,
   Design,
   DesignElement,
+  DesignPlaylist,
   DesignVersion,
   InstalledMarketplaceItem,
   MarketplaceData,
@@ -41,6 +42,16 @@ import { registerPluginShaders } from '../clock/shaderRegistry';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
 import { removeDesignFromSchedules, sanitizeDayNightMap } from '../services/dayNight';
 import {
+  DEFAULT_ROTATE_MINUTES,
+  PLAYLIST_SCHEMA_VERSION,
+  PLAYLISTS_MIGRATION,
+  STATE_SCHEMA_VERSION,
+  defaultDayWindows,
+  parseClockMinutes,
+  removePlaylistFromMonitors,
+  sanitizePlaylist,
+} from '../services/playlist';
+import {
   addCollectionDesign,
   collectionAfterBulk,
   moveCollectionByStep,
@@ -71,7 +82,9 @@ export { HOUR_CYCLE_ALL_MIGRATION, HOUR_CYCLE_MIGRATION, migrateAllHourCycles, m
 
 export interface AppState {
   ready: boolean;
+  schemaVersion: number;
   designs: Design[]; // built-ins first, then user designs
+  playlists: DesignPlaylist[];
   settings: Settings;
   alarms: Alarm[];
   collections: Collection[];
@@ -97,10 +110,35 @@ function cloneBuiltins(): Design[] {
   return BUILTIN_PRESETS.map((p) => JSON.parse(JSON.stringify(p)) as Design);
 }
 
+function uniquePlaylistName(name: string, playlists: DesignPlaylist[]): string {
+  const taken = new Set(playlists.map((p) => p.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  let n = 2;
+  while (taken.has(`${name} ${n}`.toLowerCase())) n += 1;
+  return `${name} ${n}`;
+}
+
+/** Add a day window for a new design by splitting the last existing window in half. */
+function appendDayWindow(playlist: DesignPlaylist, designId: string): DesignPlaylist['dayWindows'] {
+  const windows = [...playlist.dayWindows];
+  if (windows.length === 0) return defaultDayWindows([designId]);
+  const last = windows[windows.length - 1];
+  const start = parseClockMinutes(last.start);
+  const endRaw = parseClockMinutes(last.end);
+  const end = endRaw === 0 ? 1440 : endRaw;
+  if (start === null || end === null || end <= start) return [...windows, ...defaultDayWindows([designId])];
+  const mid = Math.round((start + end) / 2);
+  const fmt = (m: number) => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  windows[windows.length - 1] = { ...last, end: mid >= 1440 ? '00:00' : fmt(mid) };
+  return [...windows, { designId, start: fmt(mid), end: mid >= 1440 ? '00:00' : fmt(end) }];
+}
+
 export class AppStore {
   state: AppState = {
     ready: false,
+    schemaVersion: STATE_SCHEMA_VERSION,
     designs: [],
+    playlists: [],
     settings: defaultSettings(),
     alarms: [],
     collections: [],
@@ -186,7 +224,9 @@ export class AppStore {
   private buildPersistedFrom(s: AppState): PersistedState {
     return {
       version: 1,
+      schemaVersion: STATE_SCHEMA_VERSION,
       designs: s.designs.filter((d) => d.origin !== 'builtin'),
+      playlists: s.playlists,
       settings: s.settings,
       alarms: s.alarms,
       collections: s.collections,
@@ -311,7 +351,9 @@ export class AppStore {
     if (!loaded) {
       this.state = {
         ready: true,
+        schemaVersion: STATE_SCHEMA_VERSION,
         designs: builtins,
+        playlists: [],
         settings: defaults,
         alarms: [],
         collections: [],
@@ -324,7 +366,7 @@ export class AppStore {
         marketplace: emptyMarketplaceData(),
         revision: 0,
         // A fresh 1.5.0 install has no legacy designs to migrate; explicit formats chosen now stay.
-        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION],
+        migrations: [HOUR_CYCLE_MIGRATION, HOUR_CYCLE_ALL_MIGRATION, PLAYLISTS_MIGRATION],
       };
       this.savedBase = this.buildPersisted();
       this.listeners.forEach((cb) => cb());
@@ -719,7 +761,177 @@ export class AppStore {
     const assignments = { ...this.state.settings.monitors.assignments };
     if (designId) assignments[monitorKey] = designId;
     else delete assignments[monitorKey];
-    this.updateSettings({ monitors: { ...this.state.settings.monitors, assignments } });
+    const playlists = { ...this.state.settings.monitors.playlists };
+    if (designId) delete playlists[monitorKey];
+    this.updateSettings({ monitors: { ...this.state.settings.monitors, assignments, playlists } });
+  }
+
+  /** One picker for a display: a design, a playlist, or nothing. */
+  assignMonitorTarget(monitorKey: string, target: string) {
+    const assignments = { ...this.state.settings.monitors.assignments };
+    const playlists = { ...this.state.settings.monitors.playlists };
+    if (target.startsWith('playlist:')) {
+      const id = target.slice('playlist:'.length);
+      if (this.state.playlists.some((p) => p.id === id)) {
+        playlists[monitorKey] = id;
+        delete assignments[monitorKey];
+      }
+    } else if (target.startsWith('design:')) {
+      const id = target.slice('design:'.length);
+      if (id) {
+        assignments[monitorKey] = id;
+        delete playlists[monitorKey];
+      }
+    } else {
+      delete assignments[monitorKey];
+      delete playlists[monitorKey];
+    }
+    this.updateSettings({ monitors: { ...this.state.settings.monitors, assignments, playlists } });
+  }
+
+  /* ----- Design playlists ----- */
+
+  createPlaylist(name = ''): DesignPlaylist {
+    const clean = name.trim().slice(0, 60) || uniquePlaylistName('Playlist', this.state.playlists);
+    const now = new Date().toISOString();
+    const playlist: DesignPlaylist = {
+      schemaVersion: PLAYLIST_SCHEMA_VERSION,
+      id: newId('pl'),
+      name: clean,
+      designIds: [],
+      shape: 'rotate',
+      rotateMinutes: DEFAULT_ROTATE_MINUTES,
+      dayWindows: [],
+      resumeDesignId: null,
+      resumeAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.set({ playlists: [...this.state.playlists, playlist] });
+    return playlist;
+  }
+
+  renamePlaylist(id: string, name: string): boolean {
+    const clean = name.trim().slice(0, 60);
+    if (!clean) return false;
+    const existing = this.state.playlists.find((p) => p.id === id);
+    if (!existing) return false;
+    const clash = this.state.playlists.some((p) => p.id !== id && p.name.toLowerCase() === clean.toLowerCase());
+    const nextName = clash ? uniquePlaylistName(clean, this.state.playlists.filter((p) => p.id !== id)) : clean;
+    this.set({
+      playlists: this.state.playlists.map((p) => (p.id === id ? { ...p, name: nextName, updatedAt: new Date().toISOString() } : p)),
+    });
+    return true;
+  }
+
+  deletePlaylist(id: string): boolean {
+    if (!this.state.playlists.some((p) => p.id === id)) return false;
+    const monitors = this.state.settings.monitors;
+    this.set({
+      playlists: this.state.playlists.filter((p) => p.id !== id),
+      settings: {
+        ...this.state.settings,
+        monitors: { ...monitors, playlists: removePlaylistFromMonitors(monitors.playlists, id) },
+      },
+    });
+    return true;
+  }
+
+  updatePlaylist(id: string, patch: Partial<Pick<DesignPlaylist, 'shape' | 'rotateMinutes'>>): boolean {
+    const existing = this.state.playlists.find((p) => p.id === id);
+    if (!existing) return false;
+    const shape = patch.shape ?? existing.shape;
+    let dayWindows = existing.dayWindows;
+    if (shape === 'day' && dayWindows.length !== existing.designIds.length) {
+      dayWindows = defaultDayWindows(existing.designIds);
+    }
+    const next = sanitizePlaylist({ ...existing, ...patch, shape, dayWindows, updatedAt: new Date().toISOString() });
+    if (!next) return false;
+    this.set({ playlists: this.state.playlists.map((p) => (p.id === id ? next : p)) });
+    return true;
+  }
+
+  addDesignToPlaylist(id: string, designId: string): boolean {
+    if (!this.getDesign(designId)) return false;
+    const existing = this.state.playlists.find((p) => p.id === id);
+    if (!existing || existing.designIds.includes(designId)) return false;
+    const designIds = [...existing.designIds, designId];
+    let dayWindows = [...existing.dayWindows];
+    if (existing.shape === 'day') {
+      dayWindows = appendDayWindow(existing, designId);
+    }
+    this.set({
+      playlists: this.state.playlists.map((p) => (p.id === id
+        ? { ...p, designIds, dayWindows, updatedAt: new Date().toISOString() }
+        : p)),
+    });
+    return true;
+  }
+
+  removeDesignFromPlaylist(id: string, designId: string): boolean {
+    const existing = this.state.playlists.find((p) => p.id === id);
+    if (!existing) return false;
+    const designIds = existing.designIds.filter((x) => x !== designId);
+    const dayWindows = existing.dayWindows.filter((w) => w.designId !== designId);
+    const resumeDesignId = existing.resumeDesignId === designId ? null : existing.resumeDesignId;
+    const resumeAt = existing.resumeDesignId === designId ? null : existing.resumeAt;
+    this.set({
+      playlists: this.state.playlists.map((p) => (p.id === id
+        ? { ...p, designIds, dayWindows, resumeDesignId, resumeAt, updatedAt: new Date().toISOString() }
+        : p)),
+    });
+    return true;
+  }
+
+  movePlaylistDesign(id: string, designId: string, delta: -1 | 1): boolean {
+    const existing = this.state.playlists.find((p) => p.id === id);
+    if (!existing) return false;
+    const from = existing.designIds.indexOf(designId);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= existing.designIds.length) return false;
+    const designIds = [...existing.designIds];
+    [designIds[from], designIds[to]] = [designIds[to], designIds[from]];
+    const winIndex = existing.dayWindows.findIndex((w) => w.designId === designId);
+    const windows = [...existing.dayWindows];
+    if (winIndex >= 0) {
+      const targetIndex = winIndex + delta;
+      if (targetIndex >= 0 && targetIndex < windows.length) {
+        [windows[winIndex], windows[targetIndex]] = [windows[targetIndex], windows[winIndex]];
+      }
+    }
+    // Keep the day windows aligned to the new design order.
+    const byId = new Map(windows.map((w) => [w.designId, w]));
+    const dayWindows = designIds.map((did) => byId.get(did) ?? defaultDayWindows([did])[0]);
+    this.set({
+      playlists: this.state.playlists.map((p) => (p.id === id
+        ? { ...p, designIds, dayWindows, updatedAt: new Date().toISOString() }
+        : p)),
+    });
+    return true;
+  }
+
+  setPlaylistDayWindow(id: string, designId: string, start: string, end: string): boolean {
+    const existing = this.state.playlists.find((p) => p.id === id);
+    if (!existing) return false;
+    const s = parseClockMinutes(start);
+    if (s === null) return false;
+    const endClean = end === '24:00' ? '00:00' : end;
+    if (endClean !== '00:00' && parseClockMinutes(endClean) === null) return false;
+    const dayWindows = existing.dayWindows.map((w) => (w.designId === designId ? { ...w, start, end: endClean } : w));
+    this.set({
+      playlists: this.state.playlists.map((p) => (p.id === id ? { ...p, dayWindows, updatedAt: new Date().toISOString() } : p)),
+    });
+    return true;
+  }
+
+  /** Save the rotation position so the next clock or restart continues where it left off. */
+  setPlaylistProgress(id: string, designId: string, since: number) {
+    const existing = this.state.playlists.find((p) => p.id === id);
+    if (!existing) return;
+    if (existing.resumeDesignId === designId && existing.resumeAt === since) return;
+    this.set({
+      playlists: this.state.playlists.map((p) => (p.id === id ? { ...p, resumeDesignId: designId, resumeAt: since } : p)),
+    });
   }
 
   /* ----- Alarms ----- */

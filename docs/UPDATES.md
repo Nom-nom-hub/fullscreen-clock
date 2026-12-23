@@ -2,7 +2,16 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
-## What is new in 1.7.2
+## What is new in 1.8.0
+
+- **Design playlists.** Put several designs on one display. Choose **Rotate** every 1, 5, 10, 15, 30 or 60 minutes, or **Follow the day** with a time window for each design.
+- **Library → Playlists.** Create, rename, reorder, add or remove designs, delete a playlist, and see the next design with a preview.
+- **Settings → Display.** Each display can show one design or one playlist. Clock Mode and the screensaver follow the playlist, and design changes cross-fade with no blank frame.
+- **Safe behaviour.** A deleted design is skipped, a restart resumes where it left off, a one-design playlist behaves like a fixed design, and no rotation timer runs without a visible clock.
+
+See [PLAYLISTS.md](PLAYLISTS.md) for the full guide.
+
+## What was new in 1.7.2
 
 - The light theme is easier to read. Text, labels, badges and buttons now have stronger contrast.
 - Focus rings are visible again on primary buttons, sliders and selected cards.
@@ -27,14 +36,14 @@ Updates apply only to the Windows app. The browser build has no installer and al
 
 ## Upgrading from an older version
 
-Version 1.7.2 keeps your data when you install it over 1.5.0, 1.6.0, 1.7.0 or 1.7.1. The library, collections and their order, saved clock windows, per-display assignments and day/night schedules all stay as they were. A 1.5.0 install has no day/night settings yet; those start empty with the current defaults.
+Version 1.8.0 keeps your data when you install it over 1.5.0, 1.6.0, 1.7.0, 1.7.1 or 1.7.2. The library, collections and their order, saved clock windows, per-display assignments and day/night schedules all stay as they were. Older versions have no playlists yet; the playlist list starts empty and the state migration runs once.
 
 To check an upgrade:
 
-1. Install 1.7.2 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
-2. Open **Library**. Confirm your custom and imported designs are there, and that each collection still has the same designs in the same order.
+1. Install 1.8.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
+2. Open **Library**. Confirm your custom and imported designs are there, and that each collection still has the same designs in the same order. Confirm the new **Playlists** panel shows no playlists and **New playlist** works.
 3. Open **Settings > Display**. Confirm **Saved clock windows**, the display assignments and the day/night schedules are intact. On an upgrade from 1.5.0, confirm the day/night fields start empty and the other settings are still set.
-4. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design.
+4. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design, or the assigned playlist if you made one.
 
 ## Publish a new version
 

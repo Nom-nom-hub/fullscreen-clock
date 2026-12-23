@@ -18,6 +18,7 @@ import { utilities } from '../services/timers';
 import { notify, onToast, playAlarmSound, toast, type ToastEvent } from '../services/notify';
 import { applyClockWindowUpdates, clearPendingOpenDesign, closeClockWindow, getClockWindowUpdate, isDesktop, matchesAccel, onDesktopEvent, openClockWindow, openInStudio, refreshClockWindows, registerGlobalShortcuts, showMainWindow, takePendingOpenDesign, tryListClockWindows, listMonitors, type MonitorInfo } from '../services/desktop';
 import { assignedMonitorFor, reconcileAssignments, monitorKey, migrateSavedWindowKeys, savedWindowRestoreTarget } from '../services/monitors';
+import { playlistForMonitor } from '../services/playlist';
 import { effectiveDesignForMonitor, planClockWindowScheduleUpdates, scheduleForMonitor } from '../services/dayNight';
 import { useMinuteNow } from '../services/useMinuteNow';
 import { hydrateVideoAssets } from '../services/videoBackground';
@@ -43,6 +44,8 @@ const urlMonitorId = urlParams.get('monitor');
 interface ClockSession {
   design: Design;
   sourceId: string | null;
+  /** Playlist assigned to the target display, when one is active. */
+  playlistId?: string | null;
   monitorId: number | null;
   desktopWindow: boolean;
   monitorName?: string;
@@ -282,6 +285,8 @@ export function App() {
             requestedDesignId: w.designId,
             now: Date.now(),
             designExists: (id) => !!appStore.getDesign(id),
+            playlists: cur.monitors.playlists,
+            playlistList: appStore.state.playlists,
           });
           if (chosen) designId = chosen;
         }
@@ -308,7 +313,7 @@ export function App() {
         const gen = windowScheduleGenRef.current;
         const list = await tryListClockWindows();
         if (cancelled || !list) return;
-        const updates = planClockWindowScheduleUpdates(list, monitors, appStore.state.settings, Date.now(), (id) => !!appStore.getDesign(id));
+        const updates = planClockWindowScheduleUpdates(list, monitors, appStore.state.settings, Date.now(), (id) => !!appStore.getDesign(id), appStore.state.playlists);
         if (updates.length > 0) {
           const applied = await applyClockWindowUpdates(updates.map((u) => ({
             label: u.label,
@@ -351,7 +356,7 @@ export function App() {
       window.removeEventListener('fsc:clock-window-opened', onWindowOpened);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [app.ready, minuteNow, app.settings.monitors, app.settings.defaultDesignId, monitors]);
+  }, [app.ready, minuteNow, app.settings.monitors, app.settings.defaultDesignId, monitors, app.playlists]);
 
   /* ---------------- Clock window: accept in-place design/tone updates from the shell ---------------- */
   useEffect(() => {
@@ -373,6 +378,7 @@ export function App() {
       setClock((c) => ({
         design: JSON.parse(JSON.stringify(design)),
         sourceId: design.id,
+        playlistId: c?.playlistId ?? null,
         monitorId: c?.monitorId ?? (urlMonitorId ? Number(urlMonitorId) : null),
         desktopWindow: c?.desktopWindow ?? true,
         monitorName: c?.monitorName,
@@ -410,6 +416,7 @@ export function App() {
       ? monitors.find((m) => m.id === clock.monitorId)
       : monitors.find((m) => m.isPrimary) ?? monitors[0];
     if (!monitor) return;
+    if (playlistForMonitor(cur.monitors.playlists, monitor)) return;
     const schedule = scheduleForMonitor(cur.monitors.dayNight, monitor, monitors.length);
     if (!schedule?.enabled) return;
     const nextId = effectiveDesignForMonitor({
@@ -421,12 +428,14 @@ export function App() {
       requestedDesignId: clock.sourceId ?? clock.design.id,
       now: minuteNow,
       designExists: (id) => !!appStore.getDesign(id),
+      playlists: cur.monitors.playlists,
+      playlistList: appStore.state.playlists,
     });
     const next = nextId ? appStore.getDesign(nextId) : null;
     if (next && next.id !== clock.design.id) {
       setClock((c) => (c ? { ...c, design: JSON.parse(JSON.stringify(next)), sourceId: next.id } : c));
     }
-  }, [clock, minuteNow, monitors, app.settings.monitors, app.settings.defaultDesignId]);
+  }, [clock, minuteNow, monitors, app.settings.monitors, app.settings.defaultDesignId, app.playlists]);
 
   /* ---------------- Sleep / resume: resync timers, monitors and clock windows ---------------- */
   useEffect(() => {
@@ -545,8 +554,8 @@ export function App() {
     if (!app.ready || startupDone.current) return;
     startupDone.current = true;
     if (isClockWindowUrl) {
-      const show = (d: Design, monitorId: number | null) => {
-        setClock({ design: JSON.parse(JSON.stringify(d)), sourceId: d.id, monitorId, desktopWindow: isDesktop() });
+      const show = (d: Design, monitorId: number | null, playlistId: string | null = null) => {
+        setClock({ design: JSON.parse(JSON.stringify(d)), sourceId: d.id, playlistId, monitorId, desktopWindow: isDesktop() });
       };
       const fallback = appStore.getDesign(urlDesignId) ?? appStore.getDesign(appStore.state.settings.defaultDesignId) ?? appStore.state.designs[0];
       const urlMid = urlMonitorId ? Number(urlMonitorId) : null;
@@ -559,6 +568,7 @@ export function App() {
       void (async () => {
         let monitorId = urlMid;
         let design = fallback;
+        let playlistId: string | null = null;
         try {
           const ms = await listMonitors();
           const monitor = (monitorId !== null ? ms.find((m) => m.id === monitorId) : undefined)
@@ -567,6 +577,7 @@ export function App() {
           if (monitor) {
             if (monitorId === null) monitorId = monitor.id;
             const cur = appStore.state.settings;
+            playlistId = playlistForMonitor(cur.monitors.playlists, monitor);
             const chosenId = effectiveDesignForMonitor({
               monitor,
               totalMonitors: ms.length,
@@ -576,6 +587,8 @@ export function App() {
               requestedDesignId: fallback.id,
               now: Date.now(),
               designExists: (id) => !!appStore.getDesign(id),
+              playlists: cur.monitors.playlists,
+              playlistList: appStore.state.playlists,
             });
             const chosen = chosenId ? appStore.getDesign(chosenId) : undefined;
             if (chosen) design = chosen;
@@ -583,7 +596,7 @@ export function App() {
         } catch {
           /* keep the URL design when the display list is unavailable */
         }
-        show(design, monitorId);
+        show(design, monitorId, playlistId);
       })();
       return;
     }
@@ -795,8 +808,9 @@ export function App() {
       ? monitors.find((m) => m.id === monitorId)
       : (isDesktop() ? assignedMonitorFor(monitors, cur.monitors.assignments, design.id) : undefined)
         ?? monitors.find((m) => m.isPrimary) ?? monitors[0];
-    // An active day/night schedule takes over the display, so Present, Test and Open clock all follow it.
+    // A playlist or an active day/night schedule takes over the display, so Present, Test and Open clock all follow it.
     let effective = design;
+    const activePlaylistId = targetMonitor ? playlistForMonitor(cur.monitors.playlists, targetMonitor) : null;
     if (targetMonitor) {
       const chosenId = effectiveDesignForMonitor({
         monitor: targetMonitor,
@@ -807,6 +821,8 @@ export function App() {
         requestedDesignId: design.id,
         now: Date.now(),
         designExists: (id) => !!appStore.getDesign(id),
+        playlists: cur.monitors.playlists,
+        playlistList: appStore.state.playlists,
       });
       const chosen = chosenId ? appStore.getDesign(chosenId) : null;
       if (chosen) effective = chosen;
@@ -830,7 +846,7 @@ export function App() {
       void openClockWindow(designId, targetId, targetId !== null ? `monitor-${targetId}` : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
         if (!label) {
           // Desktop shell refused (or window creation failed): fall back to an in-window clock.
-          setClock({ design: JSON.parse(JSON.stringify(effective)), sourceId: effective.id, monitorId: targetId, desktopWindow: false });
+          setClock({ design: JSON.parse(JSON.stringify(effective)), sourceId: effective.id, playlistId: activePlaylistId, monitorId: targetId, desktopWindow: false });
         } else {
           toast({ title: 'Clock opened', body: targetId !== null ? `Fullscreen clock started on ${monitors.find((m) => m.id === targetId)?.name ?? `display ${targetId + 1}`}. Esc closes it.` : 'Fullscreen clock started. Esc closes it.', tone: 'success' });
         }
@@ -845,7 +861,7 @@ export function App() {
     } catch {
       /* ignore */
     }
-    setClock({ design: JSON.parse(JSON.stringify(effective)), sourceId: effective.id, monitorId, desktopWindow: false });
+    setClock({ design: JSON.parse(JSON.stringify(effective)), sourceId: effective.id, playlistId: activePlaylistId, monitorId, desktopWindow: false });
   }
 
   /** Idle timer or hotkey: show the fullscreen screensaver on every real display, or in this window. */
@@ -889,7 +905,7 @@ export function App() {
           await closeAll(existing);
           if (saverGenRef.current !== gen) return;
           const targets = screensaverMonitorTargets(ms, s.monitors.assignments, defaultDesignId);
-          const scheduledTargets = applyScheduleToScreensaverTargets(targets, ms, s, Date.now(), (id) => !!appStore.getDesign(id));
+          const scheduledTargets = applyScheduleToScreensaverTargets(targets, ms, s, Date.now(), (id) => !!appStore.getDesign(id), appStore.state.playlists);
           const opened: string[] = [];
           let failed = false;
           for (const t of scheduledTargets) {
@@ -986,7 +1002,9 @@ export function App() {
   /* ---------------- Render ---------------- */
   const activeDesign = useMemo(() => app.designs.find((d) => d.id === app.settings.defaultDesignId) ?? app.designs[0], [app.designs, app.settings.defaultDesignId]);
 
-  const screenSaverDesignId = scheduledDesignForScreensaver(monitors, app.settings, minuteNow, (id) => !!appStore.getDesign(id));
+  const screenSaverMonitor = monitors.find((m) => m.isPrimary) ?? monitors[0];
+  const screenSaverPlaylistId = screenSaverMonitor ? playlistForMonitor(app.settings.monitors.playlists, screenSaverMonitor) : null;
+  const screenSaverDesignId = scheduledDesignForScreensaver(monitors, app.settings, minuteNow, (id) => !!appStore.getDesign(id), app.playlists);
   const screenSaverDesign = appStore.getDesign(screenSaverDesignId)
     ?? appStore.getDesign(app.settings.defaultDesignId)
     ?? appStore.state.designs[0];
@@ -1013,6 +1031,7 @@ export function App() {
       <Suspense fallback={<div className="clock-mode" style={{ display: 'grid', placeItems: 'center' }}><div className="clock-fallback">Loading clock…</div></div>}>
         <ClockMode
           design={clock.design}
+          playlistId={clock.playlistId ?? null}
           settings={app.settings}
           desktopWindow={clock.desktopWindow}
           scheduledTheme={clockWindowTheme}
@@ -1123,6 +1142,7 @@ export function App() {
         <Suspense fallback={null}>
           <ClockMode
             design={clock.design}
+            playlistId={clock.playlistId ?? null}
             settings={app.settings}
             desktopWindow={clock.desktopWindow}
             monitorName={clock.monitorId !== null ? monitors.find((m) => m.id === clock.monitorId)?.name : undefined}
@@ -1197,6 +1217,7 @@ export function App() {
         <ScreensaverOverlay
           settings={app.settings}
           design={screenSaverDesign}
+          playlistId={screenSaverPlaylistId}
           onExit={() => {
             setScreenSaverOn(false);
             lastInputRef.current = Date.now();

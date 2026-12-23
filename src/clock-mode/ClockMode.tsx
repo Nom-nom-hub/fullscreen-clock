@@ -9,9 +9,12 @@ import { closeClockWindow, isDesktop, listClockWindows, onDesktopEvent, refreshC
 import { startResumeWatcher } from '../services/resume';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
+import { usePlaylistDesign } from '../clock/usePlaylistDesign';
 
 interface Props {
   design: Design;
+  /** Playlist assigned to the display. When set, the clock follows the playlist. */
+  playlistId?: string | null;
   settings: Settings;
   /** True when running inside a Tauri clock window created by the desktop shell. */
   desktopWindow?: boolean;
@@ -23,7 +26,10 @@ interface Props {
   onOpenEditor?: (designId: string) => boolean | void | Promise<boolean | void>;
 }
 
-export function ClockMode({ design, settings, desktopWindow = false, scheduledTheme = 'auto', monitorName, onExit, onOpenEditor }: Props) {
+export function ClockMode({ design: designProp, playlistId = null, settings, desktopWindow = false, scheduledTheme = 'auto', monitorName, onExit, onOpenEditor }: Props) {
+  const playlistState = usePlaylistDesign(playlistId, designProp, true);
+  const design = playlistState.design;
+  const playlistName = playlistState.playlistName;
   const fs = settings.fullscreen;
   const launchedScreensaver = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screensaver') === '1';
   const [idle, setIdle] = useState(false);
@@ -36,9 +42,10 @@ export function ClockMode({ design, settings, desktopWindow = false, scheduledTh
     return raw === 'light' || raw === 'dark' ? raw : null;
   });
   // A day/night switch in a desktop window resets the tone to the window's saved tone.
+  // Playlist rotation must keep the user's clock tone choice.
   useEffect(() => {
     setThemeOverride(scheduledTheme === 'auto' ? null : scheduledTheme);
-  }, [scheduledTheme, design.id]);
+  }, [scheduledTheme]);
   const clockTheme: ClockTheme = themeOverride ?? resolveClockTheme(settings);
   const nextTheme: ClockTheme = clockTheme === 'dark' ? 'light' : 'dark';
   const idleTimer = useRef<number | null>(null);
@@ -74,6 +81,23 @@ export function ClockMode({ design, settings, desktopWindow = false, scheduledTh
     inset: 0,
     '--transition-duration': `${transition.duration}ms`,
   } as CSSProperties;
+
+  // Playlist cross-fade: keep the previous design underneath while the new one fades in,
+  // so the switch never shows a blank frame. Both stages read the live clock service.
+  const [fadeFrom, setFadeFrom] = useState<Design | null>(null);
+  const shownRef = useRef<Design>(design);
+  useEffect(() => {
+    if (shownRef.current.id === design.id) return;
+    const previous = shownRef.current;
+    shownRef.current = design;
+    if (settings.reducedMotion) {
+      setFadeFrom(null);
+      return;
+    }
+    setFadeFrom(previous);
+    const t = window.setTimeout(() => setFadeFrom(null), 700);
+    return () => window.clearTimeout(t);
+  }, [design, settings.reducedMotion]);
 
   const exit = useCallback(() => {
     if (exiting.current) return;
@@ -256,11 +280,16 @@ export function ClockMode({ design, settings, desktopWindow = false, scheduledTh
 
   return (
     <div className={`clock-mode ${idle && fs.cursorHide ? 'is-idle' : ''} ${screenSaver ? 'is-screensaver' : ''}`} data-clock-mode>
+      {fadeFrom ? (
+        <div className="clock-mode-stage clock-mode-stage-under" key={`from:${fadeFrom.id}`} aria-hidden="true">
+          <StageSurface design={fadeFrom} settings={settings} mode="safe" theme={clockTheme} />
+        </div>
+      ) : null}
       <div
         className="clock-mode-stage"
         key={`${design.id}:${safeIndex}`}
-        data-transition={transition.type}
-        style={transitionStyle}
+        data-transition={fadeFrom ? 'crossfade' : transition.type}
+        style={fadeFrom ? ({ ...transitionStyle, '--transition-duration': '650ms' } as CSSProperties) : transitionStyle}
       >
         <StageSurface design={design} settings={settings} mode="safe" theme={clockTheme} variantIndex={safeIndex} />
       </div>
@@ -279,6 +308,7 @@ export function ClockMode({ design, settings, desktopWindow = false, scheduledTh
           <span className="clock-hud-pill">
             <Icon name="clock" size={14} />
             {design.name}
+            {playlistName ? <span style={{ opacity: 0.6 }}>· {playlistName}</span> : null}
             {monitorName ? <span style={{ opacity: 0.6 }}>· {monitorName}</span> : null}
           </span>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
