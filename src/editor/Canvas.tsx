@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Stage } from '../clock/Stage';
 import { adaptDesignToTheme, resolveClockTheme } from '../clock/palette';
 import { Icon } from '../components/ui';
@@ -7,6 +7,7 @@ import { useApp } from '../store/appStore';
 import type { Design, DesignElement } from '../schema/types';
 import { ELEMENT_REGISTRY } from '../elements/registry';
 import { newId } from '../schema/defaults';
+import { ASPECT_CLASSES, ASPECT_LABELS, ASPECT_LONG_LABELS, PREVIEW_VIEWPORTS, resolveResponsiveDesign, safeRectFor } from '../layout/responsive';
 import { useTimelinePreview } from './TimelinePanel';
 import { elementsAtPoint, nextStackElement } from './stackPick';
 
@@ -26,8 +27,22 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
   // Last click used for repeat-click cycling through overlapping elements.
   const lastClick = useRef<{ key: string; x: number; y: number; id: string } | null>(null);
 
-  const W = design?.canvas.width ?? 1920;
-  const H = design?.canvas.height ?? 1080;
+  const themedDesign = useMemo(() => (design ? adaptDesignToTheme(design, resolveClockTheme(app.settings)) : null), [design, app.settings]);
+  const previewViewport = useMemo(() => {
+    const baseW = design?.canvas.width ?? 1920;
+    const baseH = design?.canvas.height ?? 1080;
+    if (state.layoutClass === 'wide') {
+      return baseW / baseH >= 16 / 9 - 0.01 ? { width: baseW, height: baseH } : PREVIEW_VIEWPORTS.wide;
+    }
+    return PREVIEW_VIEWPORTS[state.layoutClass];
+  }, [design?.canvas.width, design?.canvas.height, state.layoutClass]);
+  const resolved = useMemo(
+    () => (themedDesign ? resolveResponsiveDesign(themedDesign, previewViewport, { classOverride: state.layoutClass }) : null),
+    [themedDesign, previewViewport.width, previewViewport.height, state.layoutClass]
+  );
+  const W = resolved?.canvas.width ?? 1920;
+  const H = resolved?.canvas.height ?? 1080;
+  const editable = state.layoutClass === 'wide' && !!design && W === design.canvas.width && H === design.canvas.height;
 
   useLayoutEffect(() => {
     const node = wrapRef.current;
@@ -67,16 +82,16 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
   }, [scale]);
 
   const hitTests = useCallback((px: number, py: number): DesignElement[] => {
-    const d = editorStore.state.design;
-    if (!d) return [];
-    return elementsAtPoint(d.elements, px, py);
-  }, []);
+    const els = resolved?.elements;
+    if (!els) return [];
+    return elementsAtPoint(els, px, py);
+  }, [resolved]);
 
   /* -------------------- Drag & resize interaction -------------------- */
 
   const beginDrag = (e: React.PointerEvent, primary: DesignElement, onClickNoMove?: () => void) => {
     const d = editorStore.state.design;
-    if (!d) return;
+    if (!d || !editable) return;
     const snapshot = d;
     const sel = editorStore.state.selectedIds;
     const moving = d.elements.filter((el) => sel.includes(el.id) && !el.locked);
@@ -167,7 +182,7 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
 
   const beginResize = (e: React.PointerEvent, handle: Handle, el: DesignElement) => {
     const d = editorStore.state.design;
-    if (!d || el.locked) return;
+    if (!d || el.locked || !editable) return;
     const snapshot = d;
     const start = toLogical(e.clientX, e.clientY);
     const oL = el.position.x - el.size.width / 2;
@@ -238,7 +253,7 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
     const handle = target.dataset.handle as Handle | undefined;
     if (handle) {
       const sel = editorStore.selected();
-      if (sel.length === 1) {
+      if (sel.length === 1 && editable) {
         e.preventDefault();
         e.stopPropagation();
         beginResize(e, handle, sel[0]);
@@ -257,6 +272,11 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
     if (e.shiftKey) {
       lastClick.current = null;
       editorStore.select(hit.id, true);
+      return;
+    }
+    // Non-wide shapes are preview-only: select by resolved box, never move base canvas values.
+    if (!editable) {
+      editorStore.select(hit.id);
       return;
     }
     const selected = editorStore.state.selectedIds;
@@ -302,16 +322,21 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
     });
   };
 
-  if (!design) return null;
+  if (!design || !resolved) return null;
 
-  const selectedEls = design.elements.filter((el) => state.selectedIds.includes(el.id));
+  const resolvedEls = resolved.elements;
+  const selectedEls = resolvedEls.filter((el) => state.selectedIds.includes(el.id));
   const single = selectedEls.length === 1 ? selectedEls[0] : null;
+  const safe = safeRectFor(W, H, state.layoutClass, design.canvas.safeAreas);
+  const previewOnly = !editable;
 
   return (
     <div className="canvas-wrap" ref={wrapRef}>
       <div className="canvas-hud">
         {state.preview ? (
           <span className="hud-pill is-accent hud-info"><Icon name="eye" size={13} /> Clean preview · canvas only</span>
+        ) : previewOnly ? (
+          <span className="hud-pill hud-info"><Icon name="eye" size={13} /> {ASPECT_LONG_LABELS[state.layoutClass]} preview · choose Wide to move elements</span>
         ) : (
           <span className="hud-pill hud-info"><Icon name="studio" size={13} /> Editing · drag to move, handles to resize</span>
         )}
@@ -321,6 +346,22 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
           </span>
         ) : null}
       </div>
+      {!state.preview ? (
+        <div className="canvas-shape-bar" role="group" aria-label="Layout shape preview">
+          {ASPECT_CLASSES.map((cls) => (
+            <button
+              key={cls}
+              type="button"
+              className={`hud-pill shape-tab ${state.layoutClass === cls ? 'is-accent' : ''}`}
+              aria-pressed={state.layoutClass === cls}
+              title={`Preview ${ASPECT_LONG_LABELS[cls]}`}
+              onClick={() => editorStore.setLayoutClass(cls)}
+            >
+              {ASPECT_LABELS[cls]}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="canvas-hud-right">
         {!state.preview ? (
           <>
@@ -357,10 +398,12 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
           data-testid="canvas-frame"
         >
           <div style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'absolute', left: 0, top: 0 }}>
-            <Stage design={adaptDesignToTheme(design, resolveClockTheme(app.settings))} settings={app.settings} playing playKey={state.playKey} timelineTime={timelinePreview === null ? -1 : timelinePreview}>
+            <Stage design={resolved} settings={app.settings} playing playKey={state.playKey} timelineTime={timelinePreview === null ? -1 : timelinePreview}>
               <div className="ed-overlay">
                 {state.showGrid && !state.preview ? <div className="ed-grid" /> : null}
-                {state.showSafe && !state.preview ? <div className="ed-safe" /> : null}
+                {state.showSafe && !state.preview ? (
+                  <div className="ed-safe" data-shape={ASPECT_LABELS[state.layoutClass]} style={{ inset: 'auto', left: safe.x, top: safe.y, width: safe.width, height: safe.height }} />
+                ) : null}
                 {!state.preview
                   ? selectedEls.map((el) => {
                       const isSingle = selectedEls.length === 1;
@@ -386,7 +429,7 @@ export function EditorCanvas({ onPresent }: { onPresent: () => void }) {
                               {el.rotation ? ` · ${Math.round(el.rotation)}°` : ''}
                             </span>
                           ) : null}
-                          {isSingle && !el.locked
+                          {isSingle && !el.locked && editable
                             ? HANDLES.map((h) => <span key={h} className="ed-handle" data-handle={h} />)
                             : null}
                         </div>

@@ -5,6 +5,7 @@ import { ElementView } from './ElementView';
 import { adaptDesignToTheme, resolveClockTheme, type ClockTheme } from './palette';
 import { applyVariant } from './variants';
 import { applyTimeline, sampleTimeline } from './timeline';
+import { canonicalViewport, resolveResponsiveDesign } from '../layout/responsive';
 
 interface StageProps {
   design: Design;
@@ -122,26 +123,23 @@ export function safeScales(cw: number, ch: number, width: number, height: number
   return { cover, safe, margin: 0 };
 }
 
-function useSurfaceScales(ref: React.RefObject<HTMLElement | null>, width: number, height: number, mode: 'contain' | 'cover' | 'safe') {
-  const [scales, setScales] = useState({ fit: 0, cover: 0, safe: 0 });
+/** Measure the rendered surface in CSS pixels so the layout can follow its real shape. */
+function useSurfaceSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
     const compute = () => {
       const r = node.getBoundingClientRect();
-      const cw = r.width;
-      const ch = r.height;
-      if (!cw || !ch) return;
-      const { cover, safe } = safeScales(cw, ch, width, height);
-      const fit = mode === 'cover' ? cover : mode === 'safe' ? safe : Math.min(cw / width, ch / height);
-      setScales((prev) => (Math.abs(prev.fit - fit) < 0.0005 && Math.abs(prev.cover - cover) < 0.0005 && Math.abs(prev.safe - safe) < 0.0005 ? prev : { fit, cover, safe }));
+      if (!r.width || !r.height) return;
+      setSize((prev) => (Math.abs(prev.width - r.width) < 0.5 && Math.abs(prev.height - r.height) < 0.5 ? prev : { width: r.width, height: r.height }));
     };
     compute();
     const ro = new ResizeObserver(compute);
     ro.observe(node);
     return () => ro.disconnect();
-  }, [ref, width, height, mode]);
-  return scales;
+  }, [ref]);
+  return size;
 }
 
 /**
@@ -169,8 +167,22 @@ export function StageSurface({
   // Apply the variant first so the tone adapter and the stage render the same elements and background.
   const base = useMemo(() => applyVariant(design, variantIndex), [design, variantIndex]);
   const themed = useMemo(() => adaptDesignToTheme(base, clockTheme), [base, clockTheme]);
-  const { width, height } = themed.canvas;
-  const scales = useSurfaceScales(ref, width, height, mode);
+  const size = useSurfaceSize(ref);
+  const viewport = useMemo(() => {
+    const w = size.width || themed.canvas.width;
+    const h = size.height || themed.canvas.height;
+    return canonicalViewport(w, h);
+  }, [size.width, size.height, themed.canvas.width, themed.canvas.height]);
+  const resolved = useMemo(() => resolveResponsiveDesign(themed, viewport), [themed, viewport.width, viewport.height]);
+  const { width, height } = resolved.canvas;
+  const scales = useMemo(() => {
+    const cw = size.width;
+    const ch = size.height;
+    if (!cw || !ch) return { fit: 0, cover: 0, safe: 0 };
+    const { cover, safe } = safeScales(cw, ch, width, height);
+    const fit = mode === 'cover' ? cover : mode === 'safe' ? safe : Math.min(cw / width, ch / height);
+    return { fit, cover, safe };
+  }, [size.width, size.height, width, height, mode]);
   const scale = scales.fit;
 
   if (mode === 'safe') {
@@ -192,7 +204,7 @@ export function StageSurface({
           }}
         >
           <div className="fsc-stage" style={{ width, height }} data-quality={settings.animationQuality} data-play={playing ? 'true' : 'false'}>
-            <BackgroundView background={themed.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} reducedMotion={settings.reducedMotion} />
+            <BackgroundView background={resolved.canvas.background} width={width} height={height} playing={playing} quality={settings.animationQuality} reducedMotion={settings.reducedMotion} />
           </div>
         </div>
         <div
@@ -208,7 +220,7 @@ export function StageSurface({
             visibility: scale ? 'visible' : 'hidden',
           }}
         >
-          <Stage design={themed} settings={settings} playing={playing} playKey={playKey} background={false} timelineTime={timelineTime}>
+          <Stage design={resolved} settings={settings} playing={playing} playKey={playKey} background={false} timelineTime={timelineTime}>
             {children}
           </Stage>
         </div>
@@ -231,7 +243,7 @@ export function StageSurface({
           visibility: scale ? 'visible' : 'hidden',
         }}
       >
-        <Stage design={themed} settings={settings} playing={playing} playKey={playKey} timelineTime={timelineTime}>
+        <Stage design={resolved} settings={settings} playing={playing} playKey={playKey} timelineTime={timelineTime}>
           {children}
         </Stage>
       </div>

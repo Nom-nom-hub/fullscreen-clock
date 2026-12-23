@@ -13,7 +13,7 @@
   ],
   "updatedAt": "2026-12-22T18:45:00.000Z",
   "design": {
-    "version": 1,
+    "version": 2,
     "id": "fc-oled-rose",
     "name": "OLED Rose",
     "description": "True black for always-on displays: a dim letter-grid word clock with one warm highlight.",
@@ -169,6 +169,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "center",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "center",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "center",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.25,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -260,6 +298,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1.35,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -348,6 +424,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "center",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "center",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1.55,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -439,6 +553,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "center",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "center",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1.65,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       }
     ],

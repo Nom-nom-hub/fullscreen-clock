@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Design, DesignElement, ElementType } from '../schema/types';
+import type { AspectClass, Design, DesignElement, ElementType } from '../schema/types';
 import { createElement, newId } from '../schema/defaults';
 import { inheritDesignHourCycles } from '../clock/hourCycle';
 
@@ -18,6 +18,8 @@ export interface EditorState {
   showGrid: boolean;
   snap: boolean;
   showSafe: boolean;
+  /** Shape preview in the Studio canvas and the class edited in Layout rules. */
+  layoutClass: AspectClass;
   playKey: number;
   clipboard: DesignElement | null;
   guides: { v: number[]; h: number[] };
@@ -40,7 +42,8 @@ class EditorStore {
     preview: false,
     showGrid: false,
     snap: true,
-    showSafe: false,
+    showSafe: true,
+    layoutClass: 'wide',
     playKey: 0,
     clipboard: null,
     guides: { v: [], h: [] },
@@ -70,6 +73,7 @@ class EditorStore {
       future: [],
       dirty: false,
       preview: false,
+      layoutClass: 'wide',
       playKey: this.state.playKey + 1,
       guides: { v: [], h: [] },
       zoom: 0,
@@ -309,6 +313,9 @@ class EditorStore {
 
   setZoom(z: number) {
     this.set({ zoom: z });
+  }
+  setLayoutClass(cls: AspectClass) {
+    this.set({ layoutClass: cls });
   }
   setFlag(flag: 'preview' | 'showGrid' | 'snap' | 'showSafe', value: boolean) {
     this.set({ [flag]: value } as unknown as Partial<EditorState>);

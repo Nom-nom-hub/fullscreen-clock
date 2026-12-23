@@ -13,7 +13,7 @@
   ],
   "updatedAt": "2026-12-22T18:45:00.000Z",
   "design": {
-    "version": 1,
+    "version": 2,
     "id": "fc-minimalist-white-indigo",
     "name": "Minimalist White Indigo",
     "description": "Bright paper white, a slim black analog dial and a left editorial stack of day, date and progress.",
@@ -169,6 +169,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.2,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -257,6 +295,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.3,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -345,6 +421,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.25,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -431,6 +545,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.2,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -522,6 +674,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -610,6 +800,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -698,6 +926,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -802,6 +1068,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "right",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "right",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.55,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -888,6 +1192,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "right",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "right",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "right",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.2,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -972,6 +1314,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.15,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -1057,6 +1437,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.15,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       }
     ],

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { AppStore } from '../src/store/appStore';
 import { createDesign, defaultBackground } from '../src/schema/defaults';
 import { validateDesign } from '../src/schema/validate';
-import type { Design } from '../src/schema/types';
+import { SCHEMA_VERSION, type Design } from '../src/schema/types';
 import { exportDesign, exportDesigns, importDesignText, libraryCapacityError, MAX_LIBRARY_DESIGNS } from '../src/schema/io';
 import { bytesToBase64, findPortableAssetRefs, MAX_PORTABLE_VIDEOS, portableTextByteLength, remapPortableAssets, validatePortableAssets, type PortableAsset } from '../src/schema/portable';
 import { exportPortableDesign, exportPortableDesigns, exportPortableBundle, importPortableText } from '../src/services/portable';
@@ -184,7 +184,7 @@ describe('1.5.0 portable design export and import', () => {
     const design = videoDesign();
     const { text } = await exportPortableDesign(design);
     const parsed = JSON.parse(text);
-    expect(parsed).toMatchObject({ app: 'fullscreen-clock', kind: 'design', schemaVersion: 1 });
+    expect(parsed).toMatchObject({ app: 'fullscreen-clock', kind: 'design', schemaVersion: SCHEMA_VERSION });
     expect(parsed.assets).toHaveLength(1);
     expect(parsed).toMatchObject({ formatPolicy: 'preserve' });
     expect(parsed.assets[0]).toMatchObject({ id: 'asset-orig', kind: 'video', name: 'clip.mp4', type: 'video/mp4', bytes: 88 });

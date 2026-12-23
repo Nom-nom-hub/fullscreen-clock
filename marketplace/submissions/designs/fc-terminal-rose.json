@@ -13,7 +13,7 @@
   ],
   "updatedAt": "2026-12-22T18:45:00.000Z",
   "design": {
-    "version": 1,
+    "version": 2,
     "id": "fc-terminal-rose",
     "name": "Terminal Rose",
     "description": "Pink monospace on black glass with scanlines, a binary strip and clock-engine readouts.",
@@ -173,6 +173,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -257,6 +295,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "right",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "right",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "right",
+            "pinV": "top",
+            "scaleMode": "shortest",
+            "scale": 1.1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -356,6 +432,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1.25,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -444,6 +558,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1.12,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -530,6 +682,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "center",
+            "pinV": "middle",
+            "scaleMode": "shortest",
+            "scale": 1.1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -623,6 +813,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.15,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -708,6 +936,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "left",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.05,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -794,6 +1060,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.08,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -885,6 +1189,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       },
       {
@@ -970,6 +1312,44 @@
           "loop": false,
           "direction": "up",
           "intensity": 24
+        },
+        "layout": {
+          "wide": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "square": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          },
+          "portrait": {
+            "pinH": "right",
+            "pinV": "bottom",
+            "scaleMode": "shortest",
+            "scale": 1.05,
+            "minWidth": null,
+            "maxWidth": null,
+            "minHeight": null,
+            "maxHeight": null,
+            "hide": false,
+            "safe": true
+          }
         }
       }
     ],

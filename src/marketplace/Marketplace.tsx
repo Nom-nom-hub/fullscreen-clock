@@ -128,6 +128,11 @@ export function Marketplace() {
     void appStore.syncMarketplace(!hasAny);
   }, [app.ready]);
 
+  // Removing a source while it is the active filter must not leave an empty, dangling filter.
+  useEffect(() => {
+    if (sourceFilter !== 'all' && !m.sources.some((s) => s.id === sourceFilter)) setSourceFilter('all');
+  }, [m.sources, sourceFilter]);
+
   const entries = useMemo(() => mergeCatalog(m.catalogs, m.sources), [m.catalogs, m.sources]);
 
   const counts = useMemo(

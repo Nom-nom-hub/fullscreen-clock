@@ -1,6 +1,38 @@
-/** Fullscreen Clock — versioned design schema (v1). Pure data, no code. */
+/** Fullscreen Clock — versioned design schema (v2, responsive layout rules). Pure data, no code. */
 
-export const SCHEMA_VERSION = 1 as const;
+export const SCHEMA_VERSION = 2 as const;
+
+export type AspectClass = 'wide' | 'square' | 'portrait';
+
+export type LayoutPinH = 'left' | 'center' | 'right';
+export type LayoutPinV = 'top' | 'middle' | 'bottom';
+export type LayoutScaleMode = 'width' | 'height' | 'shortest';
+
+/** How one element behaves in one aspect class. Missing classes fall back to scale-and-center. */
+export interface ElementLayoutRule {
+  pinH: LayoutPinH;
+  pinV: LayoutPinV;
+  scaleMode: LayoutScaleMode;
+  /** Built-in fine tuning multiplier (1 = normal). */
+  scale?: number;
+  minWidth?: number | null;
+  maxWidth?: number | null;
+  minHeight?: number | null;
+  maxHeight?: number | null;
+  hide?: boolean;
+  /** Keep the element box inside the safe area for this class. Default true. */
+  safe?: boolean;
+}
+
+export type ElementLayout = Partial<Record<AspectClass, ElementLayoutRule>>;
+
+/** Safe-area insets as fractions of width and height. */
+export interface SafeAreaConfig {
+  x: number;
+  y: number;
+}
+
+export type SafeAreas = Partial<Record<AspectClass, SafeAreaConfig>>;
 
 export type ElementType =
   | 'digital-clock'
@@ -111,6 +143,8 @@ export interface DesignElement {
   locked: boolean;
   z: number;
   responsive: 'scale' | 'anchor';
+  /** Per-aspect-class layout rules. Missing rule = fallback scale and center. */
+  layout?: ElementLayout;
   style: ElementStyle;
   config: Record<string, unknown>;
   animation: ElementAnimation;
@@ -242,7 +276,7 @@ export interface Design {
   presetKey?: string;
   createdAt: string;
   updatedAt: string;
-  canvas: { width: number; height: number; background: Background };
+  canvas: { width: number; height: number; background: Background; safeAreas?: SafeAreas };
   elements: DesignElement[];
   theme: { accent: string };
   /** Timeline animation (keyframes per element property). */

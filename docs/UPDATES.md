@@ -2,7 +2,18 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
-## What is new in 1.8.0
+## What is new in 1.9.0
+
+- **One design for every screen shape.** Elements have layout rules for **wide** (16:9 and wider), **square-ish** (4:3 and 16:10) and **portrait** (3:4 and taller). A shape without a rule scales and centers the design uniformly and never stretches it.
+- **Studio → Layout → Responsive layout.** Pin an element to center, edges or corners; scale with the shortest side, width or height; set min/max size; hide it on a shape; and keep it inside the safe area. Controls show only when they matter.
+- **Shape preview.** Wide, Square-ish and Portrait buttons switch the canvas preview and the safe-area guide. Only Wide moves or resizes the base design.
+- **Safe area per shape.** On by default and shown in Studio while editing only. Edit the insets in **Design → Safe area**.
+- **Built-ins and marketplace.** All 12 presets ship with real rules. Marketplace designs without rules use fallback scaling.
+- **No data loss.** The design schema moves to version 2. Version 1 designs migrate when loaded; layout rules and safe areas survive export and import.
+
+See [LAYOUT.md](LAYOUT.md) for the full guide.
+
+## What was new in 1.8.0
 
 - **Design playlists.** Put several designs on one display. Choose **Rotate** every 1, 5, 10, 15, 30 or 60 minutes, or **Follow the day** with a time window for each design.
 - **Library → Playlists.** Create, rename, reorder, add or remove designs, delete a playlist, and see the next design with a preview.
@@ -36,14 +47,15 @@ Updates apply only to the Windows app. The browser build has no installer and al
 
 ## Upgrading from an older version
 
-Version 1.8.0 keeps your data when you install it over 1.5.0, 1.6.0, 1.7.0, 1.7.1 or 1.7.2. The library, collections and their order, saved clock windows, per-display assignments and day/night schedules all stay as they were. Older versions have no playlists yet; the playlist list starts empty and the state migration runs once.
+Version 1.9.0 keeps your data when you install it over 1.5.0, 1.6.0, 1.7.0, 1.7.1, 1.7.2 or 1.8.0. The library, collections and their order, playlists, saved clock windows, per-display assignments and day/night schedules stay as they were. Saved and installed version 1 designs migrate to schema version 2 when loaded. Their elements, positions, styles, variants, timeline and assets stay unchanged, and no layout rules are added to old designs.
 
 To check an upgrade:
 
-1. Install 1.8.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
-2. Open **Library**. Confirm your custom and imported designs are there, and that each collection still has the same designs in the same order. Confirm the new **Playlists** panel shows no playlists and **New playlist** works.
-3. Open **Settings > Display**. Confirm **Saved clock windows**, the display assignments and the day/night schedules are intact. On an upgrade from 1.5.0, confirm the day/night fields start empty and the other settings are still set.
-4. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design, or the assigned playlist if you made one.
+1. Install 1.9.0 over the older version. Windows SmartScreen may show a prompt because the installer is still unsigned; choose **More info > Run anyway**.
+2. Open **Library**. Confirm your custom and imported designs are there, and that each collection and playlist still has the same designs in the same order.
+3. Open one of your designs in **Studio**. Confirm it looks and moves as before, and that **Layout → Responsive layout** offers Wide, Square-ish and Portrait tabs. Old designs start with automatic fallback scaling on shapes that have no rule.
+4. Open **Settings > Display**. Confirm **Saved clock windows**, the display assignments and the day/night schedules are intact. On an upgrade from 1.5.0, confirm the day/night fields start empty and the other settings are still set.
+5. Open a clock or start the screensaver and confirm it uses the assigned or scheduled design, or the assigned playlist if you made one.
 
 ## Publish a new version
 

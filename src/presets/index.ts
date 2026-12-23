@@ -1,5 +1,6 @@
 import type { Background, Design, DesignElement, ElementAnimation, ElementStyle, ElementType, GradientStop } from '../schema/types';
 import { createDesign, createElement, defaultAnimation, defaultBackground } from '../schema/defaults';
+import { applyBuiltinLayoutRules } from '../layout/presetRules';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -681,7 +682,7 @@ const minimalistWhite = preset(
   ]
 );
 
-export const BUILTIN_PRESETS: Design[] = [
+const BUILTIN_PRESETS_RAW: Design[] = [
   minimal,
   midnight,
   studio,
@@ -695,3 +696,6 @@ export const BUILTIN_PRESETS: Design[] = [
   oled,
   minimalistWhite,
 ];
+
+/** Built-in presets ship with real layout rules for wide, square and portrait. */
+export const BUILTIN_PRESETS: Design[] = BUILTIN_PRESETS_RAW.map(applyBuiltinLayoutRules);

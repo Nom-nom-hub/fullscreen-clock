@@ -4,6 +4,38 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.9.0 — 2026-12-23
+
+### Added
+
+- **Responsive designs: one design for every screen shape.** Elements now carry layout rules per aspect class: **wide** (16:9 and wider), **square-ish** (4:3 and 16:10) and **portrait** (3:4 and taller). The design keeps its original canvas. A class without a rule scales and centers the design uniformly and never stretches it.
+- **Studio → Layout → Responsive layout.** Select an element and use the shape tabs to pin it to center, edges or corners; scale with the shortest side, width or height; set min/max width and height; hide it on a shape; and keep it inside the safe area. Controls appear only when they matter. Each shape tab shows a small dot when a rule exists, and **Use automatic fallback** removes a rule.
+- **Shape preview in Studio.** Wide, Square-ish and Portrait buttons switch the canvas preview and the safe-area guide. Only the Wide preview moves or resizes the base design; other shapes are preview-only and select elements by their resolved box.
+- **Safe area per shape class.** Defaults are 4%/5% for wide, 5%/5% for square-ish and 5.5%/4.5% for portrait. Safe areas are on by default, editable in **Design → Safe area**, and the guide shows only while editing in Studio.
+- **All 12 built-in presets ship with real rules** for wide, square-ish and portrait, including portrait tuning and ultrawide width scaling. Marketplace preset variants carry the same rules; marketplace items without rules use fallback scaling.
+- **Design schema version 2.** Version 1 designs migrate when loaded without data loss and without invented rules. Import and export keep layout rules and safe areas. Bad, inverted or unknown rules are dropped or fixed and fall back safely.
+
+### Fixed
+
+- **Zero-length playlist windows.** A 09:00–09:00 window now matches nothing, and 00:00–00:00 covers the full day, instead of matching everything.
+- **Fullscreen screensaver fallback on multi-display setups** now uses the per-display design assignment when the default design is missing.
+- **Playlist midnight end time** shows 00:00 in the panel.
+- **Library scroll** returns to the top when the search, filter or collection changes.
+- **Marketplace dangling source filter** resets to All when the selected source disappears.
+- **Settings rollbacks** restore the startup toggle, global shortcut and reset shortcut state when an operation fails; About now reads the schema version constant.
+
+### Tests
+
+- **New `tests/rel190-responsive.test.ts` (25 tests):** aspect-class boundaries, canonical viewports, safe areas and bad insets, fallback scaling, pins, width/height/shortest scaling, size limits, hide, px config scaling, bad rule sanitizing, schema 1→2 migration, export/import round trip, all 12 built-ins at all five shapes and marketplace design validation.
+- **New `tests/rel190-defects.test.ts` (3 tests):** zero-length playlist windows, dangling marketplace source and settings rollback behavior.
+- **Full suite:** 50 files / 515 tests. `npx tsc --noEmit`, `npm run build`, marketplace validator (53 valid), validator selftest and host-name scan pass.
+- **Look checks:** real renders at 1920×1080, 2560×1080, 1080×1920, 3840×2160 and 1680×1050 in dark and light for all 12 presets, plus four marketplace designs at the same shapes. Studio wide, square-ish and portrait previews and the Layout controls were checked in the browser. Screenshots: `docs/screenshots/rel190-sheet-*.jpg`, `rel190-mkt-sheet-*.jpg` and `rel190-studio-*.png`.
+
+### Notes
+
+- **Unsigned installer unchanged.** No code-signing changes. Windows SmartScreen still warns on first run.
+- **Left for a real Windows PC:** a native SQLite upgrade over 1.8.0, checking responsive rendering inside real Tauri clock windows and the Windows screensaver, and the installed 1.9.0 updater flow. Rust tests and the Windows build run in Release CI only.
+
 ## 1.8.0 — 2026-12-23
 
 ### Added
