@@ -109,8 +109,12 @@ export function sanitizeBackground(v: unknown): Background {
       opacity: num(img.opacity, 1, 0, 1),
     },
     video: {
+      source: pick(vid.source, ['url', 'file'] as const, 'url'),
       src: isSafeAssetUrl(vid.src) ? String(vid.src).slice(0, 4_000_000) : '',
       assetId: typeof vid.assetId === 'string' ? vid.assetId.slice(0, 80) : undefined,
+      name: typeof vid.name === 'string' ? cleanText(vid.name, '', 160) : undefined,
+      poster: typeof vid.poster === 'string' && vid.poster.length <= 900_000 && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(vid.poster) ? vid.poster : undefined,
+      stillWhenReducedMotion: bool(vid.stillWhenReducedMotion, true),
       fit: pick(vid.fit, ['cover', 'contain'] as const, 'cover'),
       loop: bool(vid.loop, true),
       muted: bool(vid.muted, true),

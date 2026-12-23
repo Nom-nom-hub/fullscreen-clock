@@ -14,6 +14,8 @@ export interface MonitorInfo {
   x: number;
   y: number;
   virtual?: boolean;
+  /** Stable assignment identity (monitor name + resolution on desktop). */
+  key?: string;
 }
 
 export interface AppInfo {
@@ -42,24 +44,37 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return call<T>(cmd, args);
 }
 
+/** Browser display list: one real display by default. `?previewDisplays=N` adds preview slots for trying multi-monitor UI. */
+export function browserMonitors(search = '', screenW = 1920, screenH = 1080, dpr = 1): MonitorInfo[] {
+  const params = new URLSearchParams(search);
+  const requested = Number(params.get('previewDisplays') ?? '1');
+  const count = Number.isFinite(requested) ? Math.min(4, Math.max(1, Math.floor(requested))) : 1;
+  const w = Math.round(screenW * dpr);
+  const h = Math.round(screenH * dpr);
+  const list: MonitorInfo[] = [
+    { id: 0, name: 'This display', width: w, height: h, scaleFactor: dpr, isPrimary: true, x: 0, y: 0, key: `browser-display-${w}x${h}` },
+  ];
+  for (let i = 1; i < count; i++) {
+    list.push({ id: i, name: `Display ${i + 1} (preview)`, width: 1920, height: 1080, scaleFactor: 1, isPrimary: false, x: 0, y: 0, virtual: true, key: `virtual-display-${i + 1}` });
+  }
+  return list;
+}
+
 export async function listMonitors(): Promise<MonitorInfo[]> {
   if (isDesktop()) {
     try {
       return await invoke<MonitorInfo[]>('list_monitors');
     } catch (e) {
       console.warn('list_monitors failed', e);
+      // Do not report the browser fallback display as a real desktop monitor.
+      return [];
     }
   }
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const w = typeof window !== 'undefined' ? Math.round(window.screen.width * dpr) : 1920;
-  const h = typeof window !== 'undefined' ? Math.round(window.screen.height * dpr) : 1080;
-  // The browser exposes one real display. Two virtual slots let you try per-display assignments;
-  // they present in the same window. The Windows build uses real monitors.
-  return [
-    { id: 0, name: 'This display', width: w, height: h, scaleFactor: dpr, isPrimary: true, x: 0, y: 0 },
-    { id: 1, name: 'Display 2 (virtual preview)', width: 1920, height: 1080, scaleFactor: 1, isPrimary: false, x: 0, y: 0, virtual: true },
-    { id: 2, name: 'Display 3 (virtual preview)', width: 1920, height: 1080, scaleFactor: 1, isPrimary: false, x: 0, y: 0, virtual: true },
-  ];
+  const sw = typeof window !== 'undefined' ? window.screen.width : 1920;
+  const sh = typeof window !== 'undefined' ? window.screen.height : 1080;
+  const search = typeof window !== 'undefined' ? window.location.search : '';
+  return browserMonitors(search, sw, sh, dpr);
 }
 
 export interface ClockWindowInfo {
@@ -67,6 +82,7 @@ export interface ClockWindowInfo {
   designId: string | null;
   monitorId: number | null;
   theme: 'auto' | 'dark' | 'light' | null;
+  screensaver?: boolean;
 }
 
 export async function openClockWindow(
@@ -75,6 +91,7 @@ export async function openClockWindow(
   displayKey?: string | null,
   theme?: 'auto' | 'dark' | 'light' | null,
   alwaysOnTop?: boolean,
+  screensaver?: boolean,
 ): Promise<string | null> {
   if (!isDesktop()) return null;
   try {
@@ -84,6 +101,7 @@ export async function openClockWindow(
       displayKey: displayKey ?? null,
       theme: theme && theme !== 'auto' ? theme : null,
       alwaysOnTop: alwaysOnTop ?? false,
+      screensaver: screensaver ?? false,
     });
   } catch (e) {
     console.warn('open_clock failed', e);
@@ -92,12 +110,27 @@ export async function openClockWindow(
 }
 
 export async function listClockWindows(): Promise<ClockWindowInfo[]> {
+  return (await tryListClockWindows()) ?? [];
+}
+
+/** Like listClockWindows, but returns null when the shell lookup failed so callers do not treat open windows as closed. */
+export async function tryListClockWindows(): Promise<ClockWindowInfo[] | null> {
   if (!isDesktop()) return [];
   try {
     return await invoke<ClockWindowInfo[]>('list_clock_windows');
   } catch (e) {
     console.warn('list_clock_windows failed', e);
-    return [];
+    return null;
+  }
+}
+
+/** Tell the main window that the user is active in this clock window. */
+export async function relayUserActivity(): Promise<void> {
+  if (!isDesktop()) return;
+  try {
+    await invoke('relay_user_activity');
+  } catch {
+    /* activity relay is best-effort */
   }
 }
 
@@ -205,15 +238,68 @@ export async function setStartup(enabled: boolean): Promise<boolean> {
   }
 }
 
-export async function registerGlobalShortcuts(openClock: string, showApp: string): Promise<boolean> {
+function toTauriAccel(accel: string): string {
+  return accel.replace(/\bMod\b/g, 'CommandOrControl');
+}
+
+export async function registerGlobalShortcuts(openClock: string, showApp: string, screensaver: string): Promise<boolean> {
   if (!isDesktop()) return false;
   try {
-    await invoke('register_global_shortcuts', { openClock, showApp });
+    await invoke('register_global_shortcuts', {
+      openClock: toTauriAccel(openClock),
+      showApp: toTauriAccel(showApp),
+      screensaver: toTauriAccel(screensaver),
+    });
     return true;
   } catch (e) {
     console.warn('register_global_shortcuts failed', e);
     return false;
   }
+}
+
+export interface SavedAssetInfo {
+  id: string;
+  name: string;
+  kind: string;
+  fileName: string;
+  filePath: string;
+}
+
+/** Save a local image, video or font in the app data folder. Returns its asset id and file path. */
+export async function saveVideoAsset(name: string, dataBase64: string): Promise<SavedAssetInfo> {
+  if (!isDesktop()) throw new Error('The Windows app stores video files in its data folder.');
+  return await invoke<SavedAssetInfo>('save_asset', { name, dataBase64 });
+}
+
+export interface StoredAssetInfo {
+  id: string;
+  name: string;
+  kind: string;
+  filePath: string;
+  createdAt: string;
+}
+
+export async function listVideoAssets(): Promise<StoredAssetInfo[]> {
+  return (await listVideoAssetsStrict()) ?? [];
+}
+
+/** Returns null when the lookup failed, so hydration can retry instead of marking files missing. */
+export async function listVideoAssetsStrict(): Promise<StoredAssetInfo[] | null> {
+  if (!isDesktop()) return [];
+  try {
+    const rows = await invoke<StoredAssetInfo[]>('list_assets');
+    if (!Array.isArray(rows)) return [];
+    return rows.filter((a) => a && a.kind === 'video');
+  } catch (e) {
+    console.warn('list_assets failed', e);
+    return null;
+  }
+}
+
+/** Remove a saved local asset from the app data folder (desktop) or IndexedDB (browser). */
+export async function deleteVideoAsset(id: string): Promise<void> {
+  if (!isDesktop()) return;
+  await invoke('delete_asset', { id });
 }
 
 export async function writeExport(filename: string, contents: string): Promise<string | null> {

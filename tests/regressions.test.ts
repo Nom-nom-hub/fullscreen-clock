@@ -168,7 +168,7 @@ describe('Edit in Studio and clock windows (PR #6)', () => {
     expect(clock).toContain('if (left === false) return;');
     const app = read('src/app/App.tsx');
     const start = app.indexOf('const asked = await openInStudio(id);');
-    const close = app.indexOf('if (label) await closeClockWindow(label);');
+    const close = app.indexOf('if (label) await closeClockWindow(label);', start);
     expect(start).toBeGreaterThan(-1);
     expect(close).toBeGreaterThan(start);
     const between = app.slice(start, close);

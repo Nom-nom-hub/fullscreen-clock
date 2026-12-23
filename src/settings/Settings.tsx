@@ -22,6 +22,7 @@ import {
   type MonitorInfo,
 } from '../services/desktop';
 import { checkForUpdate, installUpdate, restartApp, useUpdateState } from '../services/updater';
+import { assignmentForMonitor, monitorKey, showPerMonitorUI } from '../services/monitors';
 
 type SectionId = 'general' | 'display' | 'time' | 'appearance' | 'screensaver' | 'performance' | 'accessibility' | 'storage' | 'shortcuts' | 'weather' | 'about';
 
@@ -41,15 +42,36 @@ const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
 
 interface Props {
   onTestClock: (design: Design, monitorId: number | null) => void;
+  /** Live display list from the app shell; falls back to fetching when mounted alone. */
+  monitors?: MonitorInfo[];
 }
 
-export function Settings({ onTestClock }: Props) {
+export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
   const app = useApp();
   const [section, setSection] = useState<SectionId>(() => {
     const requested = takeSettingsSection();
     return requested && SECTIONS.some((x) => x.id === requested) ? (requested as SectionId) : 'general';
   });
   const s = app.settings;
+  const [localMonitors, setLocalMonitors] = useState<MonitorInfo[]>([]);
+  const monitors = monitorsProp ?? localMonitors;
+  const multiDisplay = showPerMonitorUI(monitors);
+
+  useEffect(() => {
+    if (monitorsProp) return;
+    let alive = true;
+    const refresh = () => {
+      void listMonitors().then((ms) => { if (alive) setLocalMonitors(ms); }).catch(() => undefined);
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('resize', refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('resize', refresh);
+    };
+  }, [monitorsProp]);
 
   useEffect(() => {
     const handler = createSettingsSectionListener((requested) => {
@@ -131,11 +153,13 @@ export function Settings({ onTestClock }: Props) {
                   </div>
                 </div>
               </div>
-              <div className="card">
-                <h3 className="card-title">Monitors</h3>
-                <p className="card-desc">Assign a design to each display in the Library (the display picker on every card). Assignments are remembered per display and survive reconnects.</p>
-                <MonitorSummary />
-              </div>
+              {multiDisplay ? (
+                <div className="card">
+                  <h3 className="card-title">Monitors</h3>
+                  <p className="card-desc">Choose which design shows on each display. You can also assign a display from the picker on every Library card. Assignments are remembered per display and survive reconnects.</p>
+                  <MonitorSummary monitors={monitors} />
+                </div>
+              ) : null}
             </>
           ) : null}
 
@@ -199,7 +223,7 @@ export function Settings({ onTestClock }: Props) {
             </div>
           ) : null}
 
-          {section === 'display' ? <DisplaysManager /> : null}
+          {section === 'display' ? <DisplaysManager monitors={monitors} /> : null}
 
           {section === 'time' ? (
             <div className="card">
@@ -268,7 +292,7 @@ export function Settings({ onTestClock }: Props) {
           {section === 'screensaver' ? (
             <div className="card">
               <h3 className="card-title">Screensaver</h3>
-              <p className="card-desc">After the idle time the app shows either a slowly moving clock (so static pixels do not burn in) or a blank black screen. Any key or mouse movement closes it by default.</p>
+              <p className="card-desc">After the idle time, or when you press the screensaver hotkey, the fullscreen clock turns on. The mouse cursor is hidden. Any key or mouse movement always closes it, so it never traps you.</p>
               <div className="setting-row">
                 <div className="setting-row-text">
                   <div className="setting-row-label">Enable screensaver</div>
@@ -286,18 +310,20 @@ export function Settings({ onTestClock }: Props) {
               <div className="setting-row">
                 <div className="setting-row-text">
                   <div className="setting-row-label">What to show</div>
-                  <div className="setting-row-desc">“Moving clock” drifts the default design around the screen. “Blank screen” shows solid black.</div>
+                  <div className="setting-row-desc">“Fullscreen clock” shows each display’s design edge to edge. “Moving clock” drifts the design around the screen. “Blank screen” shows solid black.</div>
                 </div>
                 <div className="setting-row-ctl">
-                  <Segmented value={s.screensaver.mode} onChange={(v) => appStore.updateSettings({ screensaver: { ...s.screensaver, mode: v as 'clock' | 'blank' } })} options={[{ value: 'clock', label: 'Moving clock' }, { value: 'blank', label: 'Blank screen' }]} ariaLabel="Screensaver mode" />
+                  <Segmented value={s.screensaver.mode} onChange={(v) => appStore.updateSettings({ screensaver: { ...s.screensaver, mode: v as AppSettings['screensaver']['mode'] } })} options={[{ value: 'fullscreen', label: 'Fullscreen clock' }, { value: 'clock', label: 'Moving clock' }, { value: 'blank', label: 'Blank screen' }]} ariaLabel="Screensaver mode" />
                 </div>
               </div>
               <div className="setting-row">
                 <div className="setting-row-text">
-                  <div className="setting-row-label">Exit on input</div>
-                  <div className="setting-row-desc">When off, the screensaver stays until you press Esc or click the exit button.</div>
+                  <div className="setting-row-label">Start it now</div>
+                  <div className="setting-row-desc">The screensaver hotkey ({prettyAccel(s.shortcuts.find((x) => x.id === 'screensaver')?.accel ?? 'Mod+Alt+L')}) works even when the idle timer is off. Any key or mouse movement closes it.</div>
                 </div>
-                <div className="setting-row-ctl"><Toggle checked={s.screensaver.exitOnInput} onChange={(v) => appStore.updateSettings({ screensaver: { ...s.screensaver, exitOnInput: v } })} label="Exit screensaver on input" /></div>
+                <div className="setting-row-ctl">
+                  <Button icon="eye" onClick={() => window.dispatchEvent(new Event('fsc:screensaver'))}>Start screensaver</Button>
+                </div>
               </div>
             </div>
           ) : null}
@@ -530,16 +556,14 @@ function AboutSection() {
   );
 }
 
-function MonitorSummary() {
+function MonitorSummary({ monitors }: { monitors: MonitorInfo[] }) {
   const app = useApp();
-  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
-  useEffect(() => {
-    listMonitors().then(setMonitors);
-  }, []);
+  if (!showPerMonitorUI(monitors)) return null;
   return (
     <div>
       {monitors.map((m) => {
-        const assignedId = app.settings.monitors.assignments[String(m.id)];
+        const key = monitorKey(m);
+        const assignedId = assignmentForMonitor(app.settings.monitors.assignments, m);
         const assigned = app.designs.find((d) => d.id === assignedId);
         return (
           <div className="setting-row" key={m.id}>
@@ -550,7 +574,7 @@ function MonitorSummary() {
             <div className="setting-row-ctl grow">
               <Select
                 value={assignedId ?? ''}
-                onChange={(v) => appStore.assignMonitor(String(m.id), v || null)}
+                onChange={(v) => appStore.assignMonitor(key, v || null)}
                 options={[{ value: '', label: 'No design assigned' }, ...app.designs.map((d) => ({ value: d.id, label: d.name }))]}
                 ariaLabel={`Design for ${m.name}`}
               />
@@ -559,10 +583,10 @@ function MonitorSummary() {
           </div>
         );
       })}
-      {!isDesktop() ? (
+      {!isDesktop() && monitors.length > 1 ? (
         <div className="hint-box" style={{ marginTop: '0.6rem' }}>
           <Icon name="monitor" size={15} />
-          <div>The browser reports one real display. Displays 2 and 3 are virtual previews so you can try different designs per monitor here. The Windows app lists your real monitors, positions each clock window on its display, and keeps working when displays connect, disconnect or change scaling.</div>
+          <div>Preview displays are shown because you opened the browser with <code>?previewDisplays={monitors.length}</code>. The browser normally shows one display. In the Windows app this list shows your real monitors, and clocks open on their own displays.</div>
         </div>
       ) : null}
     </div>
@@ -726,7 +750,10 @@ function ShortcutsSection() {
         if (isDesktop()) {
           const open = next.find((x) => x.id === 'open-clock')?.accel ?? '';
           const show = next.find((x) => x.id === 'show-app')?.accel ?? '';
-          void registerGlobalShortcuts(open, show);
+          const saver = next.find((x) => x.id === 'screensaver')?.accel ?? '';
+          void registerGlobalShortcuts(open, show, saver).then((ok) => {
+            if (!ok) toast({ title: 'Shortcut saved, but Windows did not accept it', body: 'Your previous global shortcuts are unchanged. Try another combination.', tone: 'warn' });
+          });
         }
         setCapture(null);
         toast({ title: 'Shortcut updated', body: `${capture.label}: ${prettyAccel(accel)}. Some combinations are reserved by Windows or the browser.`, tone: 'success' });
@@ -910,21 +937,23 @@ const TONE_OPTIONS = [
   { value: 'light', label: 'Light' },
 ];
 
-function DisplaysManager() {
+function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }) {
   const app = useApp();
   const s = app.settings;
   const desktop = isDesktop();
-  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [localMonitors, setLocalMonitors] = useState<MonitorInfo[]>([]);
+  const monitors = monitorsProp ?? localMonitors;
   const [windows, setWindows] = useState<ClockWindowInfo[]>([]);
   const [busy, setBusy] = useState(false);
   const overrides = s.monitors.overrides ?? {};
   const saved = Array.isArray(s.windows?.saved) ? s.windows.saved : [];
+  const multiDisplay = showPerMonitorUI(monitors);
 
   const refreshMonitors = useCallback(async () => {
     try {
-      setMonitors(await listMonitors());
+      setLocalMonitors(await listMonitors());
     } catch {
-      setMonitors([]);
+      setLocalMonitors([]);
     }
   }, []);
 
@@ -950,7 +979,7 @@ function DisplaysManager() {
   };
 
   const openOn = async (m: MonitorInfo) => {
-    const designId = s.monitors.assignments[String(m.id)] ?? s.defaultDesignId;
+    const designId = assignmentForMonitor(s.monitors.assignments, m) ?? s.defaultDesignId;
     if (!designId) {
       toast({ title: 'No design assigned', body: `Choose a design for ${m.name} first.`, tone: 'warn' });
       return;
@@ -959,7 +988,7 @@ function DisplaysManager() {
       toast({ title: 'Clock windows need the Windows app', body: 'Use Present in the Library to try the clock in this browser.', tone: 'info' });
       return;
     }
-    const ov = overrideFor(String(m.id));
+    const ov = overrideFor(monitorKey(m));
     setBusy(true);
     const label = await openClockWindow(designId, m.id, `monitor-${m.id}`, ov.clockTheme, ov.alwaysOnTop);
     setBusy(false);
@@ -1004,13 +1033,14 @@ function DisplaysManager() {
 
   return (
     <>
+      {multiDisplay ? (
       <div className="card">
         <h3 className="card-title">Displays and clock windows</h3>
         <p className="card-desc">Give each display its own design, clock tone and always-on-top setting, then open an independent clock window on it. Every clock window is its own window and stays open while you work in the main app.</p>
         <div className="setting-row">
           <div className="setting-row-text">
             <div className="setting-row-label">Reconcile when displays change</div>
-            <div className="setting-row-desc">When a display is removed, drop its assignment and refresh clock windows after sleep, resume or a display change.</div>
+            <div className="setting-row-desc">Keep each display's assignment through disconnects and reordering, and refresh clock windows after sleep, resume or a display change. Unplugged displays get their assignment back when they reconnect.</div>
           </div>
           <div className="setting-row-ctl">
             <Toggle checked={s.monitors.reconcileOnChange ?? true} onChange={(v) => appStore.updateSettings({ monitors: { ...s.monitors, reconcileOnChange: v } })} label="Reconcile when displays change" />
@@ -1023,9 +1053,9 @@ function DisplaysManager() {
           </div>
         ) : (
           monitors.map((m) => {
-            const key = String(m.id);
+            const key = monitorKey(m);
             const ov = overrideFor(key);
-            const assignedId = s.monitors.assignments[key] ?? '';
+            const assignedId = assignmentForMonitor(s.monitors.assignments, m) ?? '';
             const openHere = windows.filter((w) => w.monitorId === m.id);
             return (
               <div className="setting-row display-manager-row" key={key}>
@@ -1049,10 +1079,11 @@ function DisplaysManager() {
           })
         )}
         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.7rem', flexWrap: 'wrap' }}>
-          <Button size="sm" variant="ghost" icon="reset" onClick={() => { void refreshMonitors(); void refreshWindows(); }}>Refresh displays</Button>
+          <Button size="sm" variant="ghost" icon="reset" onClick={() => { window.dispatchEvent(new Event('fsc:refresh-monitors')); void refreshMonitors(); void refreshWindows(); }}>Refresh displays</Button>
           <Button size="sm" variant="ghost" icon="monitor" onClick={() => { void refreshWindows(); }}>Refresh windows</Button>
         </div>
       </div>
+      ) : null}
 
       <div className="card">
         <h3 className="card-title">Saved clock windows</h3>

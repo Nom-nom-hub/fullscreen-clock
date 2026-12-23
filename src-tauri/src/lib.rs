@@ -6,7 +6,7 @@ mod commands;
 mod db;
 mod state;
 
-use commands::shortcuts::{DEFAULT_OPEN_CLOCK, DEFAULT_SHOW_APP};
+use commands::shortcuts::{DEFAULT_OPEN_CLOCK, DEFAULT_SCREENSAVER, DEFAULT_SHOW_APP};
 use state::AppState;
 use std::sync::atomic::Ordering;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -113,6 +113,7 @@ pub fn run() {
             commands::windows::open_in_studio,
             commands::windows::take_pending_open_design,
             commands::windows::clear_pending_open_design,
+            commands::windows::relay_user_activity,
             // windows integration
             commands::startup::set_startup,
             commands::startup::get_startup,
@@ -134,7 +135,7 @@ pub fn run() {
 
             build_tray(app.handle())?;
 
-            match commands::shortcuts::register_internal(app.handle(), DEFAULT_OPEN_CLOCK, DEFAULT_SHOW_APP) {
+            match commands::shortcuts::register_internal(app.handle(), DEFAULT_OPEN_CLOCK, DEFAULT_SHOW_APP, DEFAULT_SCREENSAVER) {
                 Ok(errors) if errors.is_empty() => {}
                 Ok(errors) => eprintln!("Some global shortcuts could not be registered: {}", errors.join("; ")),
                 Err(e) => eprintln!("Global shortcuts unavailable: {e}"),

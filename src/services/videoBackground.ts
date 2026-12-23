@@ -1,0 +1,458 @@
+/**
+ * Local video background assets.
+ *
+ * The video binary never goes into the design JSON. Desktop files are written to
+ * `<app data>/assets` by the Rust shell; browser files live in IndexedDB. The design
+ * stores only `asset://<asset id>` plus an optional small poster data URL.
+ */
+import { useEffect, useState } from 'react';
+import type { VideoBackground } from '../schema/types';
+import { deleteVideoAsset, isDesktop, listVideoAssetsStrict, saveVideoAsset } from './desktop';
+
+export const MAX_VIDEO_BYTES = 48 * 1024 * 1024;
+const POSTER_LIMIT = 900_000;
+
+export interface ImportedVideo {
+  src: string;
+  assetId: string;
+  name: string;
+  poster?: string;
+}
+
+export interface VideoFileLike {
+  name: string;
+  type: string;
+  size: number;
+}
+
+/** Check a picked video before reading it. Returns an error message, or null when acceptable. */
+export function validateVideoFile(file: VideoFileLike | null | undefined): string | null {
+  if (!file) return 'Choose a video file.';
+  if (!/\.(mp4|webm|mov)$/i.test(file.name)) return 'Use an MP4, WebM or MOV video.';
+  if (file.type && !/^video\//i.test(file.type)) return 'The selected file is not a video.';
+  if (!Number.isFinite(file.size) || file.size <= 0) return 'The video file is empty.';
+  if (file.size > MAX_VIDEO_BYTES) return 'Video is too large (max 48 MB).';
+  return null;
+}
+
+export function assetIdFromSrc(src: string | undefined): string | null {
+  if (!src) return null;
+  const m = /^asset:\/\/([A-Za-z0-9._-]+)$/.exec(src.trim());
+  return m ? m[1] : null;
+}
+
+export function videoAssetSrc(assetId: string): string {
+  return `asset://${assetId}`;
+}
+
+export function isLocalVideo(video: Pick<VideoBackground, 'source' | 'src'>): boolean {
+  return video.source === 'file' || video.src.startsWith('asset://');
+}
+
+export function isSafePosterUrl(v: unknown): v is string {
+  return typeof v === 'string' && v.length <= POSTER_LIMIT && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(v);
+}
+
+/* ------------------------------ Asset registry ------------------------------ */
+
+const assetUrls = new Map<string, string>();
+const assetErrors = new Set<string>();
+const listeners = new Set<() => void>();
+let hydrated = false;
+let hydratePromise: Promise<void> | null = null;
+
+function notify() {
+  listeners.forEach((cb) => cb());
+}
+
+export function subscribeVideoAssets(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+export type VideoAssetStatus = 'loading' | 'ready' | 'missing' | 'unreadable';
+
+export interface ResolvedVideoAsset {
+  url: string | null;
+  status: VideoAssetStatus;
+}
+
+export function getResolvedVideoAsset(src: string): ResolvedVideoAsset {
+  const id = assetIdFromSrc(src);
+  if (!id) {
+    const url = src.trim();
+    if (!url) return { url: null, status: 'missing' };
+    if (assetErrors.has(url)) return { url: null, status: 'unreadable' };
+    return { url, status: 'ready' };
+  }
+  if (assetErrors.has(id)) return { url: null, status: 'unreadable' };
+  const url = assetUrls.get(id);
+  if (url) return { url, status: 'ready' };
+  return { url: null, status: hydrated ? 'missing' : 'loading' };
+}
+
+export function reportVideoAssetError(src: string): void {
+  const id = assetIdFromSrc(src);
+  const key = id ?? src;
+  if (!key || assetErrors.has(key)) return;
+  assetErrors.add(key);
+  notify();
+}
+
+export function clearVideoAssetError(src: string): void {
+  const id = assetIdFromSrc(src);
+  const key = id ?? src;
+  if (assetErrors.delete(key)) notify();
+}
+
+export function resetVideoAssetsForTests(): void {
+  assetUrls.clear();
+  assetErrors.clear();
+  hydrated = false;
+  hydratePromise = null;
+  notify();
+}
+
+/* ------------------------------ Browser IndexedDB ------------------------------ */
+
+interface StoredVideoRecord {
+  id: string;
+  name: string;
+  type: string;
+  blob: Blob;
+  addedAt: number;
+}
+
+const DB_NAME = 'fullscreen-clock-assets';
+const STORE = 'videos';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('Local video storage is not available in this browser.'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Could not open local video storage.'));
+  });
+}
+
+function idbRequest<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Local video storage failed.'));
+  });
+}
+
+function idbTransaction(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Local video storage failed.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Local video storage was aborted.'));
+  });
+}
+
+async function putBrowserVideo(record: StoredVideoRecord): Promise<void> {
+  const db = await openDb();
+  try {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(record);
+    // Wait for the transaction to commit, not only for the put request to succeed.
+    await idbTransaction(tx);
+  } finally {
+    db.close();
+  }
+}
+
+async function listBrowserVideos(): Promise<StoredVideoRecord[]> {
+  const db = await openDb();
+  try {
+    const rows = await idbRequest(db.transaction(STORE, 'readonly').objectStore(STORE).getAll());
+    return Array.isArray(rows) ? (rows as StoredVideoRecord[]) : [];
+  } finally {
+    db.close();
+  }
+}
+
+async function deleteBrowserVideo(id: string): Promise<void> {
+  const db = await openDb();
+  try {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    await idbTransaction(tx);
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Delete saved local videos that no design references any more. Only called after the
+ * caller confirms the references; lookups fail safe and leave files alone.
+ */
+export async function cleanupUnusedVideoAssets(referenced: Set<string>): Promise<string[]> {
+  let ids: string[] = [];
+  try {
+    if (isDesktop()) {
+      const assets = await listVideoAssetsStrict();
+      if (!assets) return [];
+      ids = assets.map((a) => a.id);
+    } else if (typeof indexedDB !== 'undefined') {
+      ids = (await listBrowserVideos()).map((r) => r.id);
+    }
+  } catch (e) {
+    console.warn('Could not list local video assets for cleanup', e);
+    return [];
+  }
+  const removed: string[] = [];
+  for (const id of ids) {
+    if (referenced.has(id)) continue;
+    try {
+      if (isDesktop()) await deleteVideoAsset(id);
+      else await deleteBrowserVideo(id);
+      const url = assetUrls.get(id);
+      if (url && url.startsWith('blob:')) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          /* ignore */
+        }
+      }
+      assetUrls.delete(id);
+      assetErrors.delete(id);
+      removed.push(id);
+    } catch (e) {
+      console.warn('Could not remove unused video asset', id, e);
+    }
+  }
+  if (removed.length) notify();
+  return removed;
+}
+
+/* ------------------------------ Hydration ------------------------------ */
+
+/** Load local video references into memory. Safe to call more than once. */
+export function hydrateVideoAssets(): Promise<void> {
+  if (hydrated) return Promise.resolve();
+  if (hydratePromise) return hydratePromise;
+  hydratePromise = (async () => {
+    let ok = false;
+    try {
+      if (isDesktop()) {
+        const [assets, core] = await Promise.all([listVideoAssetsStrict(), import('@tauri-apps/api/core')]);
+        if (assets === null) throw new Error('The local video list could not be read.');
+        for (const a of assets) {
+          if (a.kind !== 'video' || !a.filePath) continue;
+          try {
+            assetUrls.set(a.id, core.convertFileSrc(a.filePath));
+          } catch {
+            /* leave unresolved so it reports as missing */
+          }
+        }
+        ok = true;
+      } else if (typeof indexedDB !== 'undefined') {
+        const rows = await listBrowserVideos();
+        for (const row of rows) {
+          if (!row || typeof row.id !== 'string' || !row.blob) continue;
+          try {
+            assetUrls.set(row.id, URL.createObjectURL(row.blob));
+          } catch {
+            /* unreadable record */
+          }
+        }
+        ok = true;
+      } else {
+        ok = true;
+      }
+    } catch (e) {
+      console.warn('Could not load local video assets', e);
+    } finally {
+      // Leave hydration incomplete after a lookup failure so a later call can retry.
+      if (ok) hydrated = true;
+      hydratePromise = null;
+      notify();
+    }
+  })();
+  return hydratePromise;
+}
+
+/** Used by components: resolves an asset and re-renders when assets or errors change. */
+export function useVideoAsset(src: string): ResolvedVideoAsset {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!src) return;
+    if (assetIdFromSrc(src) && !hydrated) void hydrateVideoAssets();
+    // URL sources also subscribe so an error reported by the video element re-renders.
+    return subscribeVideoAssets(() => setTick((t) => t + 1));
+  }, [src]);
+  return getResolvedVideoAsset(src);
+}
+
+/* ------------------------------ Poster capture ------------------------------ */
+
+function readAsDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Could not read the video file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function blobToBase64(file: Blob): Promise<string> {
+  return readAsDataUrl(file).then((s) => s.slice(s.indexOf(',') + 1));
+}
+
+/** Grab a small JPEG of the first readable frame. Returns undefined when decoding is unavailable. */
+export async function captureVideoPoster(file: Blob, maxWidth = 960): Promise<string | undefined> {
+  if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return undefined;
+  let objectUrl: string | null = null;
+  try {
+    objectUrl = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.src = objectUrl;
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        fn();
+      };
+      const timer = setTimeout(() => finish(() => reject(new Error('Video preview timed out.'))), 4000);
+      const done = () => finish(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+      const fail = () => finish(() => {
+        clearTimeout(timer);
+        reject(new Error('Video could not be decoded.'));
+      });
+      video.onloadeddata = () => {
+        try {
+          const d = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+          video.currentTime = d > 0.2 ? Math.min(0.1, d / 2) : 0;
+        } catch {
+          /* use the current frame */
+        }
+      };
+      video.onseeked = done;
+      video.onerror = fail;
+      // Some formats fire loadeddata without a seek callback for very short clips.
+      video.oncanplay = () => {
+        if (video.readyState >= 2 && (!Number.isFinite(video.duration) || video.duration <= 0.2)) done();
+      };
+    });
+    const vw = video.videoWidth || 0;
+    const vh = video.videoHeight || 0;
+    if (!vw || !vh) return undefined;
+    const scale = Math.min(1, maxWidth / Math.max(vw, vh));
+    const w = Math.max(1, Math.round(vw * scale));
+    const h = Math.max(1, Math.round(vh * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.drawImage(video, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    return isSafePosterUrl(dataUrl) ? dataUrl : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (objectUrl) {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+/* ------------------------------ Import ------------------------------ */
+
+/** Store a picked video file outside the design JSON and return the reference for the design. */
+export async function importVideoFile(file: File): Promise<ImportedVideo> {
+  const problem = validateVideoFile(file);
+  if (problem) throw new Error(problem);
+  const poster = await captureVideoPoster(file).catch(() => undefined);
+  if (isDesktop()) {
+    const base64 = await blobToBase64(file);
+    const saved = await saveVideoAsset(file.name, base64);
+    if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
+    try {
+      const core = await import('@tauri-apps/api/core');
+      assetUrls.set(saved.id, core.convertFileSrc(saved.filePath));
+    } catch {
+      /* saved file is still referenced; it will resolve on next hydration */
+    }
+    hydrated = true;
+    assetErrors.delete(saved.id);
+    notify();
+    return { src: videoAssetSrc(saved.id), assetId: saved.id, name: saved.name || file.name, poster };
+  }
+  if (typeof indexedDB === 'undefined') throw new Error('Local video storage is not available in this browser.');
+  const id = `asset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  await putBrowserVideo({ id, name: file.name, type: file.type || 'video/mp4', blob: file, addedAt: Date.now() });
+  assetUrls.set(id, URL.createObjectURL(file));
+  hydrated = true;
+  assetErrors.delete(id);
+  notify();
+  return { src: videoAssetSrc(id), assetId: id, name: file.name, poster };
+}
+
+/** Clamp a saved start time to the clip length, including the loop correction. */
+export function boundedVideoStart(start: number, duration: number): number {
+  const s = Number.isFinite(start) ? Math.max(0, start) : 0;
+  if (!Number.isFinite(duration) || duration <= 0) return s;
+  return Math.min(s, Math.max(0, duration - 0.05));
+}
+
+/* ------------------------------ Display state ------------------------------ */
+
+export type VideoDisplayKind = 'play' | 'still' | 'loading' | 'missing' | 'unreadable' | 'color';
+
+export interface VideoDisplayState {
+  kind: VideoDisplayKind;
+  url: string | null;
+  showPoster: boolean;
+  message: string;
+}
+
+/** Decide what a video background should paint, including the colour fallback and error state. */
+export function videoDisplayState(
+  video: VideoBackground,
+  opts: { reducedMotion?: boolean; asset?: ResolvedVideoAsset } = {},
+): VideoDisplayState {
+  const local = isLocalVideo(video);
+  const src = video.src.trim();
+  const hasPoster = !!video.poster && isSafePosterUrl(video.poster);
+  if (!src) return { kind: 'color', url: null, showPoster: false, message: '' };
+  let resolved: ResolvedVideoAsset;
+  if (local) {
+    const id = assetIdFromSrc(video.src);
+    resolved = opts.asset ?? getResolvedVideoAsset(video.src);
+    if (!id) return { kind: 'missing', url: null, showPoster: false, message: 'Video file is missing. The design colour shows instead.' };
+    if (resolved.status === 'loading') return { kind: 'loading', url: null, showPoster: hasPoster, message: '' };
+    if (resolved.status === 'missing') return { kind: 'missing', url: null, showPoster: false, message: 'Video file is missing. The design colour shows instead.' };
+    if (resolved.status === 'unreadable') return { kind: 'unreadable', url: null, showPoster: false, message: 'Video file cannot be read. The design colour shows instead.' };
+  } else {
+    resolved = { url: src, status: 'ready' };
+    if (opts.asset?.status === 'unreadable') {
+      return { kind: 'unreadable', url: null, showPoster: false, message: 'Video cannot be read. The design colour shows instead.' };
+    }
+  }
+  const still = video.stillWhenReducedMotion !== false && !!opts.reducedMotion;
+  if (still) {
+    return { kind: 'still', url: resolved.url, showPoster: hasPoster, message: '' };
+  }
+  return { kind: 'play', url: resolved.url, showPoster: false, message: '' };
+}
+

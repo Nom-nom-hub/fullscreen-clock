@@ -129,8 +129,16 @@ export interface ImageBackground {
 }
 
 export interface VideoBackground {
+  /** 'url' plays a remote https link; 'file' plays a video stored in the app data folder. */
+  source: 'url' | 'file';
   src: string;
   assetId?: string;
+  /** Original file name, for display in Studio. */
+  name?: string;
+  /** Small first-frame JPEG data URL. Used as editor preview and reduced-motion still. */
+  poster?: string;
+  /** Show the poster still instead of playing when Reduce motion is on. */
+  stillWhenReducedMotion: boolean;
   fit: 'cover' | 'contain';
   loop: boolean;
   muted: boolean;
@@ -458,11 +466,12 @@ export interface Settings {
     enabled: boolean;
     maxPerDesign: number; // versions kept per design (1..100)
   };
-  /** Screensaver: after idleMinutes without input the app shows a moving clock or a blank screen. */
+  /** Screensaver: after idleMinutes without input the app shows a fullscreen clock, moving clock or blank screen. */
   screensaver: {
     enabled: boolean;
     idleMinutes: number; // 1..240
-    mode: 'clock' | 'blank';
+    mode: 'fullscreen' | 'clock' | 'blank';
+    /** Kept for old saved data. Any key or mouse movement always exits the screensaver. */
     exitOnInput: boolean;
   };
   /** Accessibility preferences applied to the whole app. */

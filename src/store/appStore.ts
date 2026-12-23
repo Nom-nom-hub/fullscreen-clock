@@ -13,6 +13,7 @@ import type {
   MarketplaceSource,
   ReusableComponent,
   Settings,
+  ShortcutMap,
 } from '../schema/types';
 import { SCHEMA_VERSION } from '../schema/types';
 import { createAlarm, createDesign, defaultSettings, newId } from '../schema/defaults';
@@ -340,7 +341,17 @@ export class AppStore {
     const defaults = defaultSettings();
     const loaded = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Partial<Settings>) : {};
     const settings = deepMerge(defaults, { ...loaded, time: { ...defaults.time, ...loaded.time } });
-    if (!Array.isArray(settings.shortcuts) || settings.shortcuts.length === 0) settings.shortcuts = defaults.shortcuts;
+    // Merge missing shortcut defaults by id (for example the new screensaver hotkey)
+    // while keeping every accelerator the user already saved.
+    const loadedShortcuts = Array.isArray(settings.shortcuts) ? settings.shortcuts.filter((x) => x && typeof x === 'object') : [];
+    const mergedShortcuts: ShortcutMap[] = defaults.shortcuts.map((d) => {
+      const hit = loadedShortcuts.find((x) => x?.id === d.id);
+      return hit ? { ...d, ...hit, accel: typeof hit.accel === 'string' ? hit.accel : d.accel } : { ...d };
+    });
+    for (const x of loadedShortcuts) {
+      if (typeof x.id === 'string' && !mergedShortcuts.some((m) => m.id === x.id)) mergedShortcuts.push({ ...x, accel: typeof x.accel === 'string' ? x.accel : '' });
+    }
+    settings.shortcuts = mergedShortcuts;
     if (!['dark', 'light'].includes(settings.theme)) settings.theme = 'dark';
     if (!['auto', 'dark', 'light'].includes(settings.clockTheme)) settings.clockTheme = defaults.clockTheme;
     if (!settings.fullscreen || typeof settings.fullscreen !== 'object') settings.fullscreen = defaults.fullscreen;

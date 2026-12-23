@@ -1,7 +1,9 @@
 /**
- * Screensaver helpers: when it is due and where the drifting clock box is.
- * Pure functions so the timing and bounce rules can be unit-tested.
+ * Screensaver helpers: when it is due, what it shows, and where the drifting clock box is.
+ * Pure functions so the timing, mode and bounce rules can be unit-tested.
  */
+import type { MonitorLike } from './monitors';
+import { designForMonitor } from './monitors';
 
 /** True when the screensaver is enabled and there was no input for `idleMinutes`. */
 export function isScreensaverDue(lastInputAt: number, nowMs: number, idleMinutes: number, enabled: boolean): boolean {
@@ -9,6 +11,76 @@ export function isScreensaverDue(lastInputAt: number, nowMs: number, idleMinutes
   if (!Number.isFinite(lastInputAt) || !Number.isFinite(nowMs)) return false;
   const minutes = Number.isFinite(idleMinutes) ? Math.max(0.1, idleMinutes) : 10;
   return nowMs - lastInputAt >= minutes * 60_000;
+}
+
+export type ScreensaverMode = 'fullscreen' | 'clock' | 'blank';
+
+export interface ScreensaverPresentation {
+  mode: ScreensaverMode;
+  /** A full-screen clock with no HUD and a hidden cursor. */
+  fullscreen: boolean;
+  /** A floating clock box that drifts to avoid burn-in. */
+  drifting: boolean;
+  /** Solid black screen. */
+  blank: boolean;
+}
+
+/** Decide how the overlay paints. An unknown or missing design falls back to the blank screen. */
+export function screensaverPresentation(mode: ScreensaverMode | string | undefined, hasDesign: boolean): ScreensaverPresentation {
+  const m: ScreensaverMode = mode === 'blank' || mode === 'clock' || mode === 'fullscreen' ? mode : 'fullscreen';
+  if (m === 'blank' || !hasDesign) return { mode: m, fullscreen: false, drifting: false, blank: true };
+  if (m === 'fullscreen') return { mode: m, fullscreen: true, drifting: false, blank: false };
+  return { mode: m, fullscreen: false, drifting: true, blank: false };
+}
+
+/**
+ * Which design opens on each real display when the fullscreen screensaver starts.
+ * Uses the per-monitor assignment, then the default design. Preview/virtual slots are skipped.
+ */
+export function screensaverMonitorTargets(
+  monitors: MonitorLike[],
+  assignments: Record<string, string>,
+  defaultDesignId: string | null,
+): { monitorId: number; designId: string }[] {
+  if (!defaultDesignId) return [];
+  const real = monitors.filter((m) => !m.virtual);
+  const list = real.length ? real : monitors;
+  return list.map((m) => ({
+    monitorId: m.id,
+    designId: designForMonitor(m.id, assignments, defaultDesignId, m.key) ?? defaultDesignId,
+  }));
+}
+
+export interface ScreensaverExitTarget {
+  addEventListener(type: string, listener: (event: Event) => void, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: (event: Event) => void, options?: boolean | EventListenerOptions): void;
+}
+
+/**
+ * Bind unconditional exit-on-input listeners. Any key, mouse movement, click, touch or wheel
+ * closes the screensaver; key events are swallowed so the app behind cannot react to them.
+ */
+export function bindScreensaverExit(target: ScreensaverExitTarget, onExit: () => void): () => void {
+  const onKey = (e: Event) => {
+    e.preventDefault?.();
+    e.stopPropagation?.();
+    onExit();
+  };
+  const onInput = () => onExit();
+  target.addEventListener('keydown', onKey, true);
+  target.addEventListener('mousemove', onInput, true);
+  target.addEventListener('pointermove', onInput, true);
+  target.addEventListener('pointerdown', onInput, true);
+  target.addEventListener('touchstart', onInput, true);
+  target.addEventListener('wheel', onInput, { capture: true, passive: true });
+  return () => {
+    target.removeEventListener('keydown', onKey, true);
+    target.removeEventListener('mousemove', onInput, true);
+    target.removeEventListener('pointermove', onInput, true);
+    target.removeEventListener('pointerdown', onInput, true);
+    target.removeEventListener('touchstart', onInput, true);
+    target.removeEventListener('wheel', onInput, true);
+  };
 }
 
 const SPEED_X = 40; // px per second

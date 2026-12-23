@@ -7,10 +7,13 @@ import { appStore, useApp } from '../store/appStore';
 import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
 import { isDesktop, listMonitors, openClockWindow, writeExport, type MonitorInfo } from '../services/desktop';
+import { assignmentForMonitor, monitorKey, showPerMonitorUI } from '../services/monitors';
 
 interface Props {
   onOpenStudio: (id: string) => void;
   onPresent: (design: Design, monitorId: number | null) => void;
+  /** Live display list from the app shell; falls back to one fetch when mounted alone. */
+  monitors?: MonitorInfo[];
 }
 
 /** Pauses a card's clock preview while it is offscreen or while the grid is being scrolled. */
@@ -40,7 +43,7 @@ function CardPreview({ design, scrolling, children }: { design: Design; scrollin
   );
 }
 
-export function Library({ onOpenStudio, onPresent }: Props) {
+export function Library({ onOpenStudio, onPresent, monitors: monitorsProp }: Props) {
   const app = useApp();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'favorites' | string>('all');
@@ -58,7 +61,8 @@ export function Library({ onOpenStudio, onPresent }: Props) {
   useEffect(() => () => {
     if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current);
   }, []);
-  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [localMonitors, setLocalMonitors] = useState<MonitorInfo[]>([]);
+  const monitors = monitorsProp ?? localMonitors;
   const [renameTarget, setRenameTarget] = useState<Design | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Design | null>(null);
@@ -73,12 +77,13 @@ export function Library({ onOpenStudio, onPresent }: Props) {
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (monitorsProp) return;
     let alive = true;
-    listMonitors().then((m) => alive && setMonitors(m));
+    listMonitors().then((m) => alive && setLocalMonitors(m)).catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, []);
+  }, [monitorsProp]);
 
   const families = useMemo(() => {
     const seen: string[] = [];
@@ -106,9 +111,11 @@ export function Library({ onOpenStudio, onPresent }: Props) {
     });
   }, [app.designs, app.favorites, app.collections, query, filter, collectionId]);
 
+  const multiDisplay = showPerMonitorUI(monitors);
+
   const assignedMonitor = (designId: string): string => {
-    const hit = monitors.find((m) => app.settings.monitors.assignments[String(m.id)] === designId);
-    return hit ? String(hit.id) : '';
+    const hit = monitors.find((m) => assignmentForMonitor(app.settings.monitors.assignments, m) === designId);
+    return hit ? monitorKey(hit) : '';
   };
 
   const assign = (designId: string, monitorKey: string) => {
@@ -121,7 +128,8 @@ export function Library({ onOpenStudio, onPresent }: Props) {
 
   const presentFromCard = (d: Design) => {
     const key = assignedMonitor(d.id);
-    onPresent(d, key === '' ? null : Number(key));
+    const hit = key ? monitors.find((m) => monitorKey(m) === key) : undefined;
+    onPresent(d, hit ? hit.id : null);
   };
 
   const openDisplayDialog = (d: Design) => {
@@ -137,8 +145,8 @@ export function Library({ onOpenStudio, onPresent }: Props) {
   const openOnDisplay = () => {
     const d = displayTarget;
     if (!d) return;
-    const monitorId = displayKey === '' ? null : Number(displayKey);
-    const monitor = monitorId === null ? null : monitors.find((m) => m.id === monitorId) ?? null;
+    const monitor = displayKey === '' ? null : monitors.find((m) => monitorKey(m) === displayKey) ?? null;
+    const monitorId = monitor ? monitor.id : null;
     if (displaySave) {
       const savedWindow = {
         id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `win-${Date.now()}`,
@@ -281,7 +289,7 @@ export function Library({ onOpenStudio, onPresent }: Props) {
           const isFav = app.favorites.includes(d.id);
           const isBuiltin = d.origin === 'builtin';
           const assigned = assignedMonitor(d.id);
-          const monitor = monitors.find((m) => String(m.id) === assigned);
+          const monitor = monitors.find((m) => monitorKey(m) === assigned);
           return (
             <div
               key={d.id}
@@ -310,7 +318,9 @@ export function Library({ onOpenStudio, onPresent }: Props) {
                 <div className="design-card-hover">
                   <Button variant="primary" size="sm" icon="studio" onClick={(e) => { e.stopPropagation(); onOpenStudio(d.id); }}>Edit in Studio</Button>
                   <Button size="sm" icon="play" onClick={(e) => { e.stopPropagation(); presentFromCard(d); }}>Present</Button>
-                  <Button size="sm" icon="monitor" onClick={(e) => { e.stopPropagation(); openDisplayDialog(d); }} title="Open on a chosen display with its own tone and window options">Display…</Button>
+                  {multiDisplay ? (
+                    <Button size="sm" icon="monitor" onClick={(e) => { e.stopPropagation(); openDisplayDialog(d); }} title="Open on a chosen display with its own tone and window options">Display…</Button>
+                  ) : null}
                 </div>
               </CardPreview>
               <div className="design-card-body">
@@ -324,19 +334,21 @@ export function Library({ onOpenStudio, onPresent }: Props) {
                     {!isBuiltin ? <IconButton label="Delete" icon="trash" size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setDeleteTarget(d); }} /> : null}
                     <IconButton label="Add to collection" icon="front" size="sm" onClick={(e) => { e.stopPropagation(); setCollectionTarget(d); }} />
                   </div>
-                  <label className="monitor-pick" onClick={(e) => e.stopPropagation()}>
-                    <Icon name="monitor" size={13} />
-                    <select
-                      aria-label={`Display assignment for ${d.name}`}
-                      value={assigned}
-                      onChange={(e) => { e.stopPropagation(); assign(d.id, e.target.value); }}
-                    >
-                      <option value="">No display</option>
-                      {monitors.map((m) => (
-                        <option key={m.id} value={String(m.id)}>{m.name}</option>
-                      ))}
-                    </select>
-                  </label>
+                  {multiDisplay ? (
+                    <label className="monitor-pick" onClick={(e) => e.stopPropagation()}>
+                      <Icon name="monitor" size={13} />
+                      <select
+                        aria-label={`Display assignment for ${d.name}`}
+                        value={assigned}
+                        onChange={(e) => { e.stopPropagation(); assign(d.id, e.target.value); }}
+                      >
+                        <option value="">No display</option>
+                        {monitors.map((m) => (
+                                                        <option key={m.id} value={monitorKey(m)}>{m.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                 </div>
                 {monitor ? null : null}
               </div>
@@ -353,14 +365,16 @@ export function Library({ onOpenStudio, onPresent }: Props) {
         ) : null}
       </div>
 
-      <div style={{ marginTop: '1.6rem' }} className="hint-box">
-        <Icon name="monitor" size={15} />
-        <div>
-          {isDesktop()
-            ? 'Multi-monitor: assign a design to a display above. Presets are always built-in and never overwritten. Pressing Present opens a borderless fullscreen clock on the assigned display.'
-            : 'In this browser preview you can assign designs to “This display” or to virtual displays 2 and 3. A virtual display presents in the same window. Real multi-monitor fullscreen runs in the Windows app.'}
+      {multiDisplay ? (
+        <div style={{ marginTop: '1.6rem' }} className="hint-box">
+          <Icon name="monitor" size={15} />
+          <div>
+            {isDesktop()
+              ? 'Multi-monitor: assign a design to a display with the picker on each card. Presets are always built-in and never overwritten. Pressing Present opens a borderless fullscreen clock on the assigned display.'
+              : `Preview displays (${monitors.length}) are on with ?previewDisplays. A preview display presents in this window. Real multi-monitor fullscreen runs in the Windows app.`}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Rename modal */}
       <Modal
@@ -479,7 +493,7 @@ export function Library({ onOpenStudio, onPresent }: Props) {
               onChange={setDisplayKey}
               options={[
                 { value: '', label: 'Auto (assigned display or primary)' },
-                ...monitors.map((m) => ({ value: String(m.id), label: `${m.name} · ${m.width}×${m.height}` })),
+                ...monitors.map((m) => ({ value: monitorKey(m), label: `${m.name} · ${m.width}×${m.height}` })),
               ]}
             />
           </div>

@@ -367,3 +367,18 @@ describe('hour-cycle migration for existing marketplace installs (PR #4)', () =>
     expect(clock.config.hourCycle).toBe('12h');
   });
 });
+
+describe('1.4.0 shortcut list migration', () => {
+  it('adds new default shortcuts to saved lists without losing custom accelerators', async () => {
+    mem.clear();
+    const s = await fresh();
+    s.updateSettings({ shortcuts: [{ id: 'open-clock', label: 'Open fullscreen clock (global)', accel: 'Mod+Shift+O', scope: 'global' }] as never });
+    await s.persistNow();
+    const s2 = await fresh();
+    const shortcuts = s2.state.settings.shortcuts;
+    expect(shortcuts.map((x) => x.id)).toEqual(expect.arrayContaining(['open-clock', 'show-app', 'screensaver']));
+    expect(shortcuts.find((x) => x.id === 'open-clock')?.accel).toBe('Mod+Shift+O');
+    expect(shortcuts.find((x) => x.id === 'screensaver')?.accel).toBe('Mod+Alt+L');
+    expect(shortcuts.find((x) => x.id === 'screensaver')?.scope).toBe('global');
+  });
+});

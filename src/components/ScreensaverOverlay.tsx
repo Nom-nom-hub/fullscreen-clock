@@ -2,29 +2,33 @@ import { useEffect, useRef } from 'react';
 import type { Design, Settings } from '../schema/types';
 import { StageSurface } from '../clock/Stage';
 import { resolveClockTheme } from '../clock/palette';
-import { bouncePosition } from '../services/screensaver';
+import { bindScreensaverExit, bouncePosition, screensaverPresentation } from '../services/screensaver';
 
 interface Props {
   settings: Settings;
   design?: Design;
-  /** Called when the screensaver must close (any input when exitOnInput is on, Esc, or the exit button). */
+  /** Force the full-screen clock presentation (used by a clock window launched as the screensaver). */
+  fullscreen?: boolean;
+  /** Called when the screensaver must close. Any key or mouse movement always closes it. */
   onExit: () => void;
 }
 
 /**
- * Screensaver overlay: after the idle time the app shows either a slowly drifting clock
- * (so static pixels do not burn in) or a blank black screen. Any input closes it by default.
+ * Screensaver overlay: after the idle time (or the global screensaver hotkey) the app shows
+ * a full-screen clock, a slowly drifting clock or a blank black screen. The cursor is hidden.
+ * Any key, mouse movement, click, touch or wheel scroll closes it. There is no input lock trap.
  */
-export function ScreensaverOverlay({ settings, design, onExit }: Props) {
+export function ScreensaverOverlay({ settings, design, fullscreen = false, onExit }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const cfg = settings.screensaver;
-  const blank = cfg.mode === 'blank' || !design;
+  const mode = fullscreen ? 'fullscreen' : cfg.mode;
+  const presentation = screensaverPresentation(mode, !!design);
   const clockTheme = resolveClockTheme(settings);
 
   // Drift the clock box around the screen at ~30 fps. The transform is written directly
   // to the node so React never re-renders per frame.
   useEffect(() => {
-    if (blank) return;
+    if (!presentation.drifting) return;
     if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
     let raf = 0;
     let last = 0;
@@ -43,50 +47,37 @@ export function ScreensaverOverlay({ settings, design, onExit }: Props) {
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [blank]);
+  }, [presentation.drifting]);
 
-  // Exit on input. Registered on window with capture so the app behind cannot swallow it.
+  // Exit on any input. Registered on window with capture so the app behind cannot swallow it.
+  // This is intentionally unconditional: the screensaver must never trap the user.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onExit();
-        return;
-      }
-      if (cfg.exitOnInput) {
-        e.preventDefault();
-        e.stopPropagation();
-        onExit();
-      }
-    };
-    const onInput = () => {
-      if (cfg.exitOnInput) onExit();
-    };
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('mousemove', onInput, true);
-    window.addEventListener('pointerdown', onInput, true);
-    window.addEventListener('touchstart', onInput, true);
-    window.addEventListener('wheel', onInput, { capture: true, passive: true });
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('mousemove', onInput, true);
-      window.removeEventListener('pointerdown', onInput, true);
-      window.removeEventListener('touchstart', onInput, true);
-      window.removeEventListener('wheel', onInput, true);
-    };
-  }, [onExit, cfg.exitOnInput]);
+    if (typeof window === 'undefined') return;
+    return bindScreensaverExit(window, onExit);
+  }, [onExit]);
 
+  const label = presentation.blank ? 'blank screen' : presentation.fullscreen ? 'full-screen clock' : 'moving clock';
   return (
-    <div className="fsc-screensaver" role="dialog" aria-modal="true" aria-label={`Screensaver (${blank ? 'blank screen' : 'clock'})`} data-screensaver>
-      {blank ? (
+    <div
+      className={`fsc-screensaver ${presentation.fullscreen ? 'is-fullscreen' : ''} ${presentation.blank ? 'is-blank' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Screensaver (${label})`}
+      data-screensaver
+      data-screensaver-mode={presentation.mode}
+    >
+      {presentation.blank ? (
         <div className="fsc-screensaver-blank" aria-hidden="true" />
+      ) : presentation.fullscreen ? (
+        <div className="fsc-screensaver-full">
+          <StageSurface design={design as Design} settings={settings} mode="safe" theme={clockTheme} />
+        </div>
       ) : (
         <div className="fsc-screensaver-box" ref={boxRef} style={{ width: '46vw', aspectRatio: '16 / 9' }}>
           <StageSurface design={design as Design} settings={settings} mode="contain" theme={clockTheme} />
         </div>
       )}
-      {!cfg.exitOnInput ? (
+      {!presentation.fullscreen ? (
         <button type="button" className="fsc-screensaver-exit" onClick={onExit} aria-label="Exit screensaver">
           Exit screensaver (Esc)
         </button>

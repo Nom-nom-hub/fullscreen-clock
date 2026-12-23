@@ -63,9 +63,22 @@ pub fn list_assets(state: State<'_, AppState>) -> Result<Vec<Value>, String> {
 }
 
 #[tauri::command]
-pub fn delete_asset(state: State<'_, AppState>, id: String) -> Result<(), String> {
+pub fn delete_asset(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|_| lock_err())?;
-    db::delete_asset_impl(&conn, &id)
+    let file_path: Option<String> = conn
+        .query_row("SELECT file_path FROM assets WHERE id = ?1", params![&id], |r| r.get(0))
+        .optional()
+        .map_err(|e| format!("Could not read the asset: {e}"))?;
+    db::delete_asset_impl(&conn, &id)?;
+    drop(conn);
+    // Only remove files inside the app's own assets folder.
+    if let (Some(path), Ok(data_dir)) = (file_path, app.path().app_data_dir()) {
+        let path = PathBuf::from(path);
+        if path.starts_with(data_dir.join("assets")) {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    Ok(())
 }
 
 fn backups_dir(app: &AppHandle) -> PathBuf {
