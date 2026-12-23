@@ -20,6 +20,12 @@ the newest published release.
 - **Look checks:** Library playlist panel and Settings → Display screenshots at 1440×900 and 1280×800 in dark and light; real browser run rotated a 1-minute playlist twice on a display (Minimal → Midnight → Studio), with two-stage cross-fade and correct clock time, then resumed at Studio after reload. Screenshots in `docs/screenshots/rel180-*.png`.
 - **Left for a real Windows PC:** a native SQLite upgrade over 1.7.2, playlist rotation inside real Tauri clock windows and the Windows screensaver, and the installed 1.8.0 updater flow.
 
+### Shipped
+
+- **PR #24 merged** to `main` at `b68af2a0b1df13ad7906ee385aa098efa262a53d`; Windows PR checks run `51292576561` (`windows`) succeeded before merge. Temporary PR checks and landing helper workflows removed from `main`; `release/1.8.0` branch deleted. Release run `51293497416` on `windows-latest` succeeded through `Run Rust tests`, `Run frontend tests`, `Build app and installers` and `Publish release`.
+- **Assets:** `Fullscreen.Clock_1.8.0_x64-setup.exe` 2,832,163 bytes + `.sig` 448 bytes; `Fullscreen.Clock_1.8.0_x64_en-US.msi` 3,686,400 bytes + `.sig` 448 bytes; `latest.json` 751 bytes version `1.8.0`. `releases/latest` is `v1.8.0`, published 2026-12-23T09:12:24Z, not a draft and not a pre-release. Unsigned; SmartScreen note unchanged.
+- **Landing:** `gh-pages` commit `38ea59e7a7ada5447c1b4c3e62922ca5a91ff482` “Landing site: New in 1.8.0” authored `Teck`; live page checked at 1600×900 and 1280×800 shows hero `Version 1.8.0`, “New in 1.8.0” twice and the playlist feature card, with no horizontal overflow. Screenshots: `docs/screenshots/rel180-landing-1600.png` and `rel180-landing-1280.png`.
+
 ## 1.7.2 — 2026-12-23
 
 ### Fixed
