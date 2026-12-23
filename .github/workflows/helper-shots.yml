@@ -1,0 +1,31 @@
+name: Helper shots
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Screenshot archive URL
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Import screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "Teck"
+          git config user.email "teck@users.noreply.github.com"
+          curl -fsSL "${{ inputs.url }}" -o /tmp/shots.tar.gz
+          tar -xzf /tmp/shots.tar.gz -C .
+          git add docs/screenshots/rel190-landing-1600.png docs/screenshots/rel190-landing-1280.png docs/screenshots/rel190-landing-cards-1600.png
+          git commit -m "Docs: 1.9.0 landing screenshots"
+          git push origin HEAD:main
