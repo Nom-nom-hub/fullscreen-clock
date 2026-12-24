@@ -29,7 +29,6 @@ jobs:
           set -euo pipefail
           curl -fsSL -A "Mozilla/5.0" "$PAYLOAD_URL" -o /tmp/payload.tgz
           file /tmp/payload.tgz
-          tar -tzf /tmp/payload.tgz | head -5
           git config user.name "Teck"
           git config user.email "ftwenty903@gmail.com"
           if git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
