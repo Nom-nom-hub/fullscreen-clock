@@ -2,6 +2,17 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
+## What is new in 1.14.0
+
+- **Command palette.** Press `Ctrl+K` or use the search hint in the top bar. It searches every saved design and built-in preset, every page (Library, Studio, Utilities, Marketplace, Settings), and every action that makes sense from where you are: enter clock mode, new design, duplicate, save when there are unsaved changes, export, import, back up, restore, and every Settings section. Rows filter live, `↑`/`↓` move, `Enter` runs and `Esc` closes. Recent rows come first when the box is empty, and a row shows its shortcut when it has one.
+- **Context-aware actions.** The page you are on is never offered. Save appears only in Studio after an edit, and Studio-only actions stay hidden elsewhere. The palette traps Tab, returns focus to where you opened it, and never opens over another dialog. `Ctrl+K` works even while typing in a text field; `?`, `F1` and `/` stay quiet there.
+- **Shortcuts sheet.** Press `?`, open it from the palette, or use **Settings → Shortcuts → Open full shortcuts sheet**. It lists every shortcut grouped by Studio, Clock Mode, Library and General, with a search box that matches by key or action name.
+- **In-app help.** Press `F1` or use the top bar and palette. A short screen explains Library, Design Studio, Clock Mode, Displays, Utilities, Marketplace and Settings in one or two plain sentences each, with a link to the matching docs page.
+- **Library search shortcut.** Press `/` in the Library to jump to the design search box.
+- **Reduced motion.** With **Reduce motion** on, or with the Windows reduced-motion setting, the palette and sheets open with no animation.
+
+See [HELP.md](HELP.md) for the guide.
+
 ## What is new in 1.13.0
 
 - **Full backup in one file.** Settings → Storage exports one `.fscbackup` file with designs, collections, playlists, per-display setup and display identities, settings, alarms and timers. It carries a clear name, the app version, the schema version and a SHA-256 checksum, and the panel shows what is inside and the size before you export.

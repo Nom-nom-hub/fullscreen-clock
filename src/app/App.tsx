@@ -32,7 +32,12 @@ import { startResumeWatcher } from '../services/resume';
 import { applyScheduleToScreensaverTargets, isScreensaverDue, scheduledDesignForScreensaver, screensaverMonitorTargets } from '../services/screensaver';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
-import { createAppSettingsNavigationListener, rememberSettingsSection } from '../services/navigate';
+import { createAppSettingsNavigationListener, goToSettings, rememberSettingsSection } from '../services/navigate';
+import { CommandPalette } from '../components/CommandPalette';
+import { ShortcutsSheet } from '../components/ShortcutsSheet';
+import { HelpScreen } from '../components/HelpScreen';
+import { buildPaletteItems, loadRecentPaletteIds, rememberPaletteId, type PaletteItem } from '../services/palette';
+import { isTypingTarget } from '../services/focusTrap';
 import { guardOpenDesign } from '../services/openDesign';
 import { PendingOpenQueue, startPendingOpenHandshake, takeReadyOpenDesign } from '../services/pendingOpen';
 import { PendingFscQueue, startPendingFscHandshake, type PendingFscOpen } from '../services/shareOpen';
@@ -133,6 +138,10 @@ export function App() {
   const startupDone = useRef(false);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [screenSaverOn, setScreenSaverOn] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [paletteRecents, setPaletteRecents] = useState<string[]>(() => loadRecentPaletteIds());
   const lastInputRef = useRef(Date.now());
   const screenSaverOnRef = useRef(false);
   screenSaverOnRef.current = screenSaverOn;
@@ -149,6 +158,18 @@ export function App() {
   const [clockWindowTheme, setClockWindowTheme] = useState<'auto' | 'dark' | 'light'>(urlTheme === 'light' || urlTheme === 'dark' ? urlTheme : 'auto');
   const minuteNow = useMinuteNow();
   const openDesignRef = useRef<(id: string) => void>(() => undefined);
+  const paletteItems = useMemo(
+    () =>
+      buildPaletteItems({
+        env,
+        designs: app.designs.map((d) => ({ id: d.id, name: d.name, origin: d.origin })),
+        editorDesignId: editor.design?.id ?? null,
+        editorDirty: editor.dirty,
+        editorBuiltin: editor.isBuiltin,
+        defaultDesignId: app.settings.defaultDesignId,
+      }),
+    [env, app.designs, editor.design?.id, editor.dirty, editor.isBuiltin, app.settings.defaultDesignId]
+  );
   const pendingQueueRef = useRef<PendingOpenQueue>(new PendingOpenQueue());
   const openRefArmed = useRef(false);
   const tryOpenPendingRef = useRef<() => void>(() => undefined);
@@ -572,6 +593,43 @@ export function App() {
       window.clearInterval(iv);
     };
   }, [app.ready]);
+
+  /* ---------------- Command palette, shortcuts sheet and help hotkeys ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (screenSaverOnRef.current) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      // Ctrl+K works even while typing in a text field.
+      if (mod && !e.altKey && !e.shiftKey && key === 'k') {
+        if (clock) return;
+        e.preventDefault();
+        if (paletteOpen) {
+          setPaletteOpen(false);
+          return;
+        }
+        // Do not stack the palette over another open dialog.
+        if (typeof document !== 'undefined' && document.querySelector('.modal-backdrop')) return;
+        setShortcutsOpen(false);
+        setHelpOpen(false);
+        setPaletteOpen(true);
+        return;
+      }
+      if (clock || paletteOpen || shortcutsOpen || helpOpen) return;
+      // Single-key shortcuts and F1 stay quiet while the user is typing.
+      if (isTypingTarget(e.target)) return;
+      const isQuestion = e.key === '?' || (e.key === '/' && e.shiftKey);
+      if (isQuestion || e.key === 'F1') {
+        if (typeof document !== 'undefined' && document.querySelector('.modal-backdrop')) return;
+        e.preventDefault();
+        if (isQuestion) setShortcutsOpen(true);
+        else setHelpOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [app.ready, clock, paletteOpen, shortcutsOpen, helpOpen]);
 
   /* ---------------- Register the saved global shortcuts after settings load ---------------- */
   useEffect(() => {
@@ -1109,6 +1167,75 @@ export function App() {
     openDesignGuarded(request.designId);
   };
 
+  const runPaletteItem = (item: PaletteItem) => {
+    setPaletteRecents(rememberPaletteId(item.id));
+    const saveDraft = (asNew: boolean) => {
+      const d = editorStore.state.design;
+      if (!d) return;
+      if (!d.name.trim()) {
+        toast({ title: 'Give your design a name first', tone: 'warn' });
+        return;
+      }
+      const saved = appStore.saveDesign(d, { asNew });
+      if (saved) editorStore.markSaved(saved);
+    };
+    switch (item.command) {
+      case 'page': {
+        const target = item.arg as Env | undefined;
+        if (target) requestEnv(target);
+        break;
+      }
+      case 'open-design':
+        if (item.arg) openDesignGuarded(item.arg);
+        break;
+      case 'settings-section':
+        if (item.arg) goToSettings(item.arg);
+        break;
+      case 'enter-clock': {
+        const d = editorStore.state.design;
+        if (env === 'studio' && d) openClockInternal(d, null);
+        else openDefaultClock();
+        break;
+      }
+      case 'new-design': {
+        const d = appStore.createBlankDesign('Untitled Design');
+        if (d) openDesignGuarded(d.id);
+        break;
+      }
+      case 'save':
+        saveDraft(false);
+        break;
+      case 'save-as':
+        saveDraft(true);
+        break;
+      case 'export':
+        requestEnv('library', () => {
+          window.setTimeout(() => window.dispatchEvent(new Event('fsc:library-open-export')), 0);
+        });
+        break;
+      case 'import':
+        requestEnv('library', () => {
+          window.setTimeout(() => window.dispatchEvent(new Event('fsc:library-open-import')), 0);
+        });
+        break;
+      case 'backup':
+        void appStore.createBackup('manual');
+        break;
+      case 'restore':
+        goToSettings('storage');
+        window.setTimeout(() => window.dispatchEvent(new Event('fsc:focus-backups')), 100);
+        break;
+      case 'shortcuts':
+        setShortcutsOpen(true);
+        break;
+      case 'help':
+        setHelpOpen(true);
+        break;
+      default:
+        break;
+    }
+  };
+
   /* ---------------- Render ---------------- */
   const activeDesign = useMemo(() => app.designs.find((d) => d.id === app.settings.defaultDesignId) ?? app.designs[0], [app.designs, app.settings.defaultDesignId]);
 
@@ -1238,6 +1365,41 @@ export function App() {
       </aside>
 
       <main className="main" id="main-content" tabIndex={-1}>
+        <header className="app-topbar" aria-label="Quick access">
+          <button
+            type="button"
+            className="topbar-search"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Search designs, pages and actions (Ctrl+K)"
+            title="Search designs, pages and actions (Ctrl+K)"
+          >
+            <Icon name="search" size={15} />
+            <span className="topbar-search-text">Search designs, pages and actions…</span>
+            <span className="kbd topbar-kbd">Ctrl K</span>
+          </button>
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="topbar-btn"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label="Keyboard shortcuts (?)"
+              title="Keyboard shortcuts (?)"
+            >
+              <Icon name="keyboard" size={16} />
+              <span>Shortcuts</span>
+            </button>
+            <button
+              type="button"
+              className="topbar-btn"
+              onClick={() => setHelpOpen(true)}
+              aria-label="In-app help (F1)"
+              title="In-app help (F1)"
+            >
+              <Icon name="help" size={16} />
+              <span>Help</span>
+            </button>
+          </div>
+        </header>
         {displayFallback ? (
           <div className="display-fallback-bar" role="status">
             <Icon name="warning" size={15} />
@@ -1331,6 +1493,25 @@ export function App() {
           “{editorStore.state.design?.name}” has unsaved changes. Save them before {pending?.label.toLowerCase() ?? 'leaving'}, or discard them.
         </p>
       </Modal>
+
+      <CommandPalette
+        open={paletteOpen}
+        items={paletteItems}
+        recentIds={paletteRecents}
+        onClose={() => setPaletteOpen(false)}
+        onRun={runPaletteItem}
+        reducedMotion={app.settings.reducedMotion}
+      />
+      <ShortcutsSheet
+        open={shortcutsOpen}
+        shortcuts={app.settings.shortcuts}
+        onClose={() => setShortcutsOpen(false)}
+        onOpenHelp={() => {
+          setShortcutsOpen(false);
+          setHelpOpen(true);
+        }}
+      />
+      <HelpScreen open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (

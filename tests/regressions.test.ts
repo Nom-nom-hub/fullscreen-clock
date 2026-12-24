@@ -154,7 +154,9 @@ describe('cross-page navigation (PR #2: Utilities > Weather settings)', () => {
     const settings = read('src/settings/Settings.tsx');
     expect(settings).toContain('takeSettingsSection()');
     expect(settings).toContain('createSettingsSectionListener');
-    expect(settings).toContain("{ id: 'weather', label: 'Weather'");
+    expect(settings).toContain('SETTINGS_SECTIONS');
+    const navigate = read('src/services/navigate.ts');
+    expect(navigate).toContain("{ id: 'weather', label: 'Weather'");
     const utilities = read('src/utilities/Utilities.tsx');
     expect(utilities).toContain("goToSettings('weather')");
     expect(utilities).toContain('Weather settings');

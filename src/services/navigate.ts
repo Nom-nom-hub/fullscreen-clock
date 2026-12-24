@@ -1,6 +1,36 @@
 /** Requests the app shell to switch to another page (currently only Settings). */
 let pendingSettingsSection: string | null = null;
 
+export type SettingsSectionId =
+  | 'general'
+  | 'display'
+  | 'care'
+  | 'time'
+  | 'appearance'
+  | 'screensaver'
+  | 'performance'
+  | 'accessibility'
+  | 'storage'
+  | 'shortcuts'
+  | 'weather'
+  | 'about';
+
+/** Settings sections, shared by the Settings page and the command palette. */
+export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string; icon: string }[] = [
+  { id: 'general', label: 'General', icon: 'settings' },
+  { id: 'display', label: 'Display', icon: 'monitor' },
+  { id: 'care', label: 'Always-on care', icon: 'moon' },
+  { id: 'time', label: 'Time', icon: 'clock' },
+  { id: 'appearance', label: 'Appearance', icon: 'palette' },
+  { id: 'screensaver', label: 'Screensaver', icon: 'eye' },
+  { id: 'performance', label: 'Performance', icon: 'sparkles' },
+  { id: 'accessibility', label: 'Accessibility', icon: 'type' },
+  { id: 'storage', label: 'Storage', icon: 'download' },
+  { id: 'shortcuts', label: 'Shortcuts', icon: 'studio' },
+  { id: 'weather', label: 'Weather', icon: 'cloud' },
+  { id: 'about', label: 'About', icon: 'library' },
+];
+
 export const SETTINGS_NAVIGATE_PREFIX = 'settings:';
 
 /** Reads the section from a settings navigation event detail, if it carries one. */
@@ -29,6 +59,11 @@ export function goToSettings(section?: string): void {
 /** Remembers a section accepted by the shell; pass null to clear it. */
 export function rememberSettingsSection(section: string | null): void {
   pendingSettingsSection = section;
+}
+
+/** Reads the section without clearing it (safe for React StrictMode double renders). */
+export function peekSettingsSection(): string | null {
+  return pendingSettingsSection;
 }
 
 /** Reads and clears the section an accepted navigation asked for. */

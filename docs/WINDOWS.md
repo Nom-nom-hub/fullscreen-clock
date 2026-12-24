@@ -306,3 +306,21 @@ These items cannot be proven on the Linux cloud machine or in a browser. Check t
 - [ ] **Restore with missing pieces on Windows.** Restore a backup that references designs or displays that are not on this PC. Confirm the one-line note lists what was removed, no screen is blank, the missing display stays parked, and the primary display shows the default design with **Keep this**.
 - [ ] **Upgrade from 1.12.0.** Install 1.13.0 over 1.12.0. Confirm the library, playlists, display setup, saved windows, timers and care settings stay, the state saves as schema 4 with the `backups-v4` marker, and a full backup exported before or after the update restores correctly.
 - [ ] **Updater and unsigned installer.** No code signing. Confirm the 1.13.0 update installs over 1.12.0 and that SmartScreen still shows the unsigned warning.
+
+## Find it fast (1.14.0)
+
+- **Command palette and shortcuts sheet.** `src/services/palette.ts` builds the rows for the current context and searches or ranks them; `src/services/shortcuts.ts` is the single shortcut registry behind the sheet and the “new shortcut without a list entry” test; `src/components/CommandPalette.tsx`, `ShortcutsSheet.tsx` and `HelpScreen.tsx` render the overlays; `src/services/focusTrap.ts` traps Tab, returns focus and detects text fields. The top bar lives in `src/app/App.tsx`; `/` and the palette’s export/import events are wired in `src/library/Library.tsx`; the sheet opens from `src/settings/Settings.tsx`.
+- **Context rules.** The current page is never listed. Save appears only for an edited non-built-in design in Studio; an edited preset offers **Save as new design**. Studio-only actions need an open Studio design. Enter clock mode is hidden when no design exists. Restore opens **Settings → Storage** and focuses the safety-copy card.
+- **No schema change.** Recents use `localStorage` under `fsc.palette.recent` in both builds. State stays at schema version 4.
+- **Defect fixed.** The accepted Settings section is peeked before mount and consumed once in an effect, so `Utilities → Weather settings` and palette **Settings: …** rows open the right section under React StrictMode as well as in production.
+
+### Needs a real Windows PC
+
+These items cannot be proven on the Linux cloud machine or in a browser. Check them on Windows 10/11 with the installed 1.14.0 build:
+
+- [ ] **Palette hotkey in WebView2 text fields.** Click a text field in Settings or Studio, press `Ctrl+K`: the palette opens with focus in its search box. Press `?` or `F1` in the same field: the character is typed and no sheet opens. Confirm `Esc` closes the palette and returns focus to the field or button that opened it.
+- [ ] **Keyboard layout for `?`.** On a non-US layout, press the key that types `?` outside a text field. The shortcuts sheet opens. Global shortcuts keep their saved overrides from Settings → Shortcuts.
+- [ ] **Docs links in the help screen.** Open **Help** in the Windows app and click each docs link. Confirm the link opens the matching page in the system browser (or is readable in the app) and is not blocked by the WebView. If the shell blocks external links, add a system-browser opener.
+- [ ] **Small window and display scaling.** At 1280×800 and at 125–150% Windows scaling, the top bar, palette, shortcuts sheet and help screen fit with no horizontal scroll, and Studio still fills the area below the top bar.
+- [ ] **Reduced motion on Windows.** Turn on **Reduce motion** in Settings, then open the palette: it appears with no animation. Turn it off and confirm the short slide/fade returns.
+- [ ] **Upgrade from 1.13.0.** Install 1.14.0 over 1.13.0. Confirm designs, backups, display setup and saved shortcut overrides stay, palette recents persist across a relaunch, and the updater installs 1.14.0 over 1.13.0 with the usual unsigned SmartScreen warning.

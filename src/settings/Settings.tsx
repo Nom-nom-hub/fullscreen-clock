@@ -26,7 +26,8 @@ import {
   screenOffForDisplay,
 } from '../services/alwaysOnCare';
 import { toast } from '../services/notify';
-import { createSettingsSectionListener, takeSettingsSection } from '../services/navigate';
+import { createSettingsSectionListener, peekSettingsSection, SETTINGS_SECTIONS, takeSettingsSection, type SettingsSectionId } from '../services/navigate';
+import { ShortcutsSheet } from '../components/ShortcutsSheet';
 import {
   closeClockWindow,
   focusClockWindow,
@@ -48,22 +49,8 @@ import { forgetMissingDisplay, sanitizeKnownDisplays, sanitizeParked } from '../
 import { playlistForMonitor } from '../services/playlist';
 import { designOwnHourCycles } from '../clock/hourCycle';
 
-type SectionId = 'general' | 'display' | 'care' | 'time' | 'appearance' | 'screensaver' | 'performance' | 'accessibility' | 'storage' | 'shortcuts' | 'weather' | 'about';
-
-const SECTIONS: { id: SectionId; label: string; icon: string }[] = [
-  { id: 'general', label: 'General', icon: 'settings' },
-  { id: 'display', label: 'Display', icon: 'monitor' },
-  { id: 'care', label: 'Always-on care', icon: 'moon' },
-  { id: 'time', label: 'Time', icon: 'clock' },
-  { id: 'appearance', label: 'Appearance', icon: 'palette' },
-  { id: 'screensaver', label: 'Screensaver', icon: 'eye' },
-  { id: 'performance', label: 'Performance', icon: 'sparkles' },
-  { id: 'accessibility', label: 'Accessibility', icon: 'type' },
-  { id: 'storage', label: 'Storage', icon: 'download' },
-  { id: 'shortcuts', label: 'Shortcuts', icon: 'studio' },
-  { id: 'weather', label: 'Weather', icon: 'cloud' },
-  { id: 'about', label: 'About', icon: 'library' },
-];
+type SectionId = SettingsSectionId;
+const SECTIONS = SETTINGS_SECTIONS;
 
 interface Props {
   onTestClock: (design: Design, monitorId: number | null) => void;
@@ -74,7 +61,9 @@ interface Props {
 export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
   const app = useApp();
   const [section, setSection] = useState<SectionId>(() => {
-    const requested = takeSettingsSection();
+    // Peek only: StrictMode runs this initializer twice, and an accepted
+    // navigation must survive both calls. The effect below consumes it once.
+    const requested = peekSettingsSection();
     return requested && SECTIONS.some((x) => x.id === requested) ? (requested as SectionId) : 'general';
   });
   const s = app.settings;
@@ -99,6 +88,9 @@ export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
   }, [monitorsProp]);
 
   useEffect(() => {
+    // Consume the section that opened this page (the initializer only peeked).
+    const pending = takeSettingsSection();
+    if (pending && SECTIONS.some((x) => x.id === pending)) setSection(pending as SectionId);
     const handler = createSettingsSectionListener((requested) => {
       if (SECTIONS.some((x) => x.id === requested)) setSection(requested as SectionId);
     });
@@ -897,6 +889,7 @@ function ShortcutsSection() {
   const app = useApp();
   const [capture, setCapture] = useState<ShortcutMap | null>(null);
   const [preview, setPreview] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   useEffect(() => {
     if (!capture) return;
@@ -952,7 +945,8 @@ function ShortcutsSection() {
           </div>
         </div>
       ))}
-      <div style={{ marginTop: '0.8rem' }}>
+      <div style={{ marginTop: '0.8rem', display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+        <Button size="sm" variant="primary" icon="keyboard" onClick={() => setSheetOpen(true)}>Open full shortcuts sheet</Button>
         <Button size="sm" variant="ghost" icon="reset" onClick={() => {
           const previous = appStore.state.settings.shortcuts;
           const next = DEFAULT_SHORTCUTS.map((x) => ({ ...x }));
@@ -980,6 +974,7 @@ function ShortcutsSection() {
           <div style={{ fontSize: '0.78rem' }}>Press Esc to cancel. Global shortcuts use Ctrl + Alt combinations to avoid Windows conflicts.</div>
         </div>
       </Modal>
+      <ShortcutsSheet open={sheetOpen} shortcuts={app.settings.shortcuts} onClose={() => setSheetOpen(false)} />
     </div>
   );
 }
@@ -1010,6 +1005,17 @@ function BackupsCard({ monitors }: { monitors: MonitorInfo[] }) {
   const [items, setItems] = useState<BackupMeta[]>([]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // The command palette's “Restore from a backup…” action lands here and scrolls this card into view.
+  useEffect(() => {
+    const onFocus = () => {
+      cardRef.current?.scrollIntoView?.({ block: 'start' });
+      cardRef.current?.focus?.({ preventScroll: true });
+    };
+    window.addEventListener('fsc:focus-backups', onFocus);
+    return () => window.removeEventListener('fsc:focus-backups', onFocus);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -1075,7 +1081,7 @@ function BackupsCard({ monitors }: { monitors: MonitorInfo[] }) {
   const maxBytes = maxMB * 1024 * 1024;
 
   return (
-    <div className="card backups-card">
+    <div className="card backups-card" ref={cardRef} tabIndex={-1}>
       <h3 className="card-title">Automatic safety copies</h3>
       <p className="card-desc">A full copy of your setup, taken on a timer while the app is open. Copies are capped by count and total size, so they never grow without bound. The oldest copy is removed first. A safety copy is also taken before any restore.</p>
       <div className="hint-box backup-location" role="note">

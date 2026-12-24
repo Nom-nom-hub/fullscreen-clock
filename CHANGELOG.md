@@ -4,6 +4,37 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.14.0 — 2026-12-24
+
+**Find it fast.** A command palette, a searchable shortcuts sheet and a plain in-app help screen make every design, page and action reachable in two keystrokes, and show what every key does without leaving the app.
+
+### Added
+
+- **Command palette.** Press `Ctrl+K` or use the search hint in the new top bar. It searches every saved design and built-in preset, every page (Library, Studio, Utilities, Marketplace, Settings) and every action that makes sense from where you are: enter clock mode, new design, duplicate, save when there are unsaved changes, export, import, back up, restore and every Settings section. Typing filters live, `↑`/`↓` move, `Enter` runs and `Esc` closes. Recent rows come first when the box is empty, and every row with a shortcut shows it.
+- **Context-aware rows.** The page you are on is never offered. Save appears only in Studio after an edit (an edited built-in preset offers **Save as new design**). Studio-only actions need an open Studio design. Enter clock mode is hidden when no design exists. Restore opens **Settings → Storage** and focuses the safety-copy card.
+- **Focus and typing rules.** The palette traps Tab inside its panel, opens over nothing else, keeps focus in its search box, and returns focus to the control that opened it when it closes. `Ctrl+K` works even while typing in a text field; `?`, `F1` and `/` stay quiet in text fields.
+- **Shortcuts sheet.** Press `?`, choose **Keyboard shortcuts** in the palette, or use **Settings → Shortcuts → Open full shortcuts sheet**. Rows are grouped by Studio, Clock Mode, Library and General, and search filters by key (`Ctrl+Z`, `Escape`) or action name (`undo`). Saved overrides from Settings replace the default accelerator. `src/services/shortcuts.ts` is the single list; a test fails if a registered shortcut has no list entry.
+- **In-app help.** Press `F1` or use the top bar or palette. A short screen explains Library, Design Studio, Clock Mode, Displays, Utilities, Marketplace and Settings in one or two plain sentences each, with a link to the matching docs page. No marketing text.
+- **Library search key.** `/` focuses the design search box in the Library.
+- **Reduced motion.** With **Reduce motion** on in Settings, or with the operating-system reduced-motion preference, the palette and sheets open with no animation.
+- **`docs/HELP.md`** with the keyboard map, palette rules, shortcuts sheet, area guide and Windows-only checklist. `docs/UPDATES.md` has a “What is new in 1.14.0” section; `docs/WINDOWS.md` has a 1.14.0 checklist.
+
+### Fixed
+
+- **Settings section handoff under StrictMode.** An accepted `settings:<section>` request is now peeked before mount and consumed once in an effect, so `Utilities → Weather settings` and palette **Settings: …** rows open the requested section in development as well as production. Found in the browser during the 1.14.0 look check.
+- **Defect pass.** Top bar search, Shortcuts and Help buttons have hover, focus-visible and active states in dark and light. Palette rows, kind badges, shortcut keys, sheets and help cards have hover/focus states; no dead buttons. Studio fills the area below the top bar without overflow at 1440×900 and 1280×800.
+
+### Tests
+
+- `tests/rel114-find.test.tsx`: 24 tests covering palette search across designs, pages and actions; context rules that hide wrong actions; recents and focus return/escape; Tab trap and typing checks; every registered shortcut having a list entry; shortcut search and sheet rendering; component rendering for recents, no matches and reduced motion; the StrictMode Settings section handoff; and the help screen rendering each area with its docs link.
+- Full frontend suite: 55 files / 607 tests pass. `npx tsc --noEmit` and `npm run build` pass. Host-name scan clean (no internal host names in the repo, docs, app or screenshots).
+- Visual checks at 1440×900 and 1280×800 in dark and light for the palette (empty, results, no matches), shortcuts sheet and help screen, plus top bar and Studio screenshots: `docs/screenshots/rel114-*.png`.
+
+### Notes
+
+- No paid services, no code signing, no schema change (state stays at schema version 4). Palette recents use `localStorage` under `fsc.palette.recent` in both builds.
+- **Still needs a real Windows PC:** palette hotkey inside WebView2 text fields, the `?` key on non-US layouts, external docs links opening from the help screen, small-window and display-scaling fit, reduced motion in WebView2, and upgrading from 1.13.0. See the 1.14.0 section of `docs/WINDOWS.md`.
+
 ## 1.13.0 — 2026-12-23
 
 **Backup and restore.** One file carries the whole setup, a preview shows what it holds before anything changes, a small capped set of automatic safety copies keeps you covered, and every restore repairs itself.

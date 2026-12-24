@@ -7,6 +7,7 @@ import { effectiveDesignForMonitor } from '../services/dayNight';
 import { appStore, useApp } from '../store/appStore';
 import { editorStore } from '../store/editorStore';
 import { toast } from '../services/notify';
+import { isTypingTarget } from '../services/focusTrap';
 import { isDesktop, listMonitors, openClockWindow, readFscFile, writeExport, type MonitorInfo } from '../services/desktop';
 import { fscFileError } from '../services/shareOpen';
 import { isFscFileName } from '../services/shareActions';
@@ -55,6 +56,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp, incom
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const scrollTimer = useRef<number | null>(null);
   const onPageScroll = () => {
     if (scrollTimer.current === null) setScrolling(true);
@@ -353,6 +355,30 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp, incom
     setExportSelected(defaultExportSelection(app.designs));
     setExportOpen(true);
   };
+
+  // `/` focuses the design search box. The command palette can also ask the
+  // Library to open its export dialog or file picker.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.shiftKey) return;
+      if (isTypingTarget(e.target)) return;
+      if (typeof document !== 'undefined' && document.querySelector('.modal-backdrop, .palette-backdrop')) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select?.();
+    };
+    const onOpenExport = () => openExportSet();
+    const onOpenImport = () => importRef.current?.click();
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('fsc:library-open-export', onOpenExport);
+    window.addEventListener('fsc:library-open-import', onOpenImport);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('fsc:library-open-export', onOpenExport);
+      window.removeEventListener('fsc:library-open-import', onOpenImport);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const exportSet = async () => {
     const chosen = app.designs.filter((d) => exportSelected.includes(d.id));
@@ -681,7 +707,7 @@ export function Library({ onOpenStudio, onPresent, monitors: monitorsProp, incom
       <div className="lib-toolbar">
         <div className="search">
           <Icon name="search" size={15} />
-          <input className="input" type="search" placeholder="Search designs…" value={query} aria-label="Search designs" onChange={(e) => setQuery(e.target.value)} />
+          <input ref={searchRef} className="input" type="search" placeholder="Search designs… ( / )" value={query} aria-label="Search designs" onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="chips" role="group" aria-label="Filter designs">
           <button type="button" className={`chip ${filter === 'all' ? 'is-active' : ''}`} onClick={() => { setFilter('all'); setCollectionId(null); }}>All <span style={{ opacity: 0.55 }}>{app.designs.length}</span></button>
