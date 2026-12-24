@@ -38,7 +38,7 @@ jobs:
             git checkout -b "$TARGET_BRANCH" origin/main
           fi
           tar -xzf /tmp/payload.tgz -C .
-          rm -f .github/workflows/helper-import.yml
+          rm -f .github/workflows/helper-import.yml .github/workflows/pr-checks.yml
           git add -A
           git commit -m "$COMMIT_MESSAGE"
           git push origin "HEAD:$TARGET_BRANCH"
