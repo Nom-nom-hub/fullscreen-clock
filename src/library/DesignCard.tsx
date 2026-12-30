@@ -28,7 +28,8 @@ function CardPreview({ design, scrolling, children }: { design: Design; scrollin
       (rows) => {
         const hit = rows.some((r) => r.isIntersecting);
         setVisible(hit);
-        if (hit) setMounted(true);
+        // Mount near the viewport, and release the preview again once the card is far away.
+        setMounted(hit);
       },
       { rootMargin: '160px 0px' }
     );

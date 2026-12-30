@@ -4,6 +4,34 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.14.0 — 2026-12-30
+
+**Weather units that follow the switch, a Help page, and design switching from the keyboard.**
+
+### Added
+
+- **Help page.** A new Help item in the sidebar (and the `?` key outside a text box) explains how to build a design, go fullscreen, use displays, playlists, backups and keys in plain words, with a link to the full guide for each area.
+- **Switch designs from the keyboard in Clock Mode.** `Ctrl+Right` and `Ctrl+Left` move to the next or previous design, or the next or previous item in a playlist. Both keys are listed in Settings → Shortcuts and can be changed there. A manual step clears at the next playlist rotation or day-window boundary.
+- **`docs/HELP.md`** with the same plain guide as the in-app page.
+
+### Fixed
+
+- **Celsius / Fahrenheit switch.** The unit chosen in Settings → Weather now drives every Weather element, including built-in presets and saved designs, on desktop and in the browser. The element used to read a separate per-element `units` value that Settings never changed, so presets stayed on Celsius. The per-element field is removed; the app-wide unit is the single source of truth. Weather cards, summaries and refresh messages use the same conversion and rounding helpers.
+- **Multi-display follow-up (old PR #28 findings).** Open clock windows follow their recorded display identity; when that display is gone they fall back to the primary display instead of the old slot, and an orphaned clock closes rather than stacking on the primary clock. Windows are attributed to the right display by `displayKey`, including the settings window list and day/night schedule. Saved overrides follow the identity key. A failed display lookup no longer leaves a synthetic display in the saved setup. A late display lookup cannot undo a newer topology. Display reconciliation now runs on every refresh unless "Follow displays automatically" is off, and saved-window/design changes are picked up without a monitor change. A temporary fallback assignment is removed when the missing display returns unless the user chose **Keep this**. Playlists take precedence over a design assignment on the same display, and design dedupe remaps parked display targets.
+- **Video import safety and previews (old PR #20/#22 findings).** Picked video imports now mark the import active and guard the exact asset id before the file is visible to cleanup, on desktop and in the browser. Visited Library previews unmount when far offscreen. Present mode shows a loading screen with a working Esc and fullscreen-exit handler while the Clock Mode chunk loads. The dark-theme danger button hover keeps white text. Saved image URLs are trimmed like video URLs.
+- **Older review triage.** The unreviewed PR #28, #22, #21 and #20 bot findings are checked one by one in `engineering/quality-report.md`; fixed items have regressions and stale or declined items have a one-line reason.
+
+### Tests
+
+- **New `tests/rel114.test.tsx` (17 tests):** weather conversions, fetch/format with the chosen unit, Weather element rendering with app setting vs per-element config, Help page content and access, Clock Mode next/previous shortcuts, temporary fallback cleanup and accepted fallback, playlist precedence, parked design remap, window identity matching, URL trimming, Rust placement invariants and import guards.
+- **New Rust tests (4):** `resolve_display_index` covers identity following a moved display, missing identity falling back to primary (not the old slot), legacy slot windows, and empty monitor lists.
+- **Full suite:** 55 files / 600 tests pass. `npx tsc --noEmit` passes. `npm run build` passes. Host-name scan is clean.
+
+### Notes
+
+- **Unsigned installer unchanged.** No code signing. The 1.14.0 setup and MSI are unsigned; SmartScreen shows the usual warning.
+- **Still needs a real Windows PC:** WebView2 clock window placement and overlap on real monitors, global shortcuts, native fullscreen exit, installed updater and the unsigned SmartScreen warning.
+
 ## 1.13.0 — 2026-12-23
 
 **Backup and restore.** One file carries the whole setup, a preview shows what it holds before anything changes, a small capped set of automatic safety copies keeps you covered, and every restore repairs itself.

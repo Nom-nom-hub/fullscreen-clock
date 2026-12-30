@@ -105,10 +105,14 @@ export function applyDesignRemap(
     };
   }
   const savedWindows = (refs.settings.windows?.saved ?? []).map((w) => ({ ...w, designId: mapId(w.designId) }));
+  const parked: Record<string, string> = {};
+  for (const [k, v] of Object.entries(refs.settings.monitors.parked ?? {})) {
+    parked[k] = typeof v === 'string' && v.startsWith('design:') ? `design:${mapId(v.slice(7))}` : v;
+  }
   const settings: Settings = {
     ...refs.settings,
     defaultDesignId: refs.settings.defaultDesignId ? mapId(refs.settings.defaultDesignId) : refs.settings.defaultDesignId,
-    monitors: { ...refs.settings.monitors, assignments, dayNight },
+    monitors: { ...refs.settings.monitors, assignments, dayNight, parked },
     windows: { ...refs.settings.windows, saved: savedWindows },
   };
   return {

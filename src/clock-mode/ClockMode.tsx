@@ -4,8 +4,9 @@ import { resolveClockTheme, type ClockTheme } from '../clock/palette';
 import { variantCount, variantDurationMs, variantTransition } from '../clock/variants';
 import { Icon } from '../components/ui';
 import type { Design, Settings } from '../schema/types';
+import { DEFAULT_SHORTCUTS } from '../schema/defaults';
 import { utilities, useUtilities } from '../services/timers';
-import { closeClockWindow, isDesktop, listClockWindows, onDesktopEvent, refreshClockWindows, relayUserActivity } from '../services/desktop';
+import { closeClockWindow, isDesktop, listClockWindows, matchesAccel, onDesktopEvent, refreshClockWindows, relayUserActivity } from '../services/desktop';
 import { startResumeWatcher } from '../services/resume';
 import { PerfOverlay } from '../components/PerfOverlay';
 import { ScreensaverOverlay } from '../components/ScreensaverOverlay';
@@ -35,6 +36,7 @@ interface Props {
 export function ClockMode({ design: designProp, playlistId = null, settings, desktopWindow = false, scheduledTheme = 'auto', monitorName, monitorKey = null, monitorId = null, onExit, onOpenEditor }: Props) {
   const playlistState = usePlaylistDesign(playlistId, designProp, true);
   const design = playlistState.design;
+  const stepDesign = playlistState.step;
   const playlistName = playlistState.playlistName;
   const care = useCare(settings, { monitorKey, monitorId });
   const careRef = useRef(care);
@@ -254,6 +256,19 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
         else exit();
         return;
       }
+      const accel = (id: string) => settings.shortcuts.find((s) => s.id === id)?.accel ?? DEFAULT_SHORTCUTS.find((s) => s.id === id)?.accel ?? '';
+      if (matchesAccel(e, accel('next-design'))) {
+        e.preventDefault();
+        stepDesign(1);
+        wake(true);
+        return;
+      }
+      if (matchesAccel(e, accel('prev-design'))) {
+        e.preventDefault();
+        stepDesign(-1);
+        wake(true);
+        return;
+      }
       wake(true);
     };
     window.addEventListener('mousemove', onMove);
@@ -269,7 +284,7 @@ export function ClockMode({ design: designProp, playlistId = null, settings, des
       if (offDismissTimer.current) window.clearTimeout(offDismissTimer.current);
       offDismissTimer.current = null;
     };
-  }, [wake, exit, exitSaver, openEditor, settings.fullscreen.escapeAction, onOpenEditor, design.id, desktopWindow, launchedScreensaver]);
+  }, [wake, exit, exitSaver, openEditor, settings.fullscreen.escapeAction, settings.shortcuts, onOpenEditor, design.id, desktopWindow, launchedScreensaver, stepDesign]);
 
   // Sleep / resume: show the right time and care state at once, restart idle and dim timers cleanly;
   // desktop clock windows also re-check their display geometry and fullscreen state through the shell.

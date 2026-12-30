@@ -471,9 +471,6 @@ button {
   color: #fff;
   border-color: transparent;
 }
-[data-theme='dark'] .btn-danger:hover {
-  color: var(--accent-ink);
-}
 .btn-accentSoft {
   background: var(--accent-soft);
   border-color: transparent;
@@ -4518,5 +4515,118 @@ html[data-text-size='large'] {
   }
   .backup-preview-meta {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Help page */
+.help-page {
+  max-width: 1120px;
+}
+.help-shortcut-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+.help-shortcut-note .icon {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--text-3);
+}
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.help-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 1.15rem 1.2rem 1.1rem;
+}
+.help-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.help-card-icon {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: none;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--accent-soft, var(--panel-2));
+  color: var(--accent);
+}
+.help-card-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.help-card-body {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.help-steps {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  color: var(--text-2);
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+.help-steps li::marker {
+  color: var(--text-3);
+  font-weight: 600;
+}
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+  width: fit-content;
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.help-link:hover {
+  text-decoration: underline;
+}
+.help-link .icon {
+  flex: none;
+}
+.clock-loading .clock-fallback {
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+@media (max-width: 860px) {
+  .help-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .help-card {
+    padding: 1rem 0.95rem;
+  }
+  .help-shortcut-note {
+    font-size: 0.78rem;
   }
 }

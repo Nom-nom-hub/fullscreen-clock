@@ -191,8 +191,10 @@ pub fn run() {
                 loop {
                     std::thread::sleep(Duration::from_secs(2));
                     let now = commands::display::display_signature(&display_watcher);
-                    if !now.is_empty() && now != last {
-                        last = now;
+                    // Compare even an empty signature: a transient failure followed by recovery is a change too.
+                    let changed = now != last;
+                    last = now;
+                    if changed {
                         let _ = display_watcher.emit("displays-changed", ());
                         commands::windows::refresh_clock_windows_internal(&display_watcher);
                     }

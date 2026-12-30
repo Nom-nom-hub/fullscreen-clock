@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Design } from '../schema/types';
-import { PlaylistTimer, selectPlaylistDesign } from '../services/playlist';
+import { PlaylistTimer, selectPlaylistDesign, usablePlaylistDesignIds } from '../services/playlist';
 import { appStore, useApp } from '../store/appStore';
 
 export interface PlaylistDesignState {
@@ -8,6 +8,8 @@ export interface PlaylistDesignState {
   playlistName: string | null;
   /** True while a playlist is active and has at least two usable designs. */
   fromPlaylist: boolean;
+  /** Move to the next (+1) or previous (-1) design or playlist item. Returns false when nothing else is available. */
+  step: (delta: 1 | -1) => boolean;
 }
 
 /**
@@ -23,13 +25,51 @@ export function usePlaylistDesign(
   const app = useApp();
   const [tick, setTick] = useState(0);
   const playlist = playlistId ? app.playlists.find((p) => p.id === playlistId) : undefined;
+  // Manual next/previous step in Clock Mode. It clears at the next natural rotation or day boundary.
+  const [stepOverride, setStepOverride] = useState<{ playlistId: string | null; designId: string; until: number | null } | null>(null);
 
   const now = Date.now();
-  const selection = playlist
-    ? selectPlaylistDesign(playlist, now, (id) => !!app.designs.some((d) => d.id === id))
-    : null;
+  const exists = (id: string) => !!app.designs.some((d) => d.id === id);
+  const selection = playlist ? selectPlaylistDesign(playlist, now, exists) : null;
   const selectedDesign = selection ? app.designs.find((d) => d.id === selection.designId) : undefined;
-  const design = selectedDesign ?? fallback;
+  const usableIds = playlist ? usablePlaylistDesignIds(playlist, exists) : [];
+  const overrideDesign = stepOverride && stepOverride.playlistId === (playlist?.id ?? null)
+    ? app.designs.find((d) => d.id === stepOverride.designId)
+    : undefined;
+  const design = overrideDesign ?? selectedDesign ?? fallback;
+
+  // A new playlist or a newly requested design starts from its normal selection.
+  useEffect(() => {
+    setStepOverride(null);
+  }, [playlist?.id, fallback.id]);
+
+  // Clear a manual step at the next rotation or day-window boundary.
+  useEffect(() => {
+    if (!stepOverride || stepOverride.until === null) return;
+    const delay = Math.max(20, stepOverride.until - Date.now());
+    const timer = new PlaylistTimer();
+    timer.schedule(delay, () => setStepOverride(null));
+    return () => timer.stop();
+  }, [stepOverride]);
+
+  const step = (delta: 1 | -1): boolean => {
+    if (playlist) {
+      if (usableIds.length <= 1) return false;
+      const current = design.id;
+      const idx = Math.max(0, usableIds.indexOf(current));
+      const next = usableIds[(idx + delta + usableIds.length) % usableIds.length];
+      if (!next) return false;
+      setStepOverride({ playlistId: playlist.id, designId: next, until: selection?.nextChangeAt ?? null });
+      if (playlist.shape === 'rotate') appStore.setPlaylistProgress(playlist.id, next, Date.now());
+      return true;
+    }
+    if (app.designs.length <= 1) return false;
+    const idx = Math.max(0, app.designs.findIndex((d) => d.id === design.id));
+    const next = app.designs[(idx + delta + app.designs.length) % app.designs.length];
+    if (!next) return false;
+    setStepOverride({ playlistId: null, designId: next.id, until: null });
+    return true;
+  };
 
   // Persist the rotation slot (not the day shape, which follows the local clock).
   useEffect(() => {
@@ -67,5 +107,6 @@ export function usePlaylistDesign(
     design,
     playlistName: playlist?.name ?? null,
     fromPlaylist: !!playlist && !!selection && playlist.designIds.length >= 2,
+    step,
   };
 }

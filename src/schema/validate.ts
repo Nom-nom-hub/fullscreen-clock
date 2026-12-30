@@ -100,7 +100,7 @@ export function sanitizeBackground(v: unknown): Background {
     color: color(v.color ?? legacyColor, d.color),
     gradient: sanitizeGradient(v.gradient, d.gradient),
     image: {
-      src: isSafeAssetUrl(img.src) ? String(img.src).slice(0, 4_000_000) : '',
+      src: isSafeAssetUrl(img.src) ? String(img.src).trim().slice(0, 4_000_000) : '',
       assetId: typeof img.assetId === 'string' ? img.assetId.slice(0, 80) : undefined,
       fit: pick(img.fit, ['cover', 'contain', 'fill', 'none'] as const, 'cover'),
       position: str(img.position, '50% 50%', 40),
