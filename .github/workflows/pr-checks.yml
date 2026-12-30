@@ -35,4 +35,13 @@ jobs:
       - name: Build frontend
         run: npm run build
       - name: Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture
+        shell: bash
+        run: |
+          set +e
+          cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture > rust-test.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            grep -E "error(\\[E[0-9]+\\])?|panicked|FAILED|failures:|assertion" rust-test.log | head -20 | while IFS= read -r line; do echo "::error title=Rust failure::$line"; done
+            tail -60 rust-test.log
+          fi
+          exit $code
