@@ -1,4 +1,5 @@
 import { Icon } from '../components/ui';
+import { HELP_DOCS_BASE, openExternalLink } from '../services/externalLink';
 
 interface HelpCard {
   icon: string;
@@ -9,7 +10,7 @@ interface HelpCard {
   linkLabel: string;
 }
 
-const DOCS_BASE = 'https://github.com/Nom-nom-hub/fullscreen-clock/blob/main/';
+const DOCS_BASE = HELP_DOCS_BASE;
 
 const CARDS: HelpCard[] = [
   {
@@ -105,7 +106,13 @@ export function HelpAreasList() {
           <ol className="help-steps">
             {card.steps.map((step) => <li key={step}>{step}</li>)}
           </ol>
-          <a className="help-link" href={card.link} target="_blank" rel="noreferrer">
+          <a
+            className="help-link"
+            href={card.link}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => { void openExternalLink(card.link, e); }}
+          >
             {card.linkLabel} <Icon name="external" size={13} />
           </a>
         </section>

@@ -2,6 +2,10 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
+## What is new in 1.14.1
+
+- **Help links now open in your browser.** Clicking a guide link on the Help page in the Windows app opens it in the default browser instead of doing nothing. The desktop app can open only https links for this repository. In a normal browser tab the link works as before.
+
 ## What is new in 1.14.0
 
 - **The Celsius / Fahrenheit switch now works.** Settings → Weather sets the unit for every Weather element, including built-in presets and saved designs, in the browser and the Windows app. A separate per-element unit could disagree with Settings before; it is gone, and the app setting is the one place to choose °C or °F.

@@ -330,3 +330,18 @@ These items cannot be proven on the Linux cloud machine or in a browser. Check t
 - [ ] **Screensaver and hot-plug.** Start the fullscreen screensaver on two displays, add or wake a third display. Confirm the new display gets a saver window and the existing ones stay in place.
 - [ ] **Help and `?` key.** Press `?` in the main window outside a text box and from Library; confirm Help opens. Press `?` inside the search box or a Studio text field and confirm no page switch happens. Click the links: each guide opens in the browser.
 - [ ] **Upgrade and unsigned installer.** No code signing. Install 1.14.0 over 1.13.0, confirm settings, designs, displays, playlists and backups stay, and confirm SmartScreen still shows the unsigned warning.
+
+## Help links in the browser (1.14.1)
+
+- **Cause.** Help links used `<a target="_blank">`. The Tauri WebView2 window had no new-window handler and no opener plugin, so the click opened nothing in the desktop app while the website link worked.
+- **Fix.** `src-tauri/Cargo.toml` adds `tauri-plugin-opener = "2"`; `lib.rs` registers `.plugin(tauri_plugin_opener::init())`; `src-tauri/capabilities/default.json` adds `opener:allow-open-url` with an allow list containing only `https://github.com/Nom-nom-hub/fullscreen-clock` and `https://github.com/Nom-nom-hub/fullscreen-clock/*`. No `opener:default`, `mailto:`, path or reveal permissions are granted.
+- **Frontend.** `src/services/externalLink.ts` checks the Tauri v2 runtime (`__TAURI_INTERNALS__`), checks the URL is https for this repository, calls `openUrl` from `@tauri-apps/plugin-opener`, and calls `preventDefault` only when it opens the link. In a browser it leaves the anchor alone. `src/help/Help.tsx` sends all six guide links through the helper and keeps `href`, `target="_blank"` and `rel="noreferrer"`. No other outbound links exist in the app.
+- **Tests.** `tests/rel115.test.tsx` covers the exact Help URLs, Tauri and browser behaviour, the allowlist, the external-link scan and the plugin/capability wiring. Windows Rust CI and Release CI build the plugin and validate the capability.
+
+### Needs a real Windows PC
+
+These items cannot be proven on the Linux cloud machine or in a browser. Check them on Windows 10/11 after installing the 1.14.1 setup file:
+
+- [ ] **Click every Help link in the installed app.** Open Help from the sidebar and with `?`. Click each of the six guide links and confirm the default browser opens the matching GitHub page, once per click, with no blank app window left behind.
+- [ ] **Keyboard and copy link.** Tab to a Help link and press Enter; confirm the browser opens. Use the link context menu to copy the link address and confirm it is the https guide URL. Middle-click should also open the browser.
+- [ ] **Upgrade and unsigned installer.** No code signing. Install 1.14.1 over 1.14.0, confirm settings, designs and backups stay, and confirm SmartScreen still shows the unsigned warning.
