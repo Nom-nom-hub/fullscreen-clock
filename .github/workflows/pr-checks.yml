@@ -1,0 +1,49 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Typecheck and build
+        run: npm run build
+      - name: Unit tests
+        run: npm test
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate app icons
+        run: node src-tauri/scripts/gen-icons.mjs
+      - name: Build frontend
+        run: npm run build
+      - name: Rust tests
+        shell: bash
+        run: |
+          set +e
+          cargo test --manifest-path src-tauri/Cargo.toml --lib -- --nocapture > rust-test.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            grep -E "error(\\[E[0-9]+\\])?|panicked|FAILED|failures:|assertion" rust-test.log | head -20 | while IFS= read -r line; do echo "::error title=Rust failure::$line"; done
+            tail -60 rust-test.log
+          fi
+          exit $code

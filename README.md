@@ -11,7 +11,7 @@
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tests](https://img.shields.io/badge/tests-600%20passing-3FA66B?style=flat-square)](#verification-status)
+[![Tests](https://img.shields.io/badge/tests-607%20passing-3FA66B?style=flat-square)](#verification-status)
 
 <img src="docs/screenshots/clock-dark.jpg" alt="Fullscreen Clock in Clock Mode, dark tone" width="100%" />
 
@@ -31,8 +31,9 @@ Fullscreen Clock is a local-first clock design app. It turns a screen into a ful
 - Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Publish a new version by raising the version number and running the Release workflow. See [docs/UPDATES.md](docs/UPDATES.md).
 
-## What is new in 1.14.0
+## What is new in 1.14.1
 
+- **Help links open in your browser.** In the Windows app, clicking a guide link on the Help page now opens it in the default browser. Version 1.14.0 links did nothing in the app window. The desktop app can open only https links for this repository; a normal browser tab works as before.
 - **The Celsius / Fahrenheit switch now works.** Settings → Weather sets the unit for every Weather element, including presets and saved designs.
 - **A Help page in the app.** Open Help from the sidebar or press `?` for plain steps on designs, fullscreen, displays, playlists and backups.
 - **Change designs from the keyboard in Clock Mode.** `Ctrl+Right` and `Ctrl+Left` move to the next or previous design or playlist item, and can be changed in Settings → Shortcuts.

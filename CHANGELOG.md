@@ -4,6 +4,26 @@ Notable changes to Fullscreen Clock. Published builds, installers and `latest.js
 <https://github.com/Nom-nom-hub/fullscreen-clock/releases>. The Windows app updates itself from
 the newest published release.
 
+## 1.14.1 — 2026-12-30
+
+**Help links now open in your browser in the Windows app.**
+
+### Fixed
+
+- **Help links did nothing in the installed Windows app.** The Help page showed normal new-window links, but the Tauri WebView has no handler for a new window, so a click was swallowed. The desktop app now registers the Tauri opener plugin and opens the guide link in the default browser. The capability allows only `https://github.com/Nom-nom-hub/fullscreen-clock` URLs over https; no `mailto:`, other hosts or arbitrary paths.
+- **One shared helper for outbound links.** `src/services/externalLink.ts` detects the Tauri runtime, opens only the exact repository URL scope with the opener and cancels the WebView click only when it hands the link to the browser. A normal browser tab keeps the default link behaviour. Every link keeps its `<a href>` so keyboard, middle click and copy link still work. Help is the only outbound link in the app; all six guide links use the helper.
+
+### Tests
+
+- **New `tests/rel115.test.tsx` (7 tests):** exact Help URLs and anchor markup, Tauri runtime opens each URL with the opener and prevents default, browser keeps default and never calls the opener, the old `__TAURI__` marker alone is not treated as the Tauri v2 runtime, the https repository allowlist rejects wider and non-https URLs, disallowed URLs are not opened and default is not prevented, every external link in the app uses the helper, and the Cargo, Rust, npm and capability wiring is present with the tight scope.
+- **Full suite:** 56 files / 607 tests pass. `npx tsc --noEmit` passes. `npm run build` passes. Host-name scan is clean.
+- **Browser check:** Help page in Chromium at 1440 and 390 px, dark and light, looks the same, links are normal anchors and the console has no errors. The opener can only be tested on a real Windows PC; Rust CI and Release CI build the new plugin and capability on Windows.
+
+### Notes
+
+- **Unsigned installer unchanged.** No code signing. The 1.14.1 setup and MSI are unsigned; SmartScreen shows the usual warning.
+- **Still needs a real Windows PC:** click each Help link in the installed 1.14.1 app and confirm it opens in the default browser, plus the 1.14.0 checks in `docs/WINDOWS.md`.
+
 ## 1.14.0 — 2026-12-30
 
 **Weather units that follow the switch, a Help page, and design switching from the keyboard.**
