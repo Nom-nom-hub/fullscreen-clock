@@ -1,0 +1,39 @@
+name: Landing publish helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        required: true
+      url:
+        required: true
+      message:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish landing payload
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+          PAYLOAD_URL: ${{ inputs.url }}
+          COMMIT_MESSAGE: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -A "Mozilla/5.0" "$PAYLOAD_URL" -o /tmp/payload.tgz
+          file /tmp/payload.tgz
+          git config user.name "Teck"
+          git config user.email "ftwenty903@gmail.com"
+          git fetch origin "$TARGET_BRANCH"
+          git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
+          tar -xzf /tmp/payload.tgz -C .
+          git add -A
+          git commit -m "$COMMIT_MESSAGE"
+          git push origin "HEAD:$TARGET_BRANCH"
