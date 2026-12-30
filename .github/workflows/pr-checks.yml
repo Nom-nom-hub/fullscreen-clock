@@ -32,6 +32,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Generate app icons
+        run: node src-tauri/scripts/gen-icons.mjs
       - name: Build frontend
         run: npm run build
       - name: Rust tests
