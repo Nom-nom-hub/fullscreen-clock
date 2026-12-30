@@ -69,6 +69,7 @@ const ICONS: Record<string, string> = {
   clipboard: 'M9 5h6v2H9zM9 6H6v14h12V6h-3M9 11h6M9 15h4',
   package: 'M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8M7.5 5.5l9 5',
   drop: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  help: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9.6 9a2.5 2.5 0 114.1 1.9c-.9.7-1.7 1.2-1.7 2.6M12 17v.4',
 };
 
 export function Icon({ name, size = 16, filled = false, className }: { name: string; size?: number; filled?: boolean; className?: string }) {

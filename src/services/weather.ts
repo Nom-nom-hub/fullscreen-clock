@@ -1,5 +1,7 @@
 /** Optional live weather via Open-Meteo (no key). Degrades cleanly offline. */
 
+export type WeatherUnit = 'metric' | 'imperial';
+
 export interface WeatherData {
   tempC: number;
   code: number;
@@ -10,6 +12,22 @@ export interface WeatherData {
 }
 
 const CACHE_KEY = 'fsc.weather.cache.v1';
+
+/** Convert a stored Celsius reading to the unit chosen in Settings → Weather. */
+export function weatherTemperature(tempC: number, unit: WeatherUnit): number {
+  return unit === 'imperial' ? (tempC * 9) / 5 + 32 : tempC;
+}
+
+/** Temperature shown inside a Weather element (for example 21° or 70°). */
+export function formatWeatherTemperature(tempC: number, unit: WeatherUnit): string {
+  return `${Math.round(weatherTemperature(tempC, unit))}°`;
+}
+
+/** Full label for cards, toasts and summaries (for example 21°C · Clear). */
+export function formatWeatherSummary(data: Pick<WeatherData, 'tempC' | 'label'>, unit: WeatherUnit): string {
+  const symbol = unit === 'imperial' ? '°F' : '°C';
+  return `${Math.round(weatherTemperature(data.tempC, unit))}${symbol} · ${data.label}`;
+}
 
 export function weatherLabel(code: number): { label: string; icon: string } {
   if (code === 0) return { label: 'Clear', icon: '☀' };

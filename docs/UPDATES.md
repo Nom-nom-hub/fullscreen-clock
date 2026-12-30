@@ -2,6 +2,16 @@
 
 Fullscreen Clock updates itself from GitHub Releases. The public repository is <https://github.com/Nom-nom-hub/fullscreen-clock>.
 
+## What is new in 1.14.0
+
+- **The Celsius / Fahrenheit switch now works.** Settings → Weather sets the unit for every Weather element, including built-in presets and saved designs, in the browser and the Windows app. A separate per-element unit could disagree with Settings before; it is gone, and the app setting is the one place to choose °C or °F.
+- **A Help page in the app.** The sidebar has a Help item, and pressing `?` outside a text box opens it. Six short cards cover building a design, going fullscreen, using displays, playlists, backups, and keys and settings, with links to the full guides.
+- **Change designs from the keyboard in Clock Mode.** `Ctrl+Right` and `Ctrl+Left` move to the next or previous design, or the next or previous playlist item. Both are shown in Settings → Shortcuts and can be changed there.
+- **Display fixes.** Removed displays no longer let their clocks stack on the primary clock; clocks follow the right display by identity; a temporary fallback on the primary display goes away when the missing display returns unless you chose **Keep this**; playlists win over a design on the same display; and the screensaver picks up a display added while it is running.
+- **Cleaner video imports and previews.** Picked video imports are guarded against cleanup in another window, offscreen Library previews unmount, and Present mode shows a loading screen that can still be exited while the clock loads.
+
+See [HELP.md](HELP.md) for the plain guide.
+
 ## What is new in 1.13.0
 
 - **Full backup in one file.** Settings → Storage exports one `.fscbackup` file with designs, collections, playlists, per-display setup and display identities, settings, alarms and timers. It carries a clear name, the app version, the schema version and a SHA-256 checksum, and the panel shows what is inside and the size before you export.

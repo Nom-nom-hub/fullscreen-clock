@@ -192,7 +192,7 @@ export function createElement(type: ElementType, config: Record<string, unknown>
     },
     weather: {
       w: 260, h: 120,
-      cfg: { city: 'Local', units: 'metric', showFeels: false, showIcon: true, fallback: '--°  Offline' },
+      cfg: { city: 'Local', units: 'auto', showFeels: false, showIcon: true, fallback: '--°  Offline' },
       st: { fontSize: 40, fontWeight: 600 },
     },
     text: {
@@ -288,6 +288,9 @@ export const DEFAULT_SHORTCUTS: ShortcutMap[] = [
   { id: 'open-clock', label: 'Open fullscreen clock (global)', accel: 'Mod+Alt+F', scope: 'global' },
   { id: 'show-app', label: 'Show / hide app (global)', accel: 'Mod+Alt+Space', scope: 'global' },
   { id: 'screensaver', label: 'Start screensaver (global)', accel: 'Mod+Alt+L', scope: 'global' },
+  { id: 'next-design', label: 'Next design or playlist item (Clock Mode)', accel: 'Mod+ArrowRight', scope: 'clock' },
+  { id: 'prev-design', label: 'Previous design or playlist item (Clock Mode)', accel: 'Mod+ArrowLeft', scope: 'clock' },
+  { id: 'open-help', label: 'Open Help', accel: '?', scope: 'general' },
 ];
 
 export function defaultPixelShiftSettings(): PixelShiftSettings {

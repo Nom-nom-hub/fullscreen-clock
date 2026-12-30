@@ -16,6 +16,8 @@ export interface MonitorInfo {
   x: number;
   y: number;
   virtual?: boolean;
+  /** True for the browser-style fallback used when the display API fails or is empty. Never persisted as a real display. */
+  fallback?: boolean;
   /** Stable assignment identity (monitor name + resolution on desktop). */
   key?: string;
 }
@@ -61,7 +63,7 @@ export function fallbackPrimaryMonitor(): MonitorInfo {
     x: 0,
     y: 0,
   };
-  return { ...base, key: displayFingerprint(base) };
+  return { ...base, key: displayFingerprint(base), fallback: true };
 }
 
 /** Browser display list: one real display by default. `?previewDisplays=N` adds preview slots for trying multi-monitor UI. */
@@ -110,6 +112,8 @@ export interface ClockWindowInfo {
   label: string;
   designId: string | null;
   monitorId: number | null;
+  /** Display identity recorded when the window opened; follows a moved/reordered display. */
+  displayKey?: string | null;
   theme: 'auto' | 'dark' | 'light' | null;
   screensaver?: boolean;
   alwaysOnTop?: boolean;

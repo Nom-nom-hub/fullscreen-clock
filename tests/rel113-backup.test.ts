@@ -86,7 +86,7 @@ describe('1.13 full backup file', () => {
     expect(parsed.formatVersion).toBe(1);
     expect(parsed.kind).toBe('backup');
     expect(parsed.name).toBe('Fullscreen Clock backup 2026-12-23');
-    expect(parsed.appVersion).toBe('1.13.0');
+    expect(parsed.appVersion).toBe('1.14.0');
     expect(parsed.schemaVersion).toBe(4);
     expect(parsed.exportedAt).toBe('2026-12-23T10:00:00.000Z');
     expect(parsed.checksum).toMatch(/^sha256:[0-9a-f]{64}$/);
@@ -545,8 +545,8 @@ describe('1.13 source wiring and docs', () => {
     expect(backup).toContain('newer version of Fullscreen Clock');
     expect(rust).toContain('max_total_bytes');
     expect(read('docs/BACKUPS.md')).toContain('fscbackup');
-    expect(read('docs/WINDOWS.md')).toContain('1.13.0');
-    expect(read('docs/UPDATES.md')).toContain('1.13.0');
-    expect(read('.landing/index.html')).toContain('New in 1.13.0');
+    expect(read('docs/WINDOWS.md')).toContain('1.14.0');
+    expect(read('docs/UPDATES.md')).toContain('1.14.0');
+    expect(read('.landing/index.html')).toContain('New in 1.14.0');
   });
 });

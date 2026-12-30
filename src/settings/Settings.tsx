@@ -43,7 +43,7 @@ import {
   type MonitorInfo,
 } from '../services/desktop';
 import { checkForUpdate, installUpdate, restartApp, useUpdateState } from '../services/updater';
-import { assignmentForMonitor, displayIdentity, monitorKey, savedWindowDisplayOptions, showPerMonitorUI } from '../services/monitors';
+import { assignmentForMonitor, clockWindowMatchesMonitor, displayIdentity, monitorKey, savedWindowDisplayOptions, showPerMonitorUI } from '../services/monitors';
 import { forgetMissingDisplay, sanitizeKnownDisplays, sanitizeParked } from '../services/displays';
 import { playlistForMonitor } from '../services/playlist';
 import { designOwnHourCycles } from '../clock/hourCycle';
@@ -486,7 +486,7 @@ export function Settings({ onTestClock, monitors: monitorsProp }: Props) {
               <div className="setting-row">
                 <div className="setting-row-text">
                   <div className="setting-row-label">Units</div>
-                  <div className="setting-row-desc">Elements can override this per element.</div>
+                  <div className="setting-row-desc">All Weather elements use this unit, including presets and saved designs.</div>
                 </div>
                 <div className="setting-row-ctl">
                   <Segmented value={s.weather.units} onChange={(v) => appStore.updateSettings({ weather: { ...s.weather, units: v as 'metric' | 'imperial' } })} options={[{ value: 'metric', label: '°C' }, { value: 'imperial', label: '°F' }]} ariaLabel="Weather units" />
@@ -947,7 +947,7 @@ function ShortcutsSection() {
           <span>{sc.label}</span>
           <span className="kbd">{prettyAccel(sc.accel)}</span>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <span className="badge">{sc.scope === 'global' ? 'Global' : 'Studio'}</span>
+            <span className="badge">{sc.scope === 'global' ? 'Global' : sc.scope === 'clock' ? 'Clock Mode' : sc.scope === 'general' ? 'General' : 'Studio'}</span>
             <Button size="sm" variant="ghost" icon="edit" onClick={() => setCapture(sc)}>Edit</Button>
           </div>
         </div>
@@ -1455,7 +1455,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
     }
     const ov = overrideFor(monitorKey(m));
     setBusy(true);
-    const label = await openClockWindow(designId, m.id, `monitor-${m.id}`, ov.clockTheme, ov.alwaysOnTop);
+    const label = await openClockWindow(designId, m.id, monitorKey(m), ov.clockTheme, ov.alwaysOnTop);
     setBusy(false);
     if (label) toast({ title: 'Clock opened', body: `${m.name} · ${label}`, tone: 'success' });
     else toast({ title: 'Could not open the clock window', tone: 'error' });
@@ -1465,7 +1465,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
   const closeOn = async (m: MonitorInfo) => {
     setBusy(true);
     for (const w of windows) {
-      if (w.monitorId === m.id) await closeClockWindow(w.label);
+      if (clockWindowMatchesMonitor(w, m)) await closeClockWindow(w.label);
     }
     setBusy(false);
     await refreshWindows();
@@ -1518,7 +1518,7 @@ function DisplaysManager({ monitors: monitorsProp }: { monitors: MonitorInfo[] }
               const key = displayIdentity(m);
               const ov = overrideFor(key);
               const assignedTarget = targetForMonitor(m);
-              const openHere = windows.filter((w) => w.monitorId === m.id);
+              const openHere = windows.filter((w) => clockWindowMatchesMonitor(w, m));
               return (
                 <div className={`display-row${m.virtual ? ' is-preview' : ''}`} key={key}>
                   <div className="display-row-main">

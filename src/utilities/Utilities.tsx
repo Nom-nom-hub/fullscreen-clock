@@ -5,7 +5,7 @@ import { useActiveTick } from '../clock/hooks';
 import { appStore, useApp } from '../store/appStore';
 import { utilities, useUtilities } from '../services/timers';
 import { notify, playAlarmSound, requestNotificationPermission, toast } from '../services/notify';
-import { fetchWeather, readWeatherCache } from '../services/weather';
+import { fetchWeather, formatWeatherSummary, formatWeatherTemperature, readWeatherCache } from '../services/weather';
 import { goToSettings } from '../services/navigate';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -328,7 +328,7 @@ function WeatherCard() {
     const d = await fetchWeather(w.latitude, w.longitude);
     setBusy(false);
     setData(d);
-    toast({ title: d ? 'Weather updated' : 'Weather offline', body: d ? `${Math.round(d.tempC)}°C · ${d.label}` : 'No network or the service did not answer. Designs show their offline text.', tone: d ? 'success' : 'warn' });
+    toast({ title: d ? 'Weather updated' : 'Weather offline', body: d ? formatWeatherSummary(d, w.units) : 'No network or the service did not answer. Designs show their offline text.', tone: d ? 'success' : 'warn' });
   };
   useEffect(() => {
     if (!w.enabled || data) return;
@@ -344,7 +344,7 @@ function WeatherCard() {
     >
       <div className="util-display">
         <div className="util-readout is-temp">
-          {data && w.enabled ? `${Math.round(data.tempC)}°C` : '—'}
+          {data && w.enabled ? formatWeatherTemperature(data.tempC, w.units) : '—'}
           <small>{data && w.enabled ? data.label : 'No data'}</small>
         </div>
       </div>

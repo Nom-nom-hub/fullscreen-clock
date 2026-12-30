@@ -27,6 +27,18 @@ export interface Placement {
   borderless: boolean;
 }
 
+/** Match an open clock window to a connected display by its recorded identity, then its old slot. */
+export function clockWindowMatchesMonitor(
+  window: { monitorId?: number | null; displayKey?: string | null },
+  monitor: MonitorLike,
+): boolean {
+  const key = typeof window.displayKey === 'string' ? window.displayKey.trim() : '';
+  if (key && !key.startsWith('monitor-')) {
+    return key === displayIdentity(monitor) || key === monitorKey(monitor);
+  }
+  return window.monitorId === monitor.id;
+}
+
 /** Display choices for a saved clock window. One display shows its own name once, not a duplicate primary entry. */
 export function savedWindowDisplayOptions(monitors: MonitorLike[]): { value: string; label: string }[] {
   if (monitors.length <= 1) return [{ value: '', label: monitors[0]?.name || 'This display' }];

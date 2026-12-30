@@ -92,6 +92,33 @@ fn sanitize_token(s: &str, max: usize) -> String {
         .collect()
 }
 
+
+/// Pick the monitor index for a clock window. A display identity key is the only match that may
+/// follow a display; when that display is gone the window falls back to primary, never to the old
+/// numeric slot (which may now be a different physical screen). Legacy `monitor-<n>` windows still
+/// use their numeric slot while it exists.
+pub(crate) fn resolve_display_index(
+    keys: &[String],
+    primary_index: Option<usize>,
+    display_key: Option<&str>,
+    monitor_id: Option<u32>,
+) -> Option<usize> {
+    let first_index = if keys.is_empty() { None } else { Some(0) };
+    let identity_key = display_key.filter(|k| !k.is_empty() && !k.starts_with("monitor-"));
+    match identity_key {
+        Some(key) => keys
+            .iter()
+            .position(|x| x == key)
+            .or(primary_index)
+            .or(first_index),
+        None => monitor_id
+            .map(|i| i as usize)
+            .filter(|i| *i < keys.len())
+            .or(primary_index)
+            .or(first_index),
+    }
+}
+
 /// Open a borderless fullscreen clock window on the chosen monitor.
 /// Returns the new window label. `displayKey` is passed through to the frontend
 /// so a design can be bound to a specific physical display.
@@ -122,15 +149,8 @@ pub fn open_clock_window(
             .position(|m| (*m.position(), *m.size()) == pg)
     });
     let keys = crate::commands::display::monitor_keys(&monitors, primary_geom);
-    // A saved display key is matched by identity first so a reordered display keeps its clock.
-    let identity_index = display_key
-        .as_deref()
-        .filter(|k| !k.starts_with("monitor-"))
-        .and_then(|k| keys.iter().position(|x| x == k));
-    let idx = identity_index
-        .or_else(|| monitor_id.map(|i| i as usize).filter(|i| *i < monitors.len()))
-        .or(primary_index)
-        .or(if monitors.is_empty() { None } else { Some(0) });
+    // A saved display key is matched by identity only; see resolve_display_index for the fallback order.
+    let idx = resolve_display_index(&keys, primary_index, display_key.as_deref(), monitor_id);
     let geometry: Option<(i32, i32, u32, u32)> = idx.map(|i| {
         let m = &monitors[i];
         (m.position().x, m.position().y, m.size().width, m.size().height)
@@ -333,6 +353,13 @@ pub fn focus_clock(app: AppHandle, label: String) -> Result<(), String> {
 
 /// Re-place every clock window on its display and re-apply fullscreen.
 /// Used after sleep/resume and after a display change.
+fn place_clock_window(window: &WebviewWindow, monitor: &tauri::Monitor) {
+    let _ = window.set_position(*monitor.position());
+    let _ = window.set_size(*monitor.size());
+    let _ = window.set_fullscreen(true);
+    let _ = window.show();
+}
+
 pub fn refresh_clock_windows_internal(app: &AppHandle) {
     let mut monitors = app.available_monitors().unwrap_or_default();
     if monitors.is_empty() {
@@ -351,26 +378,61 @@ pub fn refresh_clock_windows_internal(app: &AppHandle) {
             .position(|m| (*m.position(), *m.size()) == pg)
     });
     let keys = crate::commands::display::monitor_keys(&monitors, primary_geom);
-    for (label, window) in app.webview_windows() {
-        if !label.starts_with("clock-") {
+    let first_index = if monitors.is_empty() { None } else { Some(0) };
+    // Pass 1: windows whose display is still present keep or claim that display. Identity wins;
+    // legacy `monitor-<n>` windows still use their numeric slot while it exists.
+    // Pass 2: orphaned windows fall back to the primary display only if no clock is already there.
+    // Otherwise they close, so two clocks never stack on top of each other.
+    let mut windows: Vec<(String, WebviewWindow)> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| label.starts_with("clock-"))
+        .collect();
+    windows.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut occupied: Vec<usize> = Vec::new();
+    let mut orphans: Vec<WebviewWindow> = Vec::new();
+    for (_label, window) in windows {
+        let (_, monitor_id, display_key, _, _, _) = window_params(&window);
+        let identity = display_key
+            .as_deref()
+            .filter(|k| !k.is_empty() && !k.starts_with("monitor-"));
+        if let Some(key) = identity {
+            match keys.iter().position(|x| x == key) {
+                Some(idx) if !occupied.contains(&idx) => {
+                    occupied.push(idx);
+                    place_clock_window(&window, &monitors[idx]);
+                }
+                _ => orphans.push(window),
+            }
             continue;
         }
-        let (_, monitor_id, display_key, _, _, _) = window_params(&window);
-        if !monitors.is_empty() {
-            // Follow the display's saved identity; never leave a clock on a vanished or wrong display.
-            let idx = display_key
-                .as_deref()
-                .and_then(|k| keys.iter().position(|x| x == k))
-                .or_else(|| monitor_id.map(|i| i as usize).filter(|i| *i < monitors.len()))
-                .or(primary_index)
-                .or(Some(0));
-            if let Some(m) = idx.and_then(|i| monitors.get(i)) {
-                let _ = window.set_position(*m.position());
-                let _ = window.set_size(*m.size());
+        let slot = monitor_id
+            .map(|i| i as usize)
+            .filter(|i| *i < monitors.len());
+        match slot {
+            Some(idx) if !occupied.contains(&idx) => {
+                occupied.push(idx);
+                place_clock_window(&window, &monitors[idx]);
+            }
+            _ => orphans.push(window),
+        }
+    }
+    for window in orphans {
+        let target = primary_index.or(first_index);
+        match target {
+            Some(idx) if !occupied.contains(&idx) => {
+                occupied.push(idx);
+                place_clock_window(&window, &monitors[idx]);
+            }
+            None => {
+                // No monitors reported: leave the window visible and fullscreen rather than closing it.
+                let _ = window.set_fullscreen(true);
+                let _ = window.show();
+            }
+            _ => {
+                let _ = window.close();
             }
         }
-        let _ = window.set_fullscreen(true);
-        let _ = window.show();
     }
 }
 
@@ -427,20 +489,33 @@ pub fn set_fullscreen(
     label: String,
     fullscreen: bool,
     monitor_id: Option<u32>,
+    display_key: Option<String>,
 ) -> Result<(), String> {
     let window = app
         .get_webview_window(&label)
         .ok_or_else(|| format!("Window {label} not found."))?;
     if fullscreen {
-        if let Ok(monitors) = app.available_monitors() {
-            let target = monitor_id
-                .map(|mid| mid as usize)
-                .and_then(|mid| monitors.get(mid))
-                .or_else(|| {
-                    let primary = app.primary_monitor().ok().flatten().map(|m| (*m.position(), *m.size()));
-                    primary.and_then(|pg| monitors.iter().find(|m| (*m.position(), *m.size()) == pg))
-                })
-                .or_else(|| monitors.first());
+        if let Ok(mut monitors) = app.available_monitors() {
+            if monitors.is_empty() {
+                if let Ok(Some(primary)) = app.primary_monitor() {
+                    monitors.push(primary);
+                }
+            }
+            let primary_geom = app
+                .primary_monitor()
+                .ok()
+                .flatten()
+                .map(|m| (*m.position(), *m.size()));
+            let primary_index = primary_geom.and_then(|pg| {
+                monitors
+                    .iter()
+                    .position(|m| (*m.position(), *m.size()) == pg)
+            });
+            let keys = crate::commands::display::monitor_keys(&monitors, primary_geom);
+            let (_, own_monitor, own_key, _, _, _) = window_params(&window);
+            let key = display_key.or(own_key);
+            let target = resolve_display_index(&keys, primary_index, key.as_deref(), monitor_id.or(own_monitor))
+                .and_then(|i| monitors.get(i));
             if let Some(m) = target {
                 let _ = window.set_position(*m.position());
                 let _ = window.set_size(*m.size());
@@ -508,5 +583,45 @@ pub fn clear_pending_open_design(state: State<'_, AppState>, seq: Option<u64>) {
             }
             None => *guard = None,
         }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_display_index;
+
+    fn keys() -> Vec<String> {
+        vec!["D1:1920x1080@0,0".to_string(), "D2:1920x1080@1920,0".to_string()]
+    }
+
+    #[test]
+    fn identity_follows_display_to_its_new_slot() {
+        let k = keys();
+        // The display moved from slot 1 to slot 0 after a replug; its clock must follow the name.
+        let moved = vec!["D2:1920x1080@0,0".to_string(), "D1:1920x1080@1920,0".to_string()];
+        assert_eq!(resolve_display_index(&moved, Some(0), Some("D2:1920x1080@1920,0"), Some(1)), Some(0));
+        assert_eq!(resolve_display_index(&k, Some(0), Some("D2:1920x1080@1920,0"), Some(0)), Some(1));
+    }
+
+    #[test]
+    fn missing_identity_falls_back_to_primary_not_old_slot() {
+        // A removed display must not send its clock to whatever now occupies slot 1.
+        assert_eq!(resolve_display_index(&keys(), Some(0), Some("D3:2560x1440@0,0"), Some(1)), Some(0));
+    }
+
+    #[test]
+    fn legacy_slot_windows_stay_on_their_slot_while_it_exists() {
+        let k = keys();
+        assert_eq!(resolve_display_index(&k, Some(0), Some("monitor-1"), Some(1)), Some(1));
+        assert_eq!(resolve_display_index(&k, Some(0), None, Some(1)), Some(1));
+        assert_eq!(resolve_display_index(&k, Some(0), Some("monitor-9"), Some(9)), Some(0));
+    }
+
+    #[test]
+    fn no_identity_follows_and_no_slot_falls_back_to_primary() {
+        let k = keys();
+        assert_eq!(resolve_display_index(&k, Some(0), None, None), Some(0));
+        assert_eq!(resolve_display_index(&[], None, Some("D1:1920x1080@0,0"), Some(0)), None);
     }
 }

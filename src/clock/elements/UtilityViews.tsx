@@ -3,7 +3,7 @@ import type { DesignElement, Settings } from '../../schema/types';
 import { formatCountdown, formatStopwatch, pad2 } from '../format';
 import { useActiveTick } from '../hooks';
 import { utilities, useUtilities } from '../../services/timers';
-import { fetchWeather, readWeatherCache, type WeatherData } from '../../services/weather';
+import { fetchWeather, formatWeatherTemperature, readWeatherCache, type WeatherData } from '../../services/weather';
 
 interface Props {
   el: DesignElement;
@@ -93,7 +93,6 @@ export const WeatherView = memo(function WeatherView({ el, settings }: Props) {
     };
   }, [settings.weather.enabled, settings.weather.latitude, settings.weather.longitude]);
 
-  const imperial = cfg.units === 'imperial';
   if (!data || (!settings.weather.enabled && !checked)) {
     return (
       <div className="fsc-weather fsc-weather-offline">
@@ -101,12 +100,13 @@ export const WeatherView = memo(function WeatherView({ el, settings }: Props) {
       </div>
     );
   }
-  const temp = imperial ? (data.tempC * 9) / 5 + 32 : data.tempC;
+  // The app-wide Weather unit is the single source of truth for every Weather element.
+  const temp = formatWeatherTemperature(data.tempC, settings.weather.units);
   return (
     <div className="fsc-weather">
       {cfg.showIcon !== false ? <span className="fsc-weather-icon" style={{ fontSize: '0.9em' }}>{data.icon}</span> : null}
       <div className="fsc-weather-main">
-        <span className="fsc-weather-temp">{Math.round(temp)}°</span>
+        <span className="fsc-weather-temp">{temp}</span>
         <span className="fsc-weather-meta" style={{ fontSize: '0.26em' }}>
           {cfg.city || settings.weather.city}
           {cfg.showFeels ? ` · ${data.label}` : ''}

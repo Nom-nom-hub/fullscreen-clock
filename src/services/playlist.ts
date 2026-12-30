@@ -154,7 +154,7 @@ export interface PlaylistSelection {
   skipped: number;
 }
 
-function usableIds(playlist: DesignPlaylist, exists?: (id: string) => boolean): string[] {
+export function usablePlaylistDesignIds(playlist: DesignPlaylist, exists?: (id: string) => boolean): string[] {
   const seen = new Set<string>();
   const usable: string[] = [];
   for (const id of playlist.designIds) {
@@ -191,7 +191,7 @@ export function windowMatchesMinute(window: PlaylistDayWindow, minute: number): 
 }
 
 function daySelection(playlist: DesignPlaylist, now: number, exists?: (id: string) => boolean): PlaylistSelection | null {
-  const usable = new Set(usableIds(playlist, exists));
+  const usable = new Set(usablePlaylistDesignIds(playlist, exists));
   const windows = playlist.dayWindows.filter((w) => usable.has(w.designId));
   if (windows.length === 0) return null;
   const minute = localMinutes(now);
@@ -240,7 +240,7 @@ export function selectPlaylistDesign(
   now: number,
   exists?: (id: string) => boolean,
 ): PlaylistSelection | null {
-  const usable = usableIds(playlist, exists);
+  const usable = usablePlaylistDesignIds(playlist, exists);
   if (usable.length === 0) return null;
   const skipped = skippedCount(playlist, exists);
   if (playlist.shape === 'day') return daySelection(playlist, now, exists);

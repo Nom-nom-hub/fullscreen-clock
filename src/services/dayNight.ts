@@ -1,6 +1,6 @@
 /** Automatic day/night design selection. Pure functions so boundary rules can be tested without timers. */
 import type { DayNightSchedule, DesignPlaylist, Settings } from '../schema/types';
-import { designForMonitor, monitorKey, type MonitorLike } from './monitors';
+import { clockWindowMatchesMonitor, designForMonitor, monitorKey, type MonitorLike } from './monitors';
 import { playlistForMonitor, selectPlaylistDesign } from './playlist';
 
 export const DEFAULT_DAY_START = '07:00';
@@ -149,6 +149,8 @@ export interface ClockWindowLike {
   label: string;
   designId: string | null;
   monitorId: number | null;
+  /** Display identity recorded when the window opened. */
+  displayKey?: string | null;
   theme: 'auto' | 'dark' | 'light' | null;
   screensaver?: boolean;
   alwaysOnTop?: boolean;
@@ -179,7 +181,7 @@ export function planClockWindowScheduleUpdates(
   if (!monitors.length) return [];
   const out: ClockWindowScheduleUpdate[] = [];
   for (const w of windows) {
-    const monitor = (w.monitorId !== null ? monitors.find((m) => m.id === w.monitorId) : undefined)
+    const monitor = monitors.find((m) => clockWindowMatchesMonitor(w, m))
       ?? monitors.find((m) => m.isPrimary)
       ?? monitors[0];
     if (!monitor) continue;

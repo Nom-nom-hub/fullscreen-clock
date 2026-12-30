@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Help } from '../help/Help';
+import { ClockLoading } from '../components/ClockLoading';
 import { Icon } from '../components/ui';
 import { Button, Modal } from '../components/ui';
 import { Library, openDesignInStudio } from '../library/Library';
@@ -37,7 +39,7 @@ import { guardOpenDesign } from '../services/openDesign';
 import { PendingOpenQueue, startPendingOpenHandshake, takeReadyOpenDesign } from '../services/pendingOpen';
 import { PendingFscQueue, startPendingFscHandshake, type PendingFscOpen } from '../services/shareOpen';
 
-type Env = 'library' | 'studio' | 'utilities' | 'marketplace' | 'settings';
+type Env = 'library' | 'studio' | 'utilities' | 'marketplace' | 'settings' | 'help';
 
 const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
 const isClockWindowUrl = urlParams.get('env') === 'clock';
@@ -142,6 +144,7 @@ export function App() {
   const startScreensaverRef = useRef<() => void>(() => undefined);
   const restoredWindows = useRef(false);
   const monitorsSigRef = useRef('');
+  const monitorRefreshSeqRef = useRef(0);
   const windowScheduleBusyRef = useRef(false);
   const windowSchedulePendingRef = useRef(false);
   const windowScheduleGenRef = useRef(0);
@@ -234,15 +237,36 @@ export function App() {
       if (cancelled || ms.length === 0) return;
       const sig = monitorSignature(ms);
       setMonitors((prev) => (monitorSignature(prev) === sig ? prev : ms));
-      if (sig === monitorsSigRef.current) return;
+      const changed = sig !== monitorsSigRef.current;
       monitorsSigRef.current = sig;
-      reconcileMonitorsIntoStore(ms);
+      // A synthetic fallback display is only a temporary shell for a failed display lookup.
+      if (!ms.every((m) => m.fallback) && appStore.state.settings.monitors.reconcileOnChange !== false) {
+        // Reconcile on every refresh, not only when the monitor list changes: saved windows,
+        // designs, playlists and the default design are inputs too.
+        reconcileMonitorsIntoStore(ms);
+      }
       // Re-place open clock windows on the displays that match their saved identity.
-      if (isDesktop()) void refreshClockWindows();
+      if (changed && isDesktop()) {
+        void refreshClockWindows();
+        // A display added while the fullscreen screensaver is running gets its own saver window.
+        if (saverLabelsRef.current.length > 0 && !saverStartingRef.current) {
+          const labels = [...saverLabelsRef.current];
+          const gen = saverGenRef.current;
+          saverLabelsRef.current = [];
+          void Promise.all(labels.map((label) => closeClockWindow(label))).then(() => {
+            if (saverGenRef.current === gen) startScreensaverRef.current();
+          });
+        }
+      }
     };
     const refresh = () => {
       if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
-      void listMonitors().then(apply).catch(() => undefined);
+      const seq = ++monitorRefreshSeqRef.current;
+      void listMonitors().then((ms) => {
+        // An older lookup that finishes late must not undo a newer display topology.
+        if (seq !== monitorRefreshSeqRef.current) return;
+        apply(ms);
+      }).catch(() => undefined);
     };
     refresh();
     window.addEventListener('focus', refresh);
@@ -507,9 +531,10 @@ export function App() {
       listMonitors()
         .then((ms) => {
           if (isClockWindowUrl || ms.length === 0) return;
+          monitorRefreshSeqRef.current += 1;
           monitorsSigRef.current = monitorSignature(ms);
           setMonitors(ms);
-          reconcileMonitorsIntoStore(ms);
+          if (appStore.state.settings.monitors.reconcileOnChange !== false) reconcileMonitorsIntoStore(ms);
         })
         .catch(() => undefined);
     };
@@ -603,6 +628,22 @@ export function App() {
       if (onKey) window.removeEventListener('keydown', onKey);
     };
   }, [app.ready]);
+
+  /* ---------------- Help with the ? key (outside text fields) ---------------- */
+  useEffect(() => {
+    if (!app.ready || isClockWindowUrl) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!(e.key === '?' || (e.key === '/' && e.shiftKey))) return;
+      if (clock || pending || screenSaverOnRef.current) return;
+      e.preventDefault();
+      requestEnvRef.current('help');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [app.ready, clock, pending]);
 
   /* ---------------- First-run routing ---------------- */
   useEffect(() => {
@@ -759,6 +800,7 @@ export function App() {
       if (target === 'settings') requestEnv('settings');
       if (target === 'utilities') requestEnv('utilities');
       if (target === 'marketplace') requestEnv('marketplace');
+      if (target === 'help') requestEnv('help');
     }).then((un) => cleanups.push(un));
     // Edit in Studio handshake: register the live listener first, then read the
     // shell's pending slot. A request stored during boot is received live or
@@ -953,7 +995,7 @@ export function App() {
       }
       const targetId = targetMonitor ? targetMonitor.id : monitorId;
       windowScheduleGenRef.current += 1;
-      void openClockWindow(designId, targetId, targetId !== null ? `monitor-${targetId}` : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
+      void openClockWindow(designId, targetId, targetMonitor ? monitorKey(targetMonitor) : null, monitorOverride?.clockTheme ?? 'auto', monitorOverride?.alwaysOnTop ?? false).then((label) => {
         if (!label) {
           // Desktop shell refused (or window creation failed): fall back to an in-window clock.
           setClock({ design: JSON.parse(JSON.stringify(effective)), sourceId: effective.id, playlistId: activePlaylistId, monitorId: targetId, desktopWindow: false, monitorKey: displayKey });
@@ -1023,9 +1065,11 @@ export function App() {
               await closeAll(opened);
               return;
             }
-            const ov = s.monitors.overrides?.[String(t.monitorId)];
+            const targetMonitor = ms.find((m) => m.id === t.monitorId);
+            const targetKey = targetMonitor ? monitorKey(targetMonitor) : String(t.monitorId);
+            const ov = s.monitors.overrides?.[targetKey] ?? s.monitors.overrides?.[String(t.monitorId)];
             windowScheduleGenRef.current += 1;
-            const label = await openClockWindow(t.designId, t.monitorId, `monitor-${t.monitorId}`, ov?.clockTheme ?? 'auto', ov?.alwaysOnTop ?? true, true);
+            const label = await openClockWindow(t.designId, t.monitorId, targetKey, ov?.clockTheme ?? 'auto', ov?.alwaysOnTop ?? true, true);
             if (saverGenRef.current !== gen) {
               if (label) await closeClockWindow(label);
               await closeAll(opened);
@@ -1145,7 +1189,7 @@ export function App() {
       );
     }
     return (
-      <Suspense fallback={<div className="clock-mode" style={{ display: 'grid', placeItems: 'center' }}><div className="clock-fallback">Loading clock…</div></div>}>
+      <Suspense fallback={<ClockLoading onExit={exitClock} />}>
         <ClockMode
           design={clock.design}
           playlistId={clock.playlistId ?? null}
@@ -1217,6 +1261,9 @@ export function App() {
             <Icon name="grid" size={17} /> <span>Marketplace</span>
           </button>
           <div className="nav-label" style={{ marginTop: '0.6rem' }}>App</div>
+          <button type="button" className={`nav-item ${env === 'help' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('help')} title="Help" aria-label="Help">
+            <Icon name="help" size={17} /> <span>Help</span>
+          </button>
           <button type="button" className={`nav-item ${env === 'settings' && !clock ? 'is-active' : ''}`} onClick={() => requestEnv('settings')} title="Settings" aria-label="Settings">
             <Icon name="settings" size={17} /> <span>Settings</span>
           </button>
@@ -1267,11 +1314,12 @@ export function App() {
           {env === 'utilities' && !clock ? <Utilities /> : null}
           {env === 'marketplace' && !clock ? <Marketplace /> : null}
           {env === 'settings' && !clock ? <Settings monitors={monitors} onTestClock={(design, monitorId) => openClockInternal(design, monitorId)} /> : null}
+          {env === 'help' && !clock ? <Help /> : null}
         </Suspense>
       </main>
 
       {clock && !isClockWindowUrl ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ClockLoading onExit={exitClock} />}>
           <ClockMode
             design={clock.design}
             playlistId={clock.playlistId ?? null}

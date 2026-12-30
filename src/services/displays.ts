@@ -245,7 +245,11 @@ export function reconcileDisplaySetup(input: DisplayReconcileInput): DisplayReco
     if (playlistSet && !playlistSet.has(playlistId)) continue;
     const connectedKey = connectedKeyFor(savedKey, monitors, primary);
     if (connectedKey) {
-      if (!(connectedKey in playlists) && !(connectedKey in assignments)) playlists[connectedKey] = playlistId;
+      // A playlist takes over its display even when a design assignment collides under another old key.
+      if (!(connectedKey in playlists)) {
+        if (assignments[connectedKey] !== playlistId) delete assignments[connectedKey];
+        playlists[connectedKey] = playlistId;
+      }
       delete parked[connectedKey];
     } else if (savedKey.trim()) {
       parked[savedKey.trim()] = `playlist:${playlistId}`;
@@ -269,6 +273,15 @@ export function reconcileDisplaySetup(input: DisplayReconcileInput): DisplayReco
     } else {
       const t = parseTarget(rawTarget);
       if (!targetValid(t, designs, playlistSet)) delete parked[savedKey];
+    }
+  }
+
+  // A fallback placed on the primary display for an unaccepted missing display is temporary.
+  // Once that display returns, remove the fallback assignment so the default design applies again.
+  if (primaryKey && restoredKeys.length > 0 && !restoredKeys.includes(primaryKey) && input.fallbackNotice && input.fallbackAck !== input.fallbackNotice.id) {
+    const temporaryId = input.fallbackNotice.id.split(':').pop();
+    if (temporaryId && temporaryId !== 'none' && assignments[primaryKey] === temporaryId) {
+      delete assignments[primaryKey];
     }
   }
 

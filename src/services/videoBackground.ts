@@ -629,8 +629,16 @@ export async function importVideoFile(file: File): Promise<ImportedVideo> {
   const poster = await captureVideoPoster(file).catch(() => undefined);
   if (isDesktop()) {
     const base64 = await blobToBase64(file);
-    const saved = await saveVideoAsset(file.name, base64);
-    if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
+    // Guard the write from cleanup in another window, then guard the exact id before any further await.
+    const active = markActiveImport();
+    let saved: Awaited<ReturnType<typeof saveVideoAsset>>;
+    try {
+      saved = await saveVideoAsset(file.name, base64);
+      if (!saved || !saved.id) throw new Error('The video could not be saved in the app data folder.');
+      markPendingGuard(saved.id);
+    } finally {
+      clearActiveImport(active);
+    }
     try {
       const core = await import('@tauri-apps/api/core');
       assetUrls.set(saved.id, core.convertFileSrc(saved.filePath));
@@ -644,7 +652,13 @@ export async function importVideoFile(file: File): Promise<ImportedVideo> {
   }
   if (typeof indexedDB === 'undefined') throw new Error('Local video storage is not available in this browser.');
   const id = `asset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  await putBrowserVideo({ id, name: file.name, type: file.type || 'video/mp4', blob: file, addedAt: Date.now() });
+  markPendingGuard(id);
+  try {
+    await putBrowserVideo({ id, name: file.name, type: file.type || 'video/mp4', blob: file, addedAt: Date.now() });
+  } catch (e) {
+    clearPendingGuard(id);
+    throw e;
+  }
   assetUrls.set(id, URL.createObjectURL(file));
   hydrated = true;
   assetErrors.delete(id);

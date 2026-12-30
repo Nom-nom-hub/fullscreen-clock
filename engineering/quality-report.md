@@ -9,6 +9,64 @@
 
 # Quality report
 
+## Cycle 1.14.0 — weather unit, Help page, Clock Mode switching, old review sweep (2026-12-30 UTC)
+
+Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.14.0`, release v1.14.0. The earlier stopped 1.14.0 attempt never shipped. Current `main` tip before this branch was the helper-workflow commit `a78be268`; the helper workflow is removed in this PR.
+
+### Old review findings sweep
+
+Checked against current code on `release/1.14.0`. “Fixed here” means a change in this release with a regression in `tests/rel114.test.tsx` or the Rust unit tests. “Stale” means the code already handles it, the finding is test-only, or the owner declined it.
+
+| Finding | PR / comment | Status | Reason or fix |
+| --- | --- | --- | --- |
+| Clock moves to wrong display | #28 `5033216341` | Fixed here | `resolve_display_index` follows identity only and falls back to primary, never the old slot; Rust tests added. |
+| Opt-out still changes display setup | #28 `5033216349` | Fixed here | Reconcile is skipped when “Follow displays automatically” is off. |
+| Windows attributed to wrong display | #28 `5033216357` | Fixed here | `clockWindowMatchesMonitor` matches by `displayKey`; used by Settings window list and day/night plan. |
+| Screensaver ignores display overrides | #28 `5033216369` | Fixed here | Screensaver looks up overrides by display identity key first. |
+| Recovery leaves a fake display | #28 `5033216386` | Fixed here | `fallbackPrimaryMonitor` is flagged; synthetic fallback is never reconciled into saved setup. |
+| Stale refresh reverts display setup | #28 `5033216391` | Fixed here | Sequence guard drops older `listMonitors()` results. |
+| Conflicting display settings lost | #28 `5033216395` | Stale | Normal saves store one identity key per display; legacy keys are migrated before reconcile. The real collision (playlist vs design) is fixed below. |
+| Parked assignment discarded | #28 `5033216404` | Fixed here | `applyDesignRemap` remaps `monitors.parked` design targets; regression added. |
+| Playlists discarded on collision | #28 `5033216422` | Fixed here | A playlist takes over its display and removes the colliding design assignment; regression added. |
+| Unchanged displays skip reconciliation | #28 `5033216434` | Fixed here | Reconcile runs on every refresh unless opted out. |
+| Temporary fallback pins primary design | #28 `5033216447` | Fixed here | Unaccepted fallback assignment is removed when the missing display returns; accepted **Keep this** stays. |
+| Removed clocks overlap primary clock | #28 `5033216456` | Fixed here | Orphaned clocks go to primary only when free; otherwise they close. |
+| Native clocks stay on stale screens | #28 `5033216468` | Fixed here | Display watcher compares empty signatures too and refreshes clocks. |
+| Screensaver misses hot-plugged displays | #28 `5033216482` | Fixed here | A display change while the saver runs closes and reopens saver windows for the new set. |
+| Windows checks fail before frontend build | #22 `5029483199` | Stale | Release workflow has been green; the temporary PR check builds the frontend before `cargo test`. |
+| Present mode shows blank screen | #22 `5029483206` | Fixed here | Eager `ClockLoading` fallback with working Esc/fullscreen exit. |
+| Visited previews remain mounted | #22 `5029483219` | Fixed here | `CardPreview` clears `mounted` when far offscreen. |
+| Split-file scans accept disconnected code | #22 `5029483229` | Stale | Test-only robustness note; `merged-code-guard.test.ts` and behavior tests exist, no product defect. |
+| Fullscreen exit while ClockMode loads | #22 `5029519640` | Fixed here | `ClockLoading` listens for Esc and `fullscreenchange`. |
+| Library collection dialog guard | #22 `5029519651` | Stale | Test-only check; Library renders the dialog, no product defect. |
+| Dark danger text loses contrast | #21 `5028925053` | Fixed here | Removed dark `--accent-ink` hover override; white text kept. |
+| Saved windows same-name swap | #21 `5028925065` | Stale (declined) | Tauri exposes no hardware display ID; identity stays name+resolution, documented; needs a separate migration. |
+| Update check install action in checklist | #21 `5028966158` | Stale | Older checklist text, superseded by the 1.13.0 and 1.14.0 checklists. |
+| Quit from tray before relaunch in checklist | #21 `5028966175` | Stale | Older checklist text, superseded; window close hides to tray as documented. |
+| Concurrent action setup in checklist | #21 `5028966186` | Stale | Older checklist text, superseded by newer checklists. |
+| Imported video deleted before use | #20 `5028401728` | Fixed here | Active-import marker plus per-id guard now also wrap `importVideoFile`, matching `storePortableVideoAsset`. |
+| In-progress video deleted (shared map overwrite) | #20 `5028401734` | Stale | Guards are already separate `localStorage` keys per asset id and active token; no shared map to overwrite. |
+| Local video asset deleted with whitespace URL | #20 `5028401743` | Stale | `sanitizeBackground` already trims `videoSrc`; image src now trims too. |
+| Windows restore on wrong display | #20 `5028401751` | Stale (declined) | Same monitor-identity limitation as `5028925065`. |
+| Saving opens duplicate windows | #20 `5028401759` | Stale | `upsertSavedWindow` already replaces by stable key and migrates legacy key. |
+| Saved display appears unselected | #20 `5028401768` | Stale | Settings picker already uses `savedWindowDisplayValue`; legacy key maps to stable option. |
+| Saved clocks reopen on wrong display (test) | #20 `5028401774` | Stale | Test-only robustness note; restore uses the resolver return value today. |
+| Variant videos deleted (test) | #20 `5028401780` | Stale | Test-only note; Inspector uses `collectDesignVideoAssetIds` today. |
+| In-flight imports can be deleted | #20 `5028401783` | Fixed here | Guard is set before model resolution in `importVideoFile`; `storePortableVideoAsset` guards before `convertFileSrc`. |
+| Unreadable video retries repeatedly | #20 `5028401790` | Stale | Test-only note; `Background.tsx` clears the error only when `videoSrc` changes. |
+| Concurrent guards overwrite each other | #20 `5028401795` | Stale | Separate key per asset and active token; no read-modify-write map remains. |
+
+### What ran
+
+| Area | Check | Result |
+| --- | --- | --- |
+| Types | `npx tsc --noEmit` | Pass |
+| Unit tests | `npx vitest run` | 55 files / 600 tests pass; new `rel114` 17 tests |
+| Production build | `npm run build` | Pass |
+| Rust tests | Release CI on `windows-latest` | New 4 `resolve_display_index` tests run with the existing Rust suite |
+| Host-name scan | Search repo, app and docs excluding dependencies, build output and git | Clean |
+
+
 ## Cycle 1.6.0 — collections, import conflicts, automatic day/night design, defect pass (2026-12-23 UTC)
 
 Scope: repository `Nom-nom-hub/fullscreen-clock` `main`, branch `release/1.6.0`, release v1.6.0, GitHub Pages landing site, local dev server in Chromium.

@@ -231,7 +231,6 @@ export const ELEMENT_REGISTRY: Record<ElementType, ElementDef> = {
     description: 'Optional local weather. Shows a fallback when offline.',
     fields: [
       { key: 'city', label: 'City label', type: 'text', section: 'Weather' },
-      { key: 'units', label: 'Units', type: 'segmented', options: opt('metric', '°C', 'imperial', '°F'), section: 'Weather' },
       { key: 'showIcon', label: 'Show icon', type: 'toggle', section: 'Weather' },
       { key: 'showFeels', label: 'Show condition', type: 'toggle', section: 'Weather' },
       { key: 'fallback', label: 'Offline text', type: 'text', section: 'Weather', hint: 'Shown when there is no network or weather is off' },

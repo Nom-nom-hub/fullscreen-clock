@@ -548,7 +548,7 @@ export interface ShortcutMap {
   id: string;
   label: string;
   accel: string; // e.g. "Mod+S"
-  scope: 'editor' | 'global';
+  scope: 'editor' | 'global' | 'clock' | 'general';
 }
 
 export interface Settings {
